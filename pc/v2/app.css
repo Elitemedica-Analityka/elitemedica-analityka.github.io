@@ -86,7 +86,7 @@ main{padding:16px 26px 32px;min-width:0}
 
 /* випадні панелі фільтрів */
 .fw{position:relative;display:inline-flex}
-.pop{position:absolute;top:calc(100% + 6px);left:0;z-index:30;min-width:230px;max-height:420px;overflow:auto;background:var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--sh3);padding:6px;animation:pop .18s var(--ease);color:var(--ink);white-space:normal}
+.pop{position:absolute;top:calc(100% + 6px);left:0;z-index:30;min-width:290px;max-height:min(560px,75vh);overflow:auto;background:var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--line2);border-radius:14px;box-shadow:var(--sh3);padding:6px;animation:pop .18s var(--ease);color:var(--ink);white-space:normal}
 .opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 10px;border-radius:9px;font-size:13px}
 .opt:hover{background:var(--line)} .opt.on{font-weight:600}
 .opt .ck{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line2);display:grid;place-items:center;flex:none;font-size:11px;color:#fff}

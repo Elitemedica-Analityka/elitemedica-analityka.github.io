@@ -14,10 +14,12 @@
     ['instr', 'Хірургічний інструмент', 4, ['instr']], ['plaster', 'Пластирі', 5, ['plaster']], ['hemo', 'Гемостатики', 6, ['hemo']],
     ['drape', 'Покриття та комплекти', 7, ['drape', 'kit']], ['usgen', 'УЗ-генератор', 8, ['usgen']],
     ['gown', 'Халати', 0, ['clothes']], ['mesh', 'Сітки', 0, ['mesh']], ['clip', 'Кліпси', 0, ['clip']],
-    ['wax', 'Віск', 0, ['wax']], ['glue', 'Клей', 0, ['glue']], ['blake', 'Дренажі Блейка', 0, ['blake']]
+    ['wax', 'Віск', 0, ['wax']], ['glue', 'Клей', 0, ['glue']], ['blake', 'Дренажі Блейка', 0, ['blake']],
+    ['lap', 'Лапароскопічне обладнання', 0, ['lap']], ['retr', 'Ретрактори', 0, ['retr']], ['electro', 'Електрохірургія', 0, ['electro']]
   ].map(function (c) { return { id: c[0], name: c[1], slot: c[2], from: c[3] }; });
+  // Лапароскопічне обладнання, ретрактори й електрохірургія додані на ваше прохання (лише в ПК-версії)
   var CAT = {}, FROM = {}; CATS.forEach(function (c) { CAT[c.id] = c; c.from.forEach(function (x) { FROM[x] = c.id; }); });
-  var SHORT = { dressing: 'Пов’язки', suture: 'Шовний', endo: 'Ендо', instr: 'Інструмент', plaster: 'Пластирі', hemo: 'Гемостатики', drape: 'Покриття', usgen: 'УЗ-генератор', gown: 'Халати', mesh: 'Сітки', clip: 'Кліпси', wax: 'Віск', glue: 'Клей', blake: 'Блейк', other: 'Інші категорії' };
+  var SHORT = { dressing: 'Пов’язки', suture: 'Шовний', endo: 'Ендо', instr: 'Інструмент', plaster: 'Пластирі', hemo: 'Гемостатики', drape: 'Покриття', usgen: 'УЗ-генератор', gown: 'Халати', mesh: 'Сітки', clip: 'Кліпси', wax: 'Віск', glue: 'Клей', blake: 'Блейк', lap: 'Лапароскопія', retr: 'Ретрактори', electro: 'Електрохірургія', other: 'Інші категорії' };
   function catColor(id) { var c = CAT[id]; return c && c.slot ? 'var(--s' + c.slot + ')' : 'var(--s0)'; }
   // Світильники й насоси не показуємо (у мобільному додатку правило інше, тому воно тут)
   var LIGHTPUMP = /світильн|светильн|(^|[^а-яіїєґ])(насос|помп)/;
