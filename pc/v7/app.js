@@ -386,10 +386,8 @@
 
   function sidebar() {
     var a = agg(list());
-    var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : '']].map(function (n) {
+    var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : ''], ['price', 'Ціни', ICON.price], ['fc', 'Прогноз', ICON.fc]].map(function (n) {
       return '<button class="nav' + (UI.view === n[0] ? ' on' : '') + '" data-view="' + n[0] + '">' + n[2] + n[1] + (n[3] ? '<span class="n">' + n[3] + '</span>' : '') + '</button>';
-    }).join('') + [['Ціни', ICON.price], ['Прогноз', ICON.fc]].map(function (n) {
-      return '<button class="nav" disabled title="Буде в наступних етапах">' + n[1] + n[0] + '<span class="soon">скоро</span></button>';
     }).join('');
     var sets = P.sets.length ? P.sets.map(function (s, i) {
       var c = s.f.cats && s.f.cats.length === 1 ? catColor(s.f.cats[0]) : 'var(--accent)';
@@ -425,7 +423,7 @@
     } else if (id === 'exp') {
       var n = list().length;
       h = '<div class="exh">Експорт · ' + tn(n) + ' за поточними фільтрами</div>' +
-        '<button class="opt ex" data-exp="xlsx"><span class="exi e1">XLSX</span><span><b>Excel</b><small>8 аркушів: тендери, позиції, замовники, постачальники, категорії, регіони, помісячно, про файл</small></span></button>' +
+        '<button class="opt ex" data-exp="xlsx"><span class="exi e1">XLSX</span><span><b>Excel</b><small>9 аркушів: тендери, позиції, ціни, замовники, постачальники, категорії, регіони, помісячно, про файл</small></span></button>' +
         '<button class="opt ex" data-exp="csv"><span class="exi e2">CSV</span><span><b>CSV</b><small>Список тендерів для будь-якої програми</small></span></button>' +
         '<button class="opt ex" data-exp="pdf"><span class="exi e3">PDF</span><span><b>PDF-звіт</b><small>Підсумки, графіки й найбільші тендери. У вікні друку оберіть «Зберегти як PDF»</small></span></button><hr>' +
         '<button class="opt ex" data-act="pres"><span class="exi e4">' + ICON.play + '</span><span><b>Презентація</b><small>На весь екран за поточними фільтрами · ← → гортати, Esc — вийти</small></span></button>';
@@ -558,7 +556,7 @@
     }
     UI.sigN = signalsOf(list()).length; UI.unseen = unseen();
     sideEl.innerHTML = sidebar();
-    var focus = document.activeElement && document.activeElement.id === 'q' ? document.getElementById('q').selectionStart : -1;
+    var fid = document.activeElement && /^(q|pq)$/.test(document.activeElement.id) ? document.activeElement.id : '', focus = fid ? document.activeElement.selectionStart : -1;
     if (UI.view === 'over') {
       // карта лишається на місці, щоб наближення й зміна кольорів були плавними
       var keep = MAP && MAP.node.isConnected ? MAP.node : null;
@@ -568,10 +566,12 @@
       if (keep && host) host.insertBefore(keep, host.firstChild); else MAP = null;
       if (!calm() && Date.now() - UI.lastRender < 1500) mainEl.querySelectorAll('.rise').forEach(function (e) { e.classList.remove('rise'); });
       drawOverview();
-    } else { MAP = null; mainEl.innerHTML = UI.view === 'my' ? myView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
-      if (UI.view === 'comp') { var sc = document.getElementById('scat'); if (sc) scatter(sc, list(), sc.clientWidth, 330); } }
+    } else { MAP = null; mainEl.innerHTML = UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'my' ? myView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
+      if (UI.view === 'comp') { var sc = document.getElementById('scat'); if (sc) scatter(sc, list(), sc.clientWidth, 330); }
+      if (UI.view === 'price') { var ps = document.getElementById('pstrip'); if (ps) strip(ps, UI.pR || [], UI.pM, ps.clientWidth, 300); }
+      if (UI.view === 'fc') { var fv = document.getElementById('fcv'); if (fv) fcChart(fv, UI.fcV, fv.clientWidth, 280); } }
     UI.lastRender = Date.now();
-    if (focus >= 0) { var q = document.getElementById('q'); q.focus(); q.setSelectionRange(focus, focus); }
+    if (focus >= 0) { var q = document.getElementById(fid); if (q) { q.focus(); q.setSelectionRange(focus, focus); } }
   }
 
   function toast(msg) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
@@ -704,6 +704,7 @@
     }).join('') + '</div>';
   }
   function tenderCard(id) {
+    priceRecs();
     var x = BYID[id]; if (!x) return '<div class="nodata">Цього тендера вже немає в базі</div>';
     var t = x.t, dl = F.deadline(t);
     var h = '<div class="tc-st"><span class="st"><span class="dot" style="--c:' + STATUS_DOT[x.g] + '"></span>' + esc(F.statusName(t.st)) + '</span>' + (dl ? '<span class="dl l-' + dl.level + '">' + esc(dl.text) + '</span>' : '') +
@@ -726,7 +727,8 @@
     function items(arr) {
       return '<ol class="its">' + arr.map(function (y) {
         var it = y.it;
-        return '<li><div>' + esc(it.d) + '</div><div class="m">' + (it.q != null ? '<b>' + esc(F.fmtQty(it.q)) + ' ' + esc(it.u || '') + '</b>' : '') + '<span>' + esc(it.c || '') + '</span>' +
+        var pr = y.pr, pp = pr ? '<div class="upr">' + (pr.exp != null ? '<span>Очікувана <b>' + uprice(pr.exp) + '</b> за ' + esc(pr.u) + '</span>' : '') + (pr.win != null ? '<span>Переможця <b>' + uprice(pr.win) + '</b> за ' + esc(pr.u) + '<small>' + (pr.src === 'bid' ? 'з пропозиції' : 'розрахунок') + (pr.vat ? '' : ' · без ПДВ') + '</small></span>' : '') + '</div>' : '';
+        return '<li><div>' + esc(it.d) + '</div>' + pp + '<div class="m">' + (it.q != null ? '<b>' + esc(F.fmtQty(it.q)) + ' ' + esc(it.u || '') + '</b>' : '') + '<span>' + esc(it.c || '') + '</span>' +
           (multi && lotN[it.lot] ? '<span>лот ' + lotN[it.lot] + '</span>' : '') + y.cats.map(function (c) { return '<span class="tag"><span class="dot" style="--c:' + catColor(c) + '"></span>' + esc(CAT[c].name) + '</span>'; }).join('') + '</div></li>';
       }).join('') + '</ol>';
     }
@@ -1196,6 +1198,7 @@
       ['Замовники', 'Перейти', ICON.org, function () { go('org'); }], ['Постачальники', 'Перейти', ICON.sup, function () { go('sup'); }],
       ['Конкуренти', 'Перейти', ICON.comp, function () { go('comp'); }], ['Сигнали', 'Перейти', ICON.sig, function () { go('sigs'); }],
       ['Моє: обране, нотатки, стеження', 'Перейти', ICON.star, function () { go('my'); }],
+      ['Ціни за одиницю', 'Перейти', ICON.price, function () { go('price'); }], ['Прогноз (оцінка)', 'Перейти', ICON.fc, function () { go('fc'); }],
       [P.theme === 'dark' ? 'Світла тема' : 'Темна тема', 'Вигляд', P.theme === 'dark' ? ICON.sun : ICON.moon, function () { P.theme = P.theme === 'dark' ? 'light' : 'dark'; saveP(); applyTheme(); render(); }],
       [P.calm ? 'Увімкнути анімації' : 'Вимкнути анімації', 'Вигляд', ICON.wave, function () { P.calm = !P.calm; saveP(); applyTheme(); render(); }],
       ['Оновити дані', 'Дані', ICON.sync, function () { sync(); }], ['Експорт в Excel (.xlsx)', 'Дані', ICON.dl, function () { exportXlsx(); }], ['PDF-звіт за поточними фільтрами', 'Дані', ICON.print, function () { reportPdf(); }],
@@ -1506,10 +1509,15 @@
       ['Як визначено категорії', 'За описом кожної позиції. Тендер може містити кілька категорій.'],
       ['Основна категорія', 'Категорія, до якої належить найбільше позицій тендера. На аркуші «Помісячно» кожен тендер — за основною категорією.'],
       ['Помісячно', 'Останні 12 місяців, усі фільтри, крім періоду.'], ['Зниження ціни', 'Ціна переможця проти очікуваної вартості лота чи тендера; лише там, де їх можна порівняти.'],
-      ['Порожні клітинки', 'Даних немає в ProZorro або вони ще не з’явилися — нічого не дописано.']]);
+      ['Ціни за одиницю', 'З пропозиції переможця (якщо «кількість × ціна» збігається із сумою перемоги) або розрахунок «сума лота ÷ кількість» для лотів з однією позицією.'], ['Порожні клітинки', 'Даних немає в ProZorro або вони ще не з’явилися — нічого не дописано.']]);
     var In = { name: 'Про файл', nofreeze: 1, cols: [{ h: 'Параметр', w: 22 }, { h: 'Значення', t: 'w', w: 100 }], rows: info };
-    download(xlsxBlob([T, I, O, Sp, C, R, Mo, In]), 'medtenders-' + isoDay(Date.now()) + '.xlsx');
-    toast('Excel: ' + tn(L.length) + ', 8 аркушів');
+    var ids = {}; L.forEach(function (x) { ids[x.id] = 1; });
+    var Pr = { name: 'Ціни', cols: [{ h: 'Оголошено', t: 'd', w: 12 }, { h: 'Номер тендера', t: 'l', w: 23 }, { h: 'Позиція', w: 70 }, { h: 'Категорія', w: 24 }, { h: 'Кількість', t: 'f', w: 11 }, { h: 'Одиниця', w: 9 }, { h: 'Очікувана ціна за од., грн', t: 'f', w: 14 }, { h: 'Ціна переможця за од., грн', t: 'f', w: 14 }, { h: 'Джерело ціни переможця', w: 18 }, { h: 'ПДВ', w: 8 }, { h: 'Переможець', w: 40 }, { h: 'Замовник', w: 44 }, { h: 'Регіон', w: 20 }],
+      rows: priceRecs().filter(function (r) { return ids[r.x.id]; }).sort(function (a, b) { return b.x.pub - a.x.pub; }).map(function (r) {
+        return [r.x.pub, link(r.x), r.d, CAT[r.cat].name, r.q, r.u, r.exp != null ? Math.round(r.exp * 100) / 100 : '', r.win != null ? Math.round(r.win * 100) / 100 : '', r.win != null ? (r.src === 'bid' ? 'з пропозиції' : 'розрахунок') : '', r.vat ? 'з ПДВ' : 'без ПДВ', r.w ? r.w.n : '', r.x.org, r.x.reg];
+      }) };
+    download(xlsxBlob([T, I, Pr, O, Sp, C, R, Mo, In]), 'medtenders-' + isoDay(Date.now()) + '.xlsx');
+    toast('Excel: ' + tn(L.length) + ', 9 аркушів');
   }
 
   // PDF: окремий друкований звіт (браузер зберігає його як PDF у вікні друку)
@@ -1648,6 +1656,275 @@
   document.addEventListener('fullscreenchange', function () { if (PRES && PRES.fs && !document.fullscreenElement) closePres(); });
   var presRT; window.addEventListener('resize', function () { if (!PRES) return; clearTimeout(presRT); presRT = setTimeout(function () { if (PRES) { PRES.dir = 0; presDraw(); } }, 200); });
 
+  // ---------- ціни за одиницю ----------
+  // Дві джерела, нічого не домислюємо:
+  //  • «з пропозиції» — ціна за одиницю, яку переможець вказав у пропозиції (поле up з Google-скрипта). Беремо, лише якщо
+  //    сума «кількість × ціна» по всіх позиціях лота збігається із сумою перемоги (±2%), або це запит ціни без аукціону.
+  //  • «розрахунок» — лот (або тендер без лотів) містить лише одну позицію: ціна = сума ÷ кількість.
+  var UNIT_N = { 'штука': 'шт', 'штуки': 'шт', 'шт': 'шт', 'упаковка': 'уп', 'упаковки': 'уп', 'уп': 'уп', 'пачка': 'пачка', 'набір': 'набір', 'комплект': 'компл.', 'пара': 'пара',
+    'метр': 'м', 'метр погонний': 'м', 'рулон': 'рулон', 'флакон': 'фл.', 'кілограм': 'кг', 'літр': 'л', 'коробка': 'кор.', 'касета': 'касета', 'одиниця': 'од.', 'послуга': 'посл.' };
+  function unitKey(u) { var s = F.norm(u).replace(/[.\s]+$/, '').trim(); return UNIT_N[s] || s || 'од.'; }
+  var PR = null, HASPV = false;
+  function priceRecs() {
+    if (PR && PR.d === D) return PR.r;
+    var out = []; HASPV = false;
+    D.forEach(function (x) {
+      var t = x.t, hidden = !!(t.more || t.other); if (t.pv) HASPV = true;
+      var byLot = {}; x.items.forEach(function (y) { var l = y.it.lot || ''; (byLot[l] = byLot[l] || []).push(y); y.pr = null; });
+      var nLots = Object.keys(x.lots).length;
+      var bid = {};   // лот → чи можна довіряти цінам з пропозиції
+      Object.keys(byLot).forEach(function (l) {
+        var its = byLot[l], w = winOf(x, l);
+        if (!w || !w.a || !its.every(function (y) { return y.it.up != null && y.it.q > 0; })) return;
+        if (hidden) { bid[l] = t.pmt === 'priceQuotation'; return; }
+        var s = its.reduce(function (a, y) { return a + y.it.q * y.it.up; }, 0);
+        bid[l] = s > 0 && Math.abs(w.a / s - 1) <= 0.02;
+      });
+      x.items.forEach(function (y) {
+        if (!y.cats.length || !(y.it.q > 0)) return;
+        var l = y.it.lot || '', alone = !hidden && byLot[l].length === 1, w = winOf(x, l);
+        var lv = l ? (x.lots[l] && x.lots[l].val) : (nLots <= 1 ? x.val : 0);
+        var exp = alone && lv ? lv / y.it.q : null, win = null, src = '';
+        if (w && w.a) {
+          if (bid[l]) { win = y.it.up; src = 'bid'; }
+          else if (alone && (!lv || w.a <= lv * 1.5)) { win = w.a / y.it.q; src = 'calc'; }
+        }
+        if (exp == null && win == null) return;
+        var r = { x: x, y: y, d: String(y.it.d || '').replace(/\s+/g, ' ').trim(), cats: y.cats, cat: y.cats[0], q: y.it.q, u: unitKey(y.it.u), exp: exp, win: win, src: src,
+          vat: src === 'bid' ? !!y.it.upv : !!t.vat, w: w && w.a ? w : null, hay: F.norm(y.it.d || '') };
+        y.pr = r; out.push(r);
+      });
+    });
+    PR = { d: D, r: out };
+    return out;
+  }
+  function winOf(x, l) {
+    var w = x.wins.filter(function (v) { return (v.lot || '') === l; })[0];
+    if (!w && x.wins.length === 1 && !x.wins[0].lot) w = x.wins[0];
+    return w || null;
+  }
+  function quant(a, p) { if (!a.length) return null; var i = (a.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return a[lo] + (a[hi] - a[lo]) * (i - lo); }
+  function med(a) { return quant(a.slice().sort(function (p, q) { return p - q; }), 0.5); }
+  function uprice(v) {   // ціна за одиницю: копійки для дешевих позицій
+    if (v == null || !isFinite(v)) return '';
+    var d = v < 10 ? 2 : v < 1000 ? (Math.round(v) === v ? 0 : 2) : 0;
+    return new Intl.NumberFormat('uk-UA', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v) + ' ₴';
+  }
+  function priceSel() {   // позиції з цінами за поточними фільтрами (категорія — на рівні позиції) і пошуком цін
+    var R = priceRecs(), ids = {}; list().forEach(function (x) { ids[x.id] = 1; });
+    var W = words(UI.pq || '');
+    return R.filter(function (r) { return ids[r.x.id] && (!FL.cats.length || r.cats.some(function (c) { return FL.cats.indexOf(c) >= 0; })) && (!W.length || hit(r.hay, W)); });
+  }
+  function phrases(R) {   // найчастіші «назви товарів» — перші два слова опису
+    var m = {};
+    R.forEach(function (r) {
+      var w = r.hay.replace(/[^a-zа-яіїєґ0-9 ]/g, ' ').split(' ').filter(function (s) { return s.length >= 3 && !/^\d+$/.test(s); }).slice(0, 2);
+      if (w.length < 2) return;
+      var k = w.map(function (s) { var t = s.replace(/[аеєиіїоуюяйь]+$/, ''); return t.length >= 3 ? t : s; }).join(' '), o = m[k] || (m[k] = { k: k, n: 0, u: {}, p: {}, names: {} });   // «нитка/нитки» — одна основа
+      o.n++; o.names[w.join(' ')] = (o.names[w.join(' ')] || 0) + 1; o.u[r.u] = (o.u[r.u] || 0) + 1; if (r.win != null) (o.p[r.u] = o.p[r.u] || []).push(r.win);
+    });
+    return Object.keys(m).map(function (k) { var o = m[k]; o.name = Object.keys(o.names).sort(function (a, b) { return o.names[b] - o.names[a]; })[0]; o.unit = Object.keys(o.u).sort(function (a, b) { return o.u[b] - o.u[a]; })[0]; o.med = o.p[o.unit] ? med(o.p[o.unit]) : null; o.cnt = o.p[o.unit] ? o.p[o.unit].length : 0; return o; })
+      .filter(function (o) { return o.n >= 3; }).sort(function (a, b) { return b.n - a.n; });
+  }
+  function priceView() {
+    var all = priceSel(), units = {};
+    all.forEach(function (r) { units[r.u] = (units[r.u] || 0) + 1; });
+    var ul = Object.keys(units).sort(function (a, b) { return units[b] - units[a]; });
+    var u = UI.pu && units[UI.pu] ? UI.pu : ul[0];
+    var R = all.filter(function (r) { return r.u === u; });
+    var wins = R.filter(function (r) { return r.win != null; }).map(function (r) { return r.win; }).sort(function (a, b) { return a - b; });
+    var both = R.filter(function (r) { return r.win != null && r.exp != null; }).map(function (r) { return 1 - r.win / r.exp; });
+    var m = quant(wins, 0.5), totalPos = 0;
+    list().forEach(function (x) { x.items.forEach(function (y) { if (y.cats.length && (!FL.cats.length || y.cats.some(function (c) { return FL.cats.indexOf(c) >= 0; }))) totalPos++; }); });
+    var h = topbar('Ціни');
+    h += '<div class="pq card rise"><label class="search big">' + ICON.find + '<input id="pq" placeholder="Що порівняти? Напр.: поліпропілен 3/0, бинт 7х14, кліпса hem-o-lok" value="' + esc(UI.pq || '') + '" autocomplete="off">' + (UI.pq ? '<button class="kbd" data-pq="">✕</button>' : '') + '</label>' +
+      (ul.length > 1 ? '<span class="seg">' + ul.slice(0, 5).map(function (k) { return '<button data-pu="' + esc(k) + '" class="' + (k === u ? 'on' : '') + '">за ' + esc(k) + ' <span class="faint">' + units[k] + '</span></button>'; }).join('') + '</span>' : '') + '</div>';
+    if (!HASPV) h += '<div class="note-pv"><b>Зараз показано лише ціни, розраховані з лотів з однією позицією.</b> Після оновлення Google-скрипта (додається ціна з пропозиції переможця) позицій з ціною стане в кілька разів більше.</div>';
+    if (!all.length) return h + '<div class="card nodata" style="height:260px">' + (UI.pq ? 'Позицій з ціною за запитом «' + esc(UI.pq) + '» немає' : 'За цими умовами позицій з ціною немає') + '</div>';
+    var cmp = !!UI.pq;
+    h += '<section class="kpis">' +
+      kpiC('Позицій з ціною', num(all.length), 'з ' + num(totalPos) + ' позицій за фільтрами' + (totalPos ? ' · ' + pct(all.length / totalPos) : '')) +
+      kpiC('Медіана ціни переможця', m != null ? uprice(m) : '—', m != null ? 'за ' + esc(u) + ' · ' + wins.length + ' ' + plural(wins.length, 'позиція', 'позиції', 'позицій') : 'переможців ще немає') +
+      kpiC('Половина цін — у межах', wins.length >= 4 ? uprice(quant(wins, 0.25)) + ' – ' + uprice(quant(wins, 0.75)) : '—', wins.length >= 4 ? 'від 25-го до 75-го процентиля' : 'потрібно щонайменше 4 ціни') +
+      kpiC('Зниження від очікуваної', both.length ? savingTxt(med(both)) : '—', both.length ? 'медіана по ' + both.length + ' ' + plural(both.length, 'позиції', 'позиціях', 'позиціях') : 'немає позицій з обома цінами') + '</section>';
+    h += '<section class="grid pg2"><div class="card ch rise"><h3>Ціна переможця за ' + esc(u) + '<span class="r">логарифмічна шкала · клік — тендер</span></h3><div class="hint">' + (cmp ? 'Кожна точка — позиція за запитом «' + esc(UI.pq) + '»; лінія — медіана' : 'Усі позиції з ціною; щоб порівнювати схожі товари, введіть назву в поле вище') + ' · порожні кружки — лише очікувана ціна</div><div id="pstrip" style="height:300px"></div></div>';
+    if (cmp) {
+      var sm = {}; R.forEach(function (r) { if (r.win == null || !r.w) return; var s = sm[r.w.k] || (sm[r.w.k] = { k: r.w.k, n: r.w.n, p: [] }); s.p.push(r.win); });
+      var sl = Object.keys(sm).map(function (k) { var s = sm[k]; s.m = med(s.p); return s; }).sort(function (a, b) { return b.p.length - a.p.length || a.m - b.m; }).slice(0, 9);
+      h += '<div class="card ch rise"><h3>Постачальники: медіана ціни<span class="r">порівняно з медіаною вибірки</span></h3><div class="hint">За ' + esc(u) + ' · лише позиції за запитом · клік — досьє</div>' +
+        (sl.length ? '<div class="svm">' + sl.map(function (s) {
+          var d = m ? s.m / m - 1 : 0, wd = Math.min(50, Math.abs(d) * 50);
+          return '<button class="svr" data-open-sup="' + esc(s.k) + '"><span class="n">' + esc(cut(orgShort(s.n), 34)) + '<small>' + s.p.length + ' ' + plural(s.p.length, 'позиція', 'позиції', 'позицій') + '</small></span><span class="dv"><i class="' + (d > 0 ? 'up' : 'dn') + '" style="' + (d > 0 ? 'left:50%' : 'right:50%') + ';width:' + wd.toFixed(1) + '%"></i></span><b class="num">' + uprice(s.m) + '<small class="' + (d > 0.005 ? 'hi' : d < -0.005 ? 'lo' : '') + '">' + (Math.abs(d) < 0.005 ? 'як медіана' : (d > 0 ? '+' : '−') + pct(Math.abs(d))) + '</small></b></button>';
+        }).join('') + '</div>' : '<div class="nodata">Переможців серед цих позицій ще немає</div>') + '</div></section>';
+    } else {
+      var ph = phrases(all).slice(0, 10);
+      h += '<div class="card ch rise"><h3>Найчастіші товари<span class="r">клік — порівняти ціни</span></h3><div class="hint">Перші слова опису позиції · медіана ціни переможця</div>' +
+        (ph.length ? '<div class="phr">' + ph.map(function (o) { return '<button data-pq="' + esc(o.k) + '" title="Пошук за основами слів «' + esc(o.k) + '»"><span class="n">' + esc(o.name) + '<small>' + o.n + ' ' + plural(o.n, 'позиція', 'позиції', 'позицій') + '</small></span><b class="num">' + (o.med != null ? uprice(o.med) + '<small>за ' + esc(o.unit) + '</small>' : '<small>лише очікувані</small>') + '</b></button>'; }).join('') + '</div>' : '<div class="nodata">Замало позицій</div>') + '</div></section>';
+    }
+    // таблиця
+    var by = UI.sorts.price || 'pub';
+    R.sort(function (a, b) { return by === 'win' ? (b.win || 0) - (a.win || 0) : by === 'cheap' ? (a.win == null ? 9e15 : a.win) - (b.win == null ? 9e15 : b.win) : by === 'dev' && m ? Math.abs((b.win || m) / m - 1) - Math.abs((a.win || m) / m - 1) : b.x.pub - a.x.pub; });
+    var size = 50, pages = Math.max(1, Math.ceil(R.length / size)); UI.page = Math.min(UI.page, pages - 1);
+    var sb = function (k, n) { return '<button data-sort="' + k + '" class="' + (by === k ? 'on' : '') + '">' + n + (by === k ? ' ↓' : '') + '</button>'; };
+    h += '<section class="card tbl rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>' + num(R.length) + '</b> ' + plural(R.length, 'позиція', 'позиції', 'позицій') + ' за ' + esc(u) + ' · сортування: ' + sb('pub', 'нові') + ' ' + sb('cheap', 'дешевші') + ' ' + sb('win', 'дорожчі') + (cmp && m ? ' ' + sb('dev', 'найдалі від медіани') : '') + '</span><div><button class="f" data-act="xlsx">' + ICON.dl + 'Excel</button></div></div>' +
+      '<div style="overflow:auto"><table class="ptab"><thead><tr><th>Оголошено</th><th>Позиція</th><th style="text-align:right">Кількість</th><th style="text-align:right">Очікувана за од.</th><th style="text-align:right">Ціна переможця за од.</th>' + (cmp && m ? '<th style="text-align:right">До медіани</th>' : '') + '<th>Переможець · замовник</th></tr></thead><tbody data-navset>' +
+      R.slice(UI.page * size, UI.page * size + size).map(function (r) {
+        var dv = cmp && m && r.win != null ? r.win / m - 1 : null;
+        return '<tr data-open-t="' + esc(r.x.id) + '"><td class="sm num">' + dfull(r.x.pub) + '</td><td class="w"><b>' + esc(cut(r.d, 150)) + '</b><span class="sm"><span class="dot" style="--c:' + catColor(r.cat) + '"></span> ' + esc(CAT[r.cat].name) + ' · ' + esc(r.x.t.tid || '') + '</span></td>' +
+          '<td class="n num">' + esc(F.fmtQty(r.q)) + ' ' + esc(r.u) + '</td><td class="n num">' + uprice(r.exp) + '</td>' +
+          '<td class="n num"><b>' + uprice(r.win) + '</b>' + (r.win != null ? '<small class="src">' + (r.src === 'bid' ? 'з пропозиції' : 'розрахунок') + (r.vat ? '' : ' · без ПДВ') + '</small>' : '') + '</td>' +
+          (cmp && m ? '<td class="n num ' + (dv == null ? '' : dv > 0.25 ? 'hi' : dv < -0.25 ? 'lo' : '') + '">' + (dv == null ? '' : (dv >= 0 ? '+' : '−') + pct(Math.abs(dv))) + '</td>' : '') +
+          '<td class="sm">' + (r.w ? esc(cut(orgShort(r.w.n), 50)) + '<br>' : '') + '<span class="faint">' + esc(cut(orgShort(r.x.org), 60)) + ' · ' + esc(r.x.reg) + '</span></td></tr>';
+      }).join('') + '</tbody></table></div>' + pagerHtml(R.length, pages) + '</section>';
+    h += '<p class="method">Як рахуються ціни. <b>З пропозиції</b> — ціна за одиницю, яку переможець указав у своїй пропозиції; беремо лише тоді, коли «кількість × ціна» по всіх позиціях лота збігається із сумою перемоги (±2%) або це запит ціни без аукціону. <b>Розрахунок</b> — у лоті лише одна позиція, тож ціна = сума ÷ кількість. Ціни як у ProZorro: з ПДВ або без, позначено. Порівнюйте позиції з однаковою одиницею виміру; «до медіани» — лише в межах вашого запиту.</p>';
+    UI.pR = R; UI.pM = m; UI.pU = u;
+    return h;
+  }
+  function kpiC(k, v, d) { return '<div class="card kpi rise"><div class="k">' + k + '</div><div class="v num sm2">' + v + '</div><div class="d">' + d + '</div></div>'; }
+  function strip(host, R, m, w, h) {
+    var P = R.filter(function (r) { return (r.win || r.exp) > 0; });
+    if (!P.length) { host.innerHTML = '<div class="nodata">Немає цін</div>'; return; }
+    var ml = 62, mr = 12, mt = 10, mb = 24;
+    var x0 = d3.min(P, function (r) { return r.x.pub; }), x1 = d3.max(P, function (r) { return r.x.pub; });
+    if (x1 - x0 < 7 * DAY) { x0 -= 3 * DAY; x1 += 3 * DAY; }
+    var x = d3.scaleTime().domain([x0, x1]).range([ml, w - mr]);
+    var lo = d3.min(P, function (r) { return Math.min(r.win || Infinity, r.exp || Infinity); }), hi = d3.max(P, function (r) { return Math.max(r.win || 0, r.exp || 0); });
+    var y = d3.scaleLog().domain([lo / 1.3, hi * 1.3]).range([h - mb, mt]);
+    var svg = d3.select(host).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('class', 'strip');
+    y.ticks(5).filter(function (t, i, a) { return a.length <= 6 || String(t)[0] === '1' || String(t)[0] === '5'; }).forEach(function (t) {
+      svg.append('line').attr('class', 'gl').attr('x1', ml).attr('x2', w - mr).attr('y1', y(t)).attr('y2', y(t));
+      svg.append('text').attr('class', 'ax').attr('x', ml - 8).attr('y', y(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text(t >= 1000 ? axisShort(t) : nf.format(t));
+    });
+    x.ticks(6).forEach(function (t) { svg.append('text').attr('class', 'ax').attr('x', x(t)).attr('y', h - 6).attr('text-anchor', 'middle').text(dshort(t)); });
+    if (m) { svg.append('line').attr('class', 'mline').attr('x1', ml).attr('x2', w - mr).attr('y1', y(m)).attr('y2', y(m)); }
+    var jit = function (r) { var s = 0, id = r.x.id + r.d; for (var i = 0; i < id.length; i++) s = (s * 31 + id.charCodeAt(i)) % 997; return (s / 997 - 0.5) * 10; };
+    var g = svg.append('g').selectAll('circle').data(P).enter().append('circle')
+      .attr('cx', function (r) { return x(r.x.pub) + jit(r); }).attr('cy', function (r) { return y(r.win || r.exp); })
+      .attr('class', function (r) { return r.win != null ? 'pt' : 'pt open'; }).style('--c', function (r) { return catColor(r.cat); })
+      .attr('r', calm() ? 4.5 : 0)
+      .on('mousemove', function (ev, r) { showTip('<b>' + esc(cut(r.d, 90)) + '</b>' + (r.win != null ? '<span>' + uprice(r.win) + ' за ' + esc(r.u) + ' · переможець</span>' : '') + (r.exp != null ? '<span class="m">Очікувана: ' + uprice(r.exp) + '</span>' : '') + '<span class="m">' + esc(F.fmtQty(r.q)) + ' ' + esc(r.u) + ' · ' + dfull(r.x.pub) + (r.w ? ' · ' + esc(cut(orgShort(r.w.n), 40)) : '') + '</span><span class="m">' + esc(cut(orgShort(r.x.org), 60)) + '</span><span class="h">Клік — картка тендера</span>', ev); })
+      .on('mouseleave', hideTip)
+      .on('click', function (ev, r) { hideTip(); openD('t', r.x.id); });
+    if (!calm()) g.transition().duration(500).delay(function (r, i) { return Math.min(600, i * 4); }).attr('r', 4.5);
+  }
+
+  // ---------- прогноз (оцінка) ----------
+  function monthKey(t) { var d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); }
+  function monthStart(k) { return new Date(Math.floor(k / 12), k % 12, 1).getTime(); }
+  function fcVolume(L) {   // помісячні суми: повні місяці від початку збору + поточний місяць
+    var B = baseStats(), now = Date.now(), from = isFinite(B.from) ? B.from : now, cur = monthKey(now), first = monthKey(from) + (new Date(from).getDate() > 1 ? 1 : 0);
+    var M = {}; L.forEach(function (x) { var k = monthKey(x.pub); var o = M[k] || (M[k] = { sum: 0, n: 0, cats: {} }); o.sum += x.val; o.n++; o.cats[x.main] = (o.cats[x.main] || 0) + x.val; });
+    var full = []; for (var k = Math.max(first, cur - 12); k < cur; k++) full.push({ k: k, v: M[k] || { sum: 0, n: 0, cats: {} } });
+    var part = []; for (var k2 = Math.max(cur - 12, Math.min.apply(null, Object.keys(M).map(Number).concat([cur]))); k2 < Math.min(first, cur); k2++) if (M[k2]) part.push({ k: k2, v: M[k2] });   // до початку збору — неповні
+    var dIn = new Date(new Date(now).getFullYear(), new Date(now).getMonth() + 1, 0).getDate(), dNow = (now - monthStart(cur)) / DAY;
+    var curV = M[cur] || { sum: 0, n: 0, cats: {} };
+    var run = dNow >= 5 ? curV.sum / dNow * dIn : null;   // темп поточного місяця (лише після 5 днів)
+    var last3 = full.slice(-3), est = last3.length >= 2 ? d3.mean(last3, function (m) { return m.v.sum; }) : null;
+    return { full: full, part: part, from: from, cur: cur, curV: curV, run: run, dNow: dNow, dIn: dIn, est: est, lo: last3.length >= 2 ? d3.min(last3, function (m) { return m.v.sum; }) : null, hi: last3.length >= 2 ? d3.max(last3, function (m) { return m.v.sum; }) : null, last3: last3 };
+  }
+  function fcRepeat(L) {   // ритм закупівель: замовник × категорія
+    var g = {}, now = Date.now();
+    L.forEach(function (x) { x.cats.forEach(function (c) { var k = x.okey + '|' + c; (g[k] = g[k] || []).push(x); }); });
+    var out = [];
+    Object.keys(g).forEach(function (k) {
+      var a = g[k].slice().sort(function (p, q) { return p.pub - q.pub; }), ev = [];
+      a.forEach(function (x) { var l = ev[ev.length - 1]; if (l && x.pub - l.t < 10 * DAY) { l.xs.push(x); } else ev.push({ t: x.pub, xs: [x] }); });   // повтори протягом 10 днів — та сама закупівля
+      if (ev.length < 2) return;
+      var iv = []; for (var i = 1; i < ev.length; i++) iv.push((ev[i].t - ev[i - 1].t) / DAY);
+      var mi = med(iv); if (mi < 14) return;
+      var spread = Math.max(7, med(iv.map(function (v) { return Math.abs(v - mi); })) || 0);
+      var last = ev[ev.length - 1], next = last.t + mi * DAY;
+      if (next < now - 20 * DAY || next > now + 75 * DAY) return;
+      var cv = iv.length >= 2 ? d3.deviation(iv) / mi : null;
+      var vals = ev.map(function (e) { return d3.sum(e.xs, function (x) { return x.val; }); });
+      out.push({ okey: last.xs[0].okey, org: last.xs[0].org, reg: last.xs[0].reg, cat: k.split('|')[1], n: ev.length, mi: mi, next: next, from: next - spread * DAY, to: next + spread * DAY, last: last.xs[last.xs.length - 1], typ: med(vals),
+        conf: ev.length >= 4 && cv != null && cv < 0.3 ? 'висока' : ev.length >= 3 && cv != null && cv < 0.5 ? 'середня' : 'низька' });
+    });
+    return out.sort(function (a, b) { return a.next - b.next; });
+  }
+  function fcOpen(L) {   // відкриті тендери: очікувана конкуренція й ціна за історією категорії
+    var hist = {};
+    D.forEach(function (x) {
+      if (x.st !== 'complete') return; var h = hist[x.main] || (hist[x.main] = { np: [], sv: [] });
+      if (x.ppl.length) h.np.push(x.ppl.length); var s = saving(x.wins); if (s != null) h.sv.push(s);
+    });
+    return L.filter(function (x) { return x.g === 'open'; }).sort(function (a, b) { return b.val - a.val; }).map(function (x) {
+      var h = hist[x.main] || { np: [], sv: [] };
+      return { x: x, np: h.np.length >= 5 ? med(h.np) : null, npN: h.np.length, sv: h.sv.length >= 5 ? med(h.sv) : null, svN: h.sv.length };
+    });
+  }
+  function fcView() {
+    var L = list({ period: 1 }), V = fcVolume(L), now = Date.now();
+    var h = topbar('Прогноз') + '<div class="fcb"><span class="est">Оцінка</span>Усе на цій сторінці — розрахунок за історією вашої бази, а не факт. Під кожним блоком написано, як саме рахується. Фільтри діють, крім періоду.</div>';
+    var curName = MON[new Date(now).getMonth()] + ' ' + new Date(now).getFullYear(), nk = V.cur + 1, nextName = MON[nk % 12] + ' ' + Math.floor(nk / 12);
+    h += '<section class="kpis">' +
+      '<div class="card kpi main rise"><div class="k">Наступний місяць · ' + esc(nextName) + ' <span class="est">оцінка</span></div><div class="v num">' + (V.est != null ? short(V.est) + ' ₴' : '—') + '</div><div class="d">' + (V.est != null ? 'середнє за ' + V.last3.length + ' ' + plural(V.last3.length, 'повний місяць', 'повні місяці', 'повних місяців') + ' · від ' + short(V.lo) + ' до ' + short(V.hi) : 'потрібно щонайменше 2 повні місяці історії') + '</div></div>' +
+      '<div class="card kpi rise"><div class="k">' + esc(curName) + ': уже оголошено</div><div class="v num">' + short(V.curV.sum) + ' ₴</div><div class="d">' + tn(V.curV.n) + ' за ' + Math.floor(V.dNow) + ' ' + plural(Math.floor(V.dNow), 'день', 'дні', 'днів') + '</div></div>' +
+      '<div class="card kpi rise"><div class="k">' + esc(curName) + ' за поточним темпом <span class="est">оцінка</span></div><div class="v num">' + (V.run != null ? short(V.run) + ' ₴' : '—') + '</div><div class="d">' + (V.run != null ? 'оголошене ÷ ' + Math.floor(V.dNow) + ' дн. × ' + V.dIn + ' дн.' : 'рахуємо після 5-го дня місяця') + '</div></div>';
+    var RP = fcRepeat(list({ period: 1 })), soon = RP.filter(function (r) { return r.from <= now + 30 * DAY && r.to >= now; });
+    h += '<div class="card kpi rise"><div class="k">Очікувані повторні закупівлі <span class="est">оцінка</span></div><div class="v num">' + soon.length + '</div><div class="d">у найближчі 30 днів · за ритмом замовників</div></div></section>';
+    h += '<section class="grid fg"><div class="card ch rise"><h3>Обсяг за місяцями<span class="r">суцільне — факт · штрих — оцінка</span></h3><div class="hint">Сума оголошених тендерів; поточний місяць — оголошене й темп, наступний — середнє останніх повних місяців із діапазоном</div><div id="fcv" style="height:280px"></div></div>' +
+      '<div class="card ch rise"><h3>Категорії: наступний місяць<span class="r">оцінка</span></h3><div class="hint">Середнє за останні повні місяці (кожен тендер — за основною категорією) · стрілка — останній місяць проти попередніх</div>' + fcCats(V) + '</div></section>';
+    h += '<section class="card tbl rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Хто, ймовірно, скоро оголосить закупівлю</b> · ' + RP.length + ' · за ритмом попередніх закупівель тієї ж категорії <span class="est">оцінка</span></span></div>' +
+      (RP.length ? '<div style="overflow:auto"><table><thead><tr><th>Очікується</th><th>Замовник</th><th>Категорія</th><th>Ритм</th><th style="text-align:right">Типова сума</th><th>Остання закупівля</th><th>Надійність</th></tr></thead><tbody>' +
+        RP.slice(0, 60).map(function (r) {
+          var late = r.to < now, inN = Math.round((r.next - now) / DAY);
+          return '<tr data-open-org="' + esc(r.okey) + '"><td class="sm num"><b>' + dshort(r.from) + ' – ' + dshort(r.to) + '</b><br><span class="' + (late ? 'hi' : 'faint') + '">' + (late ? 'вже мала б бути' : inN <= 0 ? 'зараз' : 'приблизно через ' + inN + ' дн.') + '</span></td>' +
+            '<td class="w"><b>' + esc(cut(orgShort(r.org), 80)) + '</b><span class="sm">' + esc(r.reg) + '</span></td><td class="sm"><span class="st"><span class="dot" style="--c:' + catColor(r.cat) + '"></span>' + esc(CAT[r.cat].name) + '</span></td>' +
+            '<td class="sm">кожні ~' + Math.round(r.mi) + ' дн.<br><span class="faint">' + r.n + ' ' + plural(r.n, 'закупівля', 'закупівлі', 'закупівель') + '</span></td><td class="n num">' + short(r.typ) + ' ₴</td>' +
+            '<td class="sm"><button class="lnk" data-open-t="' + esc(r.last.id) + '">' + dfull(r.last.pub) + '</button><br><span class="faint">' + esc(F.statusName(r.last.st)) + '</span></td><td class="sm"><span class="cf ' + (r.conf === 'висока' ? 'h' : r.conf === 'середня' ? 'm' : 'l') + '">' + r.conf + '</span></td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="nodata" style="height:160px">Замовників з повторюваним ритмом поки не видно — потрібно щонайменше дві закупівлі тієї ж категорії з інтервалом від 14 днів</div>') + '</section>';
+    var OP = fcOpen(list()).slice(0, 25);
+    h += '<section class="card tbl rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Відкриті тендери: чого чекати</b> · за історією завершених тендерів тієї ж категорії <span class="est">оцінка</span></span></div>' +
+      (OP.length ? '<div style="overflow:auto"><table><thead><tr><th>Подання до</th><th>Що купують</th><th style="text-align:right">Очікувана вартість</th><th style="text-align:right">Типово учасників</th><th style="text-align:right">Типове зниження</th><th style="text-align:right">Ймовірна ціна перемоги</th></tr></thead><tbody data-navset>' +
+        OP.map(function (o) {
+          var x = o.x;
+          return '<tr data-open-t="' + esc(x.id) + '"><td class="sm num">' + (x.end ? dfull(x.end) : '') + '</td><td class="w"><b>' + esc(cut(x.what, 120)) + '</b><span class="sm"><span class="dot" style="--c:' + catColor(x.main) + '"></span> ' + esc(cut(orgShort(x.org), 60)) + '</span></td><td class="n num">' + money(x.val) + '</td>' +
+            '<td class="n num">' + (o.np != null ? String(Math.round(o.np * 10) / 10).replace('.', ',') : '—') + '<br><span class="faint sm">' + o.npN + ' в історії</span></td><td class="n num">' + (o.sv != null ? savingTxt(o.sv) : '—') + '<br><span class="faint sm">' + o.svN + ' в історії</span></td>' +
+            '<td class="n num"><b>' + (o.sv != null ? '≈ ' + money(x.val * (1 - o.sv)) : '—') + '</b></td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="nodata" style="height:140px">Відкритих тендерів за цими умовами немає</div>') + '</section>';
+    h += '<p class="method">Як рахується. <b>Наступний місяць</b> — середня сума за останні повні місяці (до трьох), діапазон — від найменшого до найбільшого з них; місяці до початку збору бази не враховуємо. <b>Поточний темп</b> — уже оголошене, поділене на минулі дні й помножене на всі дні місяця. <b>Повторні закупівлі</b> — замовник уже купував цю категорію щонайменше двічі; беремо медіану інтервалу між закупівлями (закупівлі з різницею до 10 днів вважаємо однією) і відкладаємо її від останньої; надійність вища, коли закупівель більше й інтервали рівні. <b>Відкриті тендери</b> — медіани кількості учасників і зниження ціни в завершених тендерах тієї ж основної категорії (щонайменше 5 у базі).</p>';
+    UI.fcV = V;
+    return h;
+  }
+  function fcCats(V) {
+    if (V.last3.length < 2) {
+      var cc = V.curV.cats, ck = Object.keys(cc).sort(function (a, b) { return cc[b] - cc[a]; }).slice(0, 9), k = V.dNow >= 5 ? V.dIn / V.dNow : null, mx0 = ck.length ? cc[ck[0]] : 1;
+      return '<div class="fcnote">Для оцінки наступного місяця потрібно щонайменше 2 повні місяці історії (збір бази почався ' + dfull(V.from) + '). Поки що — поточний місяць:</div>' +
+        (ck.length ? '<div class="fcc">' + ck.map(function (c) { return '<div class="fr f2"><span class="n"><span class="dot" style="--c:' + catColor(c) + '"></span>' + esc(CAT[c].name) + '</span><span class="hb1"><i style="width:' + (cc[c] / mx0 * 100).toFixed(1) + '%;background:' + catColor(c) + '"></i></span><b class="num">' + short(cc[c]) + ' ₴</b><span class="faint num">' + (k ? '≈ ' + short(cc[c] * k) : '') + '</span></div>'; }).join('') + '</div><div class="fcnote">Ліворуч — оголошено, праворуч — за поточним темпом до кінця місяця (оцінка)</div>' : '<div class="nodata">Цього місяця ще немає тендерів</div>');
+    }
+    var ks = {}; V.last3.forEach(function (m) { Object.keys(m.v.cats).forEach(function (c) { ks[c] = 1; }); });
+    var rows = Object.keys(ks).map(function (c) { var a = V.last3.map(function (m) { return m.v.cats[c] || 0; }); var e = d3.mean(a), last = a[a.length - 1], prev = d3.mean(a.slice(0, -1)); return { c: c, a: a, e: e, tr: prev ? last / prev - 1 : null }; }).sort(function (a, b) { return b.e - a.e; }).slice(0, 9);
+    var mx = d3.max(rows, function (r) { return d3.max(r.a); }) || 1;
+    return '<div class="fcc">' + rows.map(function (r) {
+      return '<div class="fr"><span class="n"><span class="dot" style="--c:' + catColor(r.c) + '"></span>' + esc(CAT[r.c].name) + '</span><span class="mb3">' + r.a.map(function (v, i) { return '<i title="' + MON[V.last3[i].k % 12] + ': ' + short(v) + ' ₴" style="height:' + Math.max(2, v / mx * 26).toFixed(1) + 'px;background:' + catColor(r.c) + '"></i>'; }).join('') + '</span><b class="num">' + short(r.e) + ' ₴</b><span class="tr ' + (r.tr == null ? '' : r.tr > 0.1 ? 'up' : r.tr < -0.1 ? 'dn' : '') + '">' + (r.tr == null ? '' : r.tr > 0.1 ? '↑' : r.tr < -0.1 ? '↓' : '→') + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function fcChart(host, V, w, h) {
+    var bars = V.part.map(function (m) { return { k: m.k, v: m.v.sum, kind: 'part' }; }).concat(V.full.map(function (m) { return { k: m.k, v: m.v.sum, kind: 'fact' }; }));
+    bars.push({ k: V.cur, v: V.curV.sum, run: V.run, kind: 'cur' });
+    if (V.est != null) bars.push({ k: V.cur + 1, v: V.est, lo: V.lo, hi: V.hi, kind: 'est' });
+    var ml = 54, mr = 10, mt = 14, mb = 24, max = d3.max(bars, function (b) { return Math.max(b.v, b.run || 0, b.hi || 0); }) || 1;
+    var x = d3.scaleBand().domain(bars.map(function (b) { return b.k; })).range([ml, w - mr]).padding(0.28), y = d3.scaleLinear().domain([0, max]).nice(4).range([h - mb, mt]);
+    var svg = d3.select(host).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('class', 'fcv');
+    y.ticks(4).forEach(function (t) { svg.append('line').attr('class', 'gl').attr('x1', ml).attr('x2', w - mr).attr('y1', y(t)).attr('y2', y(t)); svg.append('text').attr('class', 'ax').attr('x', ml - 8).attr('y', y(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text(axisShort(t)); });
+    bars.forEach(function (b, i) {
+      var bx = x(b.k), bw = x.bandwidth(), lab = MON[b.k % 12] + (b.k % 12 === 0 ? ' ' + Math.floor(b.k / 12) : '');
+      svg.append('text').attr('class', 'ax').attr('x', bx + bw / 2).attr('y', h - 6).attr('text-anchor', 'middle').text(lab);
+      var g = svg.append('g').on('mousemove', function (ev) {
+        showTip('<b>' + MON[b.k % 12] + ' ' + Math.floor(b.k / 12) + (b.kind === 'est' ? ' · оцінка' : b.kind === 'cur' ? ' · поточний' : '') + '</b><span>' + (b.kind === 'est' ? '≈ ' : '') + money(b.v) + '</span>' +
+          (b.kind === 'part' ? '<span class="m">Неповні дані: збір бази почався ' + dfull(V.from) + '; у прогнозі не враховано</span>' : '') +
+          (b.kind === 'cur' && b.run ? '<span class="m">За темпом до кінця місяця ≈ ' + short(b.run) + ' ₴</span>' : '') + (b.kind === 'est' ? '<span class="m">Діапазон ' + short(b.lo) + ' – ' + short(b.hi) + ' ₴</span>' : ''), ev);
+      }).on('mouseleave', hideTip);
+      g.append('rect').attr('class', 'hitb').attr('x', bx - 4).attr('y', mt).attr('width', bw + 8).attr('height', h - mb - mt);
+      if (b.kind === 'cur' && b.run && b.run > b.v) g.append('rect').attr('class', 'fb est').attr('x', bx).attr('y', y(b.run)).attr('width', bw).attr('height', y(b.v) - y(b.run)).attr('rx', 4);
+      if (b.kind === 'est') { g.append('rect').attr('class', 'fb est').attr('x', bx).attr('y', y(b.v)).attr('width', bw).attr('height', Math.max(0, h - mb - y(b.v))).attr('rx', 4); g.append('line').attr('class', 'whisk').attr('x1', bx + bw / 2).attr('x2', bx + bw / 2).attr('y1', y(b.hi)).attr('y2', y(b.lo)); [b.hi, b.lo].forEach(function (v) { g.append('line').attr('class', 'whisk').attr('x1', bx + bw * 0.3).attr('x2', bx + bw * 0.7).attr('y1', y(v)).attr('y2', y(v)); }); }
+      else { var r = g.append('rect').attr('class', 'fb' + (b.kind === 'cur' ? ' cur' : b.kind === 'part' ? ' part' : '')).attr('x', bx).attr('width', bw).attr('rx', 4); if (calm()) r.attr('y', y(b.v)).attr('height', Math.max(0, h - mb - y(b.v))); else r.attr('y', h - mb).attr('height', 0).transition().duration(600).delay(i * 40).attr('y', y(b.v)).attr('height', Math.max(0, h - mb - y(b.v))); }
+      var top = b.kind === 'cur' && b.run ? Math.max(b.v, b.run) : b.kind === 'est' ? b.hi : b.v;
+      svg.append('text').attr('class', 'tv' + (b.kind === 'est' || b.kind === 'cur' ? ' e' : b.kind === 'part' ? ' p' : '')).attr('x', bx + bw / 2).attr('y', y(top) - 6).attr('text-anchor', 'middle').text((b.kind === 'est' || (b.kind === 'cur' && b.run) ? '≈ ' : '') + short(b.kind === 'cur' && b.run ? Math.max(b.v, b.run) : b.v));
+    });
+  }
+
   // ---------- події ----------
   document.addEventListener('click', function (e) {
     if (e.target.closest('a[href]')) return;
@@ -1689,6 +1966,8 @@
     }
     var sg = e.target.closest('[data-sigt]');
     if (sg) { P.sigOff = P.sigOff || {}; var k = sg.dataset.sigt; if (P.sigOff[k]) delete P.sigOff[k]; else P.sigOff[k] = 1; saveP(); render(); return; }
+    var pqb = e.target.closest('[data-pq],[data-pu]');
+    if (pqb) { if (pqb.dataset.pu != null) UI.pu = pqb.dataset.pu; else UI.pq = pqb.dataset.pq; UI.page = 0; render(); if (pqb.dataset.pq != null) window.scrollTo(0, 0); return; }
     var fx = e.target.closest('[data-exp],[data-flow]');
     if (fx) { if (fx.dataset.exp) { UI.pop = ''; render(); doExport(fx.dataset.exp); } else { P.flowShare = fx.dataset.flow === '1'; saveP(); var fh = document.getElementById('flow'); if (fh) { fh.innerHTML = ''; flow(fh, list({ period: 1 }), fh.clientWidth, 300); } fx.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === fx); }); } return; }
     var el = e.target.closest('[data-pop],[data-period],[data-cat],[data-cat1],[data-region],[data-status],[data-min],[data-act],[data-view],[data-unpick],[data-set],[data-delset],[data-sort],[data-page]');
@@ -1753,6 +2032,7 @@
   document.addEventListener('input', function (e) {
     if (e.target.id === 'palq' && PAL) { PAL.q = e.target.value; PAL.sel = 0; palDraw(); return; }
     if (e.target.dataset && e.target.dataset.note != null) { saveNote(e.target); return; }
+    if (e.target.id === 'pq') { clearTimeout(qT); var pv = e.target.value; qT = setTimeout(function () { UI.pq = pv.trim(); UI.page = 0; render(); }, 260); return; }
     if (e.target.id !== 'q') return; clearTimeout(qT); var v = e.target.value; qT = setTimeout(function () { FL.q = v; render(); }, 220); });
   document.addEventListener('submit', function (e) { if (e.target.id !== 'cf') return; e.preventDefault(); var u = document.getElementById('url').value; if (!F.validUrl(u)) { UI.err = 'Потрібна адреса, що починається з https://script.google.com/'; render(); return; } sync(u); });
   document.addEventListener('keydown', function (e) {
