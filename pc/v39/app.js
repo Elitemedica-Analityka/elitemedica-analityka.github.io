@@ -465,7 +465,10 @@
       var top = id ? [id] : Object.keys(vals).filter(function (k) { return k !== 'crimea'; }).sort(function (a, b) { return VAL(vals[b]) - VAL(vals[a]); }).slice(0, 4);
       top.forEach(function (rid) {
         var p = paths.filter(function (d) { return d.id === rid; }).node(); if (!p || !vals[rid]) return; var b = p.getBBox();
-        var cx = b.x + b.width / 2, cy = b.y + b.height / 2; if (rid === 'kyiv-city' && !id) { cx += 40; cy -= 26; }
+        var cx = b.x + b.width / 2, cy = b.y + b.height / 2, both = !id && top.indexOf('kyiv') >= 0 && top.indexOf('kyiv-city') >= 0;
+        // Київ лежить усередині Київської області: коли підписані обидва, розводимо підписи вгору й униз, щоб не налазили
+        if (rid === 'kyiv-city' && !id) { if (both) { cx += 20; cy -= 58; } else { cx += 40; cy -= 26; } }
+        if (rid === 'kyiv' && both) cy += 46;
         var t = lab.append('g').attr('transform', 'translate(' + cx + ',' + cy + ')' + (id ? ' scale(' + (1.5 / zk(b)) + ')' : ''));
         t.append('text').attr('class', 'l1').attr('text-anchor', 'middle').attr('dy', -6).text(LAB(vals[rid]));
         t.append('text').attr('class', 'l2').attr('text-anchor', 'middle').attr('dy', 18).text(REG_NAME[rid].replace(' обл.', '').replace('м. ', ''));
@@ -1401,9 +1404,9 @@
       '<div style="overflow:auto"><table><thead><tr><th></th><th>Контрагент</th><th style="text-align:right">Участей</th><th style="text-align:right">Перемог</th><th style="text-align:right">Сума перемог</th><th style="text-align:right" title="Виграно із завершених торгів з відомими учасниками">Частка перемог</th><th style="text-align:right">Замовників</th><th style="text-align:right">Остання участь</th><th></th></tr></thead><tbody>' + rowsH + '</tbody></table></div></section>';
     if (!part.length) return h + '<section class="card nodata rise" style="height:200px;margin-top:12px">За поточними фільтрами торгів з участю «' + esc(S.label) + '» немає. Спробуйте період «Увесь час».</section>' + groupsCard();
     // карта й діаграма по вибірці: де й у кого брали участь
-    h += '<section class="grid emg"><div class="card ch rise"><h3>Карта<span class="r">' + (FL.region ? 'клік по області — назад до всієї України' : Object.keys(RG).length + ' обл. · клік по області фільтрує все') + '</span></h3><div class="hint">Торги з участю «' + esc(S.label) + '» за областями · насиченість кольору = кількість участей</div>' +
+    h += '<section class="grid emtop"><div class="card ch rise"><h3>Карта<span class="r">' + (FL.region ? 'клік по області — назад до всієї України' : Object.keys(RG).length + ' обл. · клік по області фільтрує все') + '</span></h3><div class="hint">Торги з участю «' + esc(S.label) + '» за областями · насиченість кольору = кількість участей</div>' +
       '<div class="mapw" id="emmap"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
-      '<div class="card ch rise"><h3>Замовники за областями<span class="r seg"><button data-empie="n" class="' + (P.emPie === 'sum' ? '' : 'on') + '">Участі</button><button data-empie="sum" class="' + (P.emPie === 'sum' ? 'on' : '') + '">Сума перемог</button></span></h3><div class="hint">Внутрішнє кільце — області, зовнішнє — замовники (' + (P.emPie === 'sum' ? 'сума перемог' : 'участі') + ') · клік по області — розгорнути, по замовнику — ці торги</div><div id="empie" style="height:320px"></div></div></section>';
+      '<div class="card ch rise"><h3>Замовники за областями<span class="r seg"><button data-empie="n" class="' + (P.emPie === 'sum' ? '' : 'on') + '">Участі</button><button data-empie="sum" class="' + (P.emPie === 'sum' ? 'on' : '') + '">Сума перемог</button></span></h3><div class="hint">Внутрішнє кільце — області, зовнішнє — замовники (' + (P.emPie === 'sum' ? 'сума перемог' : 'участі') + ') · клік по області — розгорнути, по замовнику — ці торги</div><div id="empie" style="height:340px"></div></div></section>';
     // з ким заходили в торги / до кого ходили
     var mx = comp.length ? comp[0].n : 1;
     h += '<section class="grid g2 emg"><div class="card ch rise"><h3>З ким заходили в одні торги<span class="r">клік по числу — ці торги</span></h3><div class="hint">Рахунок — у скількох із цих торгів виграли ми : виграв він · <span class="gtag my">' + MYL + '</span> — ваш контрагент</div>' + (comp.length ? '' : '<div class="nodata">Інших учасників у цих торгах немає</div>') + '<div class="emr">' +
