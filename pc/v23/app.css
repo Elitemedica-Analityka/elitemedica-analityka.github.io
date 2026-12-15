@@ -133,9 +133,13 @@ main{padding:16px 26px 32px;min-width:0}
 .mixbar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden}
 .mixbar button{height:100%;background:var(--c);transition:flex-grow .6s var(--ease),opacity .2s;min-width:3px}
 .mixbar:hover button{opacity:.55} .mixbar button:hover{opacity:1}
-.mixleg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:9px}
-.mixleg button{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);padding:2px 0;border-radius:6px}
-.mixleg button:hover{color:var(--ink)} .mixleg button b{color:var(--ink);font-weight:600} .mixleg button.on{color:var(--accent-ink)}
+.mixleg{display:flex;flex-wrap:wrap;gap:5px 4px;margin:9px -9px 0}
+.mixleg button{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);padding:4px 10px 4px 9px;border-radius:999px;border:1px solid transparent;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s}
+.mixleg button:hover,.mixleg button.hot{color:var(--ink);background:color-mix(in oklab,var(--c) 12%,var(--surface));border-color:color-mix(in oklab,var(--c) 45%,transparent);box-shadow:0 2px 8px -3px color-mix(in oklab,var(--c) 55%,transparent);transform:translateY(-1px)}
+.mixleg button:active{transform:translateY(0)}
+.mixleg button b{color:var(--ink);font-weight:600} .mixleg button.on{color:var(--ink);background:color-mix(in oklab,var(--c) 16%,var(--surface));border-color:var(--c)}
+.mix.hv .mixbar button{opacity:.35} .mix.hv .mixbar button.hot{opacity:1}
+.mixbar button.hot{filter:saturate(1.15) brightness(1.04)}
 .mix .hd .allb{margin-left:auto;height:24px;padding:0 10px;font-size:11.5px}
 .mixbar.has-sel button{opacity:.22} .mixbar.has-sel button.on{opacity:1;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 70%,#000)}
 .mixbar.has-sel:hover button{opacity:.22} .mixbar.has-sel:hover button:hover{opacity:.6} .mixbar.has-sel:hover button.on{opacity:1}

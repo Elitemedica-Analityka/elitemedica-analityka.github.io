@@ -492,7 +492,7 @@
     var total = mcats.reduce(function (s, c) { return s + MA.cat[c].sum; }, 0);
     h += '<section class="card mix rise" style="animation-delay:.1s"><div class="hd"><h3>Категорії</h3><span>' + (FL.cats.length ? 'вибрано: ' + esc(FL.cats.map(function (k) { return CAT[k] ? CAT[k].name : k; }).join(', ')) + ' · повторний клік — усі' : 'сума тендерів, що містять категорію · клік фільтрує') + '</span>' + (FL.cats.length ? '<button class="allb" data-unpick="cats">✕ Усі категорії</button>' : '') + '</div><div class="mixbar' + (FL.cats.length ? ' has-sel' : '') + '">' +
       mcats.map(function (c) { return '<button class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '" style="--c:' + catColor(c) + ';flex-grow:' + (MA.cat[c].sum / total * 1000).toFixed(1) + '" data-cat1="' + c + '" data-tip="' + esc(CAT[c].name) + '|' + money(MA.cat[c].sum) + '|' + tn(MA.cat[c].count) + '"></button>'; }).join('') +
-      '</div><div class="mixleg' + (FL.cats.length ? ' has-sel' : '') + '">' + mcats.map(function (c) { return '<button data-cat1="' + c + '" class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '"><span class="dot" style="--c:' + catColor(c) + '"></span>' + esc(CAT[c].name) + ' <b>' + short(MA.cat[c].sum) + '</b></button>'; }).join('') + '</div></section>';
+      '</div><div class="mixleg' + (FL.cats.length ? ' has-sel' : '') + '">' + mcats.map(function (c) { return '<button data-cat1="' + c + '" style="--c:' + catColor(c) + '" class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '"><span class="dot" style="--c:' + catColor(c) + '"></span>' + esc(CAT[c].name) + ' <b>' + short(MA.cat[c].sum) + '</b></button>'; }).join('') + '</div></section>';
     h += '<section class="grid"><div class="card ch rise" style="animation-delay:.14s"><h3>Регіони<span class="r">' + (FL.region ? 'клік по області — назад до всієї України' : 'клік по області фільтрує все') + '</span></h3><div class="hint">Насиченість кольору = сума тендерів</div><div class="mapw" id="map"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
       '<div class="card ch rise" style="animation-delay:.18s"><h3>Хто кому платить<span class="r">за сумами перемог</span></h3><div class="hint">Найбільші пари замовник → переможець у вибірці · клік по назві — досьє</div><div id="sankey" style="height:318px"></div></div></section>';
     h += '<section class="row2s">' + supCard(list({ sup: 1 })) +
@@ -1962,6 +1962,15 @@
 
   // ---------- події ----------
   // Shift+клік відкриває досьє: не даємо браузеру виділяти текст від попереднього кліку
+  // «Категорії»: наведення на підпис підсвічує частину смуги, і навпаки
+  document.addEventListener('mouseover', function (e) {
+    var b = e.target.closest && e.target.closest('.mix [data-cat1]'), mix = b ? b.closest('.mix') : document.querySelector('.mix.hv');
+    if (!mix) return;
+    var k = b ? b.getAttribute('data-cat1') : '';
+    if (mix._hv === k) return; mix._hv = k;
+    mix.classList.toggle('hv', !!k);
+    mix.querySelectorAll('[data-cat1]').forEach(function (x) { x.classList.toggle('hot', !!k && x.getAttribute('data-cat1') === k); });
+  });
   document.addEventListener('mousedown', function (e) {
     if (!e.shiftKey || e.target.closest('input,textarea,select,[contenteditable]')) return;
     e.preventDefault(); var sel = window.getSelection && window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges();
