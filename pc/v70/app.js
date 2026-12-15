@@ -100,16 +100,20 @@
           var reg = F.regionName(t.reg), pub = F.pubMs(t), end = Date.parse(t.end || '');
           var lots = {}; (t.lots || []).forEach(function (l) { if (l && l.id) lots[l.id] = l; });
           var wl = (t.win || []).filter(function (w) { return w && w.n; });
-          var wins = wl.map(function (w) {
+          // В аналіз ідуть лише переможці з підписаним договором: тендер чи лот у статусі «complete».
+          // Переможець, з яким договір ще не підписано, — у pend (лише для картки тендера).
+          var signed = function (l) { return t.st === 'complete' || !!(l && lots[l] && lots[l].st === 'complete') || (!l && !(t.lots || []).length && !!t.sg && t.st !== 'unsuccessful' && t.st !== 'cancelled'); };
+          var wa = wl.map(function (w) {
             var base = w.lot && lots[w.lot] && lots[w.lot].val ? lots[w.lot].val : wl.length === 1 ? t.val : 0;
             if (!(w.a > 0) || !base || w.a > base * 1.5) base = 0;   // без порівнянної бази зниження не рахуємо
             return { n: w.n, e: w.e || '', a: w.a || 0, lot: w.lot || '', k: F.winnerKey(w), base: base };
           });
+          var wins = wa.filter(function (w) { return signed(w.lot); }), pend = wa.filter(function (w) { return !signed(w.lot); });
           var first = hit[0] ? String(hit[0].d || '').replace(/\s+/g, ' ').trim() : '';
           v = { t: t, id: t.id, val: t.val, pub: pub, end: end, reg: reg, rid: REG_ID[reg] || '', g: F.statusGroup(t.st), st: t.st,
             cats: cl, main: cl.slice().sort(function (a, b) { return cats[b] - cats[a]; })[0], hit: hit,
             what: first ? first.charAt(0).toUpperCase() + first.slice(1) + (hit.length > 1 ? ' · ще ' + (hit.length - 1) : '') : (t.t || ''),
-            org: t.org || '', okey: F.orgKey(t), np: (t.ppl || []).length, ppl: (t.ppl || []).filter(Boolean), pk: [], wins: wins, items: all, lots: lots, hay: i.hay };
+            org: t.org || '', okey: F.orgKey(t), np: (t.ppl || []).length, ppl: (t.ppl || []).filter(Boolean), pk: [], wins: wins, pend: pend, items: all, lots: lots, hay: i.hay };
         }
       }
     }
@@ -808,8 +812,9 @@
         var c = r.cats[0]; if (!c) return;
         var it = r.it, q = Number(it.q), up = Number(it.up);
         if (cs[c] == null) cs[c] = 0;
-        if (!(up > 0) || !(q > 0)) { un++; return; }
-        var v = up * q, w = x.wins.filter(function (w) { return !w.lot || !it.lot || w.lot === it.lot; })[0];
+        var w = x.wins.filter(function (w) { return !w.lot || !it.lot || w.lot === it.lot; })[0];
+        if (!(up > 0) || !(q > 0) || !w) { un++; return; }
+        var v = up * q;
         sum += v; cs[c] += v; pn++;
         if (w) { var k = w.k + '|' + (w.lot || ''); wa[k] = (wa[k] || 0) + v; }
       });
@@ -1155,6 +1160,7 @@
     var won = x.wins.reduce(function (s, w) { return s + w.a; }, 0), sv = saving(x.wins);
     h += '<div class="tc-sum"><div><div class="k">Очікувана вартість</div><div class="v num">' + money(x.val) + '</div><div class="m">' + (t.vat === true ? 'з ПДВ' : t.vat === false ? 'без ПДВ' : '&nbsp;') + '</div></div>' +
       (won ? '<div><div class="k">Ціна ' + (x.wins.length > 1 ? 'переможців' : 'переможця') + '</div><div class="v num">' + money(won) + '</div><div class="m' + (sv > 0 ? ' good' : '') + '">' + (sv != null ? savingTxt(sv) + ' від очікуваної' : '&nbsp;') + '</div></div>'
+        : x.pend.length ? '<div class="ghost"><div class="k">Переможець визначено</div><div class="m">' + esc(cut(orgShort(x.pend[0].n), 60)) + (x.pend.length > 1 ? ' та ще ' + (x.pend.length - 1) : '') + (x.pend[0].a ? ' · ' + money(x.pend.reduce(function (s, w) { return s + w.a; }, 0)) : '') + '<br>договір ще не підписано — в аналіз не входить</div></div>'
         : '<div class="ghost"><div class="k">Переможець</div><div class="m">' + (x.g === 'open' || x.g === 'review' ? 'ще не визначений' : 'немає') + '</div></div>') + '</div>';
     h += '<dl class="facts">' +
       fact('Замовник', '<button class="lnk" data-open-org="' + esc(x.okey) + '">' + esc(orgShort(x.org)) + ' →</button>' + (t.edr ? '<small>ЄДРПОУ ' + esc(t.edr) + '</small>' : '') + (TEAM.assign[x.okey] ? '<small>Менеджер: ' + esc(mgrName(TEAM.assign[x.okey].m)) + '</small>' : '')) +
