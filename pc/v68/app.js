@@ -422,40 +422,6 @@
       opts.map(function (m) { return '<option value="' + esc(m.email) + '"' + (m.email === cur ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('') + '</select>' +
       (a && a.at ? '<span class="faint sm">призначено ' + dfull(a.at) + '</span>' : '') + '</div>';
   }
-  // Клініки менеджера: відкриті тендери (з найближчим строком) — першими, далі за датою останнього тендеру
-  function clinicRows(keys) {
-    var by = {}; D.forEach(function (x) { if (keys[x.okey]) (by[x.okey] = by[x.okey] || []).push(x); });
-    var y0 = Date.now() - 365 * 864e5;
-    var rows = Object.keys(keys).map(function (k) {
-      var L = by[k] || [], open = L.filter(function (x) { return x.g === 'open'; }), ends = open.map(function (x) { return x.end; }).filter(function (v) { return v > 0; }).sort(function (a, b) { return a - b; });
-      var last = L.reduce(function (m, x) { return Math.max(m, x.pub || 0); }, 0), sum = L.filter(function (x) { return x.pub >= y0; }).reduce(function (s, x) { return s + (x.val || 0); }, 0);
-      return { k: k, name: L[0] ? L[0].org : TEAM.assign[k] && TEAM.assign[k].n || k, reg: L[0] ? L[0].reg : '', n: L.length, open: open.length, end: ends[0] || 0, last: last, sum: sum };
-    });
-    rows.sort(function (a, b) { return (b.open ? 1 : 0) - (a.open ? 1 : 0) || (a.open ? (a.end || 9e15) - (b.end || 9e15) : 0) || b.last - a.last; });
-    return '<div class="mrows">' + rows.map(function (r) {
-      return '<button class="mrow" data-open-org="' + esc(r.k) + '"><span class="dot" style="--c:' + (r.open ? 'var(--s2)' : 'var(--line2,#ccd)') + '"></span><span class="w"><span>' + esc(cut(orgShort(r.name), 110)) + '</span><small>' +
-        (r.n ? [r.reg, tn(r.n), 'останній ' + dfull(r.last), r.sum ? short(r.sum) + ' ₴ за рік' : ''].filter(Boolean).map(esc).join(' · ') : 'тендерів у базі ще немає') + '</small></span>' +
-        (r.open ? '<span class="tag win">' + r.open + ' ' + plural(r.open, 'відкритий', 'відкриті', 'відкритих') + (r.end ? ' · до ' + dshort(r.end) : '') + '</span>' : '') + '</button>';
-    }).join('') + '</div>';
-  }
-  function teamSection() {
-    if (!gsUrl() || TEAM.st !== 'ok') return '';
-    var me = meMgr(), keys = Object.keys(TEAM.assign);
-    if (me) {
-      var mine = {}; keys.forEach(function (k) { if (TEAM.assign[k].m === me.email) mine[k] = 1; });
-      var n = Object.keys(mine).length;
-      return '<section class="card my rise"><h2>Мої клініки<span>' + n + '</span></h2>' +
-        (n ? clinicRows(mine) : '<p class="empty">Поки за вами не закріплено жодної клініки. Відкрийте досьє замовника й виберіть себе в полі «Менеджер».</p>') +
-        sleepMyNote(me.email) + '<p class="note">' + esc(me.name) + ' · спільне для всіх співробітників, зберігається в Google-таблиці</p></section>';
-    }
-    if (!keys.length) return '';
-    var per = {}; keys.forEach(function (k) { var m = TEAM.assign[k].m; (per[m] = per[m] || {})[k] = 1; });
-    var order = TEAM.managers.map(function (m) { return m.email; }).filter(function (e) { return per[e]; }).concat(Object.keys(per).filter(function (e) { return !TEAM.managers.some(function (m) { return m.email === e; }); }));
-    return '<section class="card my rise"><h2>Клініки менеджерів<span>' + keys.length + '</span></h2>' + order.map(function (e) {
-      var ks = per[e], n = Object.keys(ks).length, op = D.filter(function (x) { return ks[x.okey] && x.g === 'open'; }).length;
-      return '<details class="mgrg"><summary><b>' + esc(mgrName(e)) + '</b><span class="faint">' + n + ' ' + plural(n, 'клініка', 'клініки', 'клінік') + (op ? ' · ' + op + ' ' + plural(op, 'відкритий тендер', 'відкриті тендери', 'відкритих тендерів') : '') + '</span></summary>' + clinicRows(ks) + '</details>';
-    }).join('') + '<p class="note">Спільне для всіх співробітників. Менеджер, який увійшов своєю поштою, бачить тут лише свої клініки.</p></section>';
-  }
   function newGid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   function addToGroup(id, k) {
     var g = grpById(id); if (!g || !k) return;
@@ -1955,50 +1921,135 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
   }
 
-  function myView() {
-    var h = '<div class="bar"><h1>Моє</h1><span class="faint" style="font-size:12.5px">Обране, нотатки й стеження — лише на цьому комп’ютері; фільтри тут не діють</span><span class="grow"></span>' +
-      '<button class="f" data-act="pal">' + ICON.find + 'Швидкий пошук <span class="kbd">Ctrl K</span></button></div>';
-    h += teamSection();
-    // стеження
-    var W = P.watch || [];
-    h += '<section class="card my rise"><h2>Стеження<span>' + W.length + '</span></h2>';
-    if (!W.length) h += '<p class="empty">Відкрийте досьє замовника чи постачальника й натисніть «Стежити» або дзвіночок біля збереженого набору фільтрів. Тут з’являтимуться нові тендери й зміни (переможці, статуси) з моменту, коли ви востаннє переглядали.</p>';
-    h += '<div class="wl">' + W.map(function (w, i) {
-      var n = watchNews(w), tot = n.nw.length + n.ch.length, ic = w.k === 'org' ? ICON.org : w.k === 'sup' ? ICON.sup : ICON.list;
-      var open = w.k === 'set' ? 'data-wset="' + i + '"' : 'data-open-' + w.k + '="' + esc(w.key) + '"';
-      var rows = n.nw.slice(0, 6).map(function (x) { return { x: x, t: 'нове' }; }).concat(n.ch.slice(0, Math.max(0, 6 - Math.min(6, n.nw.length))).map(function (x) { return { x: x, t: 'зміна' }; }));
-      return '<div class="wc' + (tot ? ' has' : '') + '"><div class="wh"><span class="wi">' + ic + '</span><button class="wn" ' + open + '>' + esc(cut(orgShort(w.name), 70)) + '</button>' +
-        '<span class="wk">' + { org: 'замовник', sup: 'постачальник', set: 'набір фільтрів' }[w.k] + '</span><span class="grow"></span>' +
-        (n.nw.length ? '<span class="bd nw">' + n.nw.length + ' ' + plural(n.nw.length, 'новий', 'нові', 'нових') + '</span>' : '') + (n.ch.length ? '<span class="bd ch">' + n.ch.length + ' ' + plural(n.ch.length, 'зміна', 'зміни', 'змін') + '</span>' : '') +
-        (tot ? '<button class="f" data-wseen="' + i + '">Переглянуто</button>' : '') + '<button class="f ib" data-wdel="' + i + '" title="Не стежити">✕</button></div>' +
-        (tot ? '<div class="mrows" data-navset>' + rows.map(function (r) { return mrowOne(r.x, '<span class="tag ' + (r.t === 'нове' ? 'win' : '') + '">' + r.t + '</span>'); }).join('') + '</div>' + (tot > rows.length ? '<p class="note">І ще ' + (tot - rows.length) + '. Натисніть на назву, щоб побачити все.</p>' : '')
-          : '<p class="note">Нічого нового з ' + esc(dfull(w.seen)) + '</p>') + '</div>';
-    }).join('') + '</div></section>';
-    // обране
-    var fav = Object.keys(P.fav || {}).map(function (id) { return BYID[id]; }).filter(Boolean);
-    var gone = Object.keys(P.fav || {}).length - fav.length;
-    fav.sort(function (a, b) { var ao = a.g === 'open', bo = b.g === 'open'; return ao !== bo ? (ao ? -1 : 1) : ao ? (a.end || 9e15) - (b.end || 9e15) : b.pub - a.pub; });
-    h += '<section class="card my rise" style="animation-delay:.05s"><h2>Обране<span>' + fav.length + '</span></h2>' +
-      (fav.length ? '<div class="mrows" data-navset>' + fav.map(function (x) { var dl = F.deadline(x.t); return mrowOne(x, dl ? '<span class="dl l-' + dl.level + '">' + esc(dl.text) + '</span>' : ''); }).join('') + '</div>'
-        : '<p class="empty">Натисніть ☆ у картці тендера, щоб додати його сюди. Відкриті тендери стоять першими — за строком подання.</p>') +
-      (gone > 0 ? '<p class="note">' + gone + ' з обраних зараз не показуються: вони не відповідають правилам відбору (наприклад, сума стала меншою за 30 000 ₴).</p>' : '') + '</section>';
-    // нотатки
-    var notes = Object.keys(P.notes || {}).map(function (k) { return { k: k, n: P.notes[k] }; }).sort(function (a, b) { return b.n.at - a.n.at; });
-    h += '<section class="card my rise" style="animation-delay:.1s"><h2>Нотатки<span>' + notes.length + '</span></h2>' +
-      (notes.length ? '<div class="mrows">' + notes.map(function (r) {
-        var kind = r.k.split(':')[0];
-        return '<button class="mrow" data-onote="' + esc(r.k) + '"><span class="nt">✎</span><span class="w"><span>' + esc(cut(orgShort(r.n.name || ''), 120)) + '</span><small>' + { t: 'Тендер', org: 'Замовник', sup: 'Постачальник' }[kind] + ' · ' + esc(dfull(r.n.at)) + ' · ' + esc(cut(r.n.t.replace(/\s+/g, ' '), 140)) + '</small></span></button>';
-      }).join('') + '</div>' : '<p class="empty">Нотатки можна писати в картці тендера й у досьє замовника чи постачальника.</p>') + '</section>';
-    // сповіщення й копія
-    var perm = window.Notification ? Notification.permission : 'unsupported';
-    h += '<section class="card my rise" style="animation-delay:.15s"><h2>Сповіщення й резервна копія</h2><div class="tools">' +
-      (perm === 'granted' ? '<span class="ok">✓ Сповіщення браузера увімкнено: коли сторінка відкрита у фоні й з’являється нове у стеженні</span>' : perm === 'unsupported' ? '' : '<button class="f" data-act="notify">' + ICON.bell + 'Увімкнути сповіщення браузера</button>') +
-      '<span class="grow"></span><button class="f" data-act="backup">Завантажити копію</button><button class="f" data-act="restore">Відновити з копії</button><input type="file" id="restoref" accept="application/json,.json" hidden></div>' +
-      '<p class="note">Копія — це файл з обраним, нотатками, стеженням і збереженими наборами. Потрібна, якщо перейдете на інший комп’ютер чи браузер.</p></section>';
-    return h;
+  // ---------- «Моє»: персональний робочий стіл ----------
+  function myGreet() { var h = new Date().getHours(); return h < 5 ? 'Доброї ночі' : h < 12 ? 'Доброго ранку' : h < 18 ? 'Добрий день' : h < 23 ? 'Добрий вечір' : 'Доброї ночі'; }
+  function myCountdown(t) { var l = t - Date.now(), d = Math.floor(l / DAY), hh = Math.floor((l % DAY) / 36e5); return l <= 0 ? 'завершено' : d ? d + ' дн ' + hh + ' год' : hh ? hh + ' год ' + Math.floor((l % 36e5) / 6e4) + ' хв' : Math.max(1, Math.floor(l / 6e4)) + ' хв'; }
+  // помісячні суми закупівель замовника за 12 місяців — для міні-графіка на плитці
+  function mySpark(L) {
+    var n = new Date(), b = []; for (var i = 11; i >= 0; i--) b.push({ y: new Date(n.getFullYear(), n.getMonth() - i, 1).getTime(), v: 0 });
+    L.forEach(function (x) { for (var j = 11; j >= 0; j--) if (x.pub >= b[j].y) { b[j].v += x.val || 0; break; } });
+    var mx = Math.max.apply(null, b.map(function (q) { return q.v; }).concat([1]));
+    return '<span class="spk" title="Закупівлі за 12 місяців">' + b.map(function (q) { return '<i style="height:' + (q.v ? Math.max(8, q.v / mx * 100) : 4).toFixed(0) + '%"' + (q.v ? '' : ' class="z"') + '></i>'; }).join('') + '</span>';
   }
-  function mrowOne(o, tag) {
-    return '<button class="mrow" data-open-t="' + esc(o.id) + '"><span class="dot" style="--c:' + catColor(o.main) + '"></span><span class="w"><span>' + esc(o.what) + '</span><small>' + dfull(o.pub) + ' · ' + esc(F.statusName(o.st)) + ' · ' + esc(cut(orgShort(o.org), 60)) + '</small></span>' + (tag || '') + '<b class="num">' + short(o.val) + ' ₴</b></button>';
+  function clinicTiles(keys) {
+    var by = {}; D.forEach(function (x) { if (keys[x.okey]) (by[x.okey] = by[x.okey] || []).push(x); });
+    var now = Date.now(), y0 = now - 365 * DAY, sl = {}; if (P.my.length) sleepRows().forEach(function (r) { sl[r.k] = 1; });
+    var rows = Object.keys(keys).map(function (k) {
+      var L = by[k] || [], open = L.filter(function (x) { return x.g === 'open' && (!(x.end > 0) || x.end > now); }).sort(function (a, b) { return (a.end || 9e15) - (b.end || 9e15); });
+      return { k: k, L: L, name: L[0] ? L[0].org : TEAM.assign[k] && TEAM.assign[k].n || k, reg: L[0] ? L[0].reg : '', open: open, last: L.reduce(function (m, x) { return Math.max(m, x.pub || 0); }, 0),
+        sum: L.filter(function (x) { return x.pub >= y0; }).reduce(function (s, x) { return s + (x.val || 0); }, 0), sleep: !!sl[k] };
+    });
+    rows.sort(function (a, b) { return (b.open.length ? 1 : 0) - (a.open.length ? 1 : 0) || (a.open[0] ? (a.open[0].end || 9e15) - ((b.open[0] || {}).end || 9e15) : 0) || b.sum - a.sum; });
+    return '<div class="ctiles">' + rows.map(function (r) {
+      var o = r.open[0];
+      return '<button class="ctile' + (r.open.length ? ' hot' : '') + '" data-open-org="' + esc(r.k) + '"><span class="ct-h"><b>' + esc(cut(orgShort(r.name), 60)) + '</b>' + (r.sleep ? '<span class="ct-z" title="Останні місяці купує лише в конкурентів">' + ICON.zz + '</span>' : '') + '</span>' +
+        '<span class="ct-m">' + esc(r.reg || '') + (r.L.length ? ' · ' + tn(r.L.length) : '') + '</span>' +
+        '<span class="ct-b"><span class="ct-v"><b class="num">' + (r.sum ? short(r.sum) + ' ₴' : '—') + '</b><small>за рік</small></span>' + mySpark(r.L) + '</span>' +
+        '<span class="ct-f">' + (o ? '<span class="ct-o">' + r.open.length + ' ' + plural(r.open.length, 'відкритий', 'відкриті', 'відкритих') + (o.end ? ' · до ' + dshort(o.end) : '') + '</span>' : '<span class="faint">' + (r.last ? 'останній ' + dfull(r.last) : 'тендерів у базі ще немає') + '</span>') + '</span></button>';
+    }).join('') + '</div>';
+  }
+  function myClinics() {
+    if (!gsUrl() || TEAM.st !== 'ok') return '';
+    var me = meMgr(), keys = Object.keys(TEAM.assign);
+    if (me) {
+      var mine = {}; keys.forEach(function (k) { if (TEAM.assign[k].m === me.email) mine[k] = 1; });
+      var n = Object.keys(mine).length;
+      return '<section class="card mb rise"><div class="mb-h"><h2>Мої клініки<span>' + n + '</span></h2><span class="faint sm">спільне для команди · Google-таблиця</span></div>' +
+        (n ? clinicTiles(mine) : '<p class="empty">Поки за вами не закріплено жодної клініки. Відкрийте досьє замовника й виберіть себе в полі «Менеджер».</p>') + sleepMyNote(me.email) + '</section>';
+    }
+    if (!keys.length) return '';
+    var per = {}; keys.forEach(function (k) { var m = TEAM.assign[k].m; (per[m] = per[m] || {})[k] = 1; });
+    var order = TEAM.managers.map(function (m) { return m.email; }).filter(function (e) { return per[e]; }).concat(Object.keys(per).filter(function (e) { return !TEAM.managers.some(function (m) { return m.email === e; }); }));
+    return '<section class="card mb rise"><div class="mb-h"><h2>Клініки менеджерів<span>' + keys.length + '</span></h2><span class="faint sm">менеджер, який увійшов своєю поштою, бачить тут лише свої</span></div>' + order.map(function (e, i) {
+      var ks = per[e], n = Object.keys(ks).length, op = D.filter(function (x) { return ks[x.okey] && x.g === 'open'; }).length, nm = mgrName(e);
+      return '<details class="mgrg"' + (i ? '' : ' open') + '><summary><span class="av">' + esc(nm.split(' ').slice(0, 2).map(function (s) { return s.charAt(0); }).join('')) + '</span><b>' + esc(nm) + '</b><span class="faint">' + n + ' ' + plural(n, 'клініка', 'клініки', 'клінік') + (op ? ' · ' + op + ' ' + plural(op, 'відкритий тендер', 'відкриті тендери', 'відкритих тендерів') : '') + '</span></summary>' + clinicTiles(ks) + '</details>';
+    }).join('') + '</section>';
+  }
+  function myView() {
+    var now = Date.now(), t0 = sod(now), me = gsUrl() && TEAM.st === 'ok' ? meMgr() : null, em = F.authState().email || '';
+    var first = me ? (me.name.split(/\s+/)[1] || me.name) : '';
+    var W = P.watch || [], WN = W.map(watchNews);
+    var fav = Object.keys(P.fav || {}).map(function (id) { return BYID[id]; }).filter(Boolean), gone = Object.keys(P.fav || {}).length - fav.length;
+    var notes = Object.keys(P.notes || {}).map(function (k) { return { k: k, n: P.notes[k] }; }).sort(function (a, b) { return b.n.at - a.n.at; });
+    var mine = {}; if (me) Object.keys(TEAM.assign).forEach(function (k) { if (TEAM.assign[k].m === me.email) mine[k] = 1; });
+    // дедлайни: обране + мої клініки + стеження
+    var DL = {};
+    function addDL(x, s) { if (x.g !== 'open' || !(x.end > now)) return; (DL[x.id] = DL[x.id] || { x: x, s: {} }).s[s] = 1; }
+    fav.forEach(function (x) { addDL(x, 'fav'); });
+    D.forEach(function (x) { if (mine[x.okey]) addDL(x, 'cl'); W.forEach(function (w) { if (watchMatch(w, x)) addDL(x, 'w'); }); });
+    var dls = Object.keys(DL).map(function (k) { return DL[k]; }).sort(function (a, b) { return a.x.end - b.x.end; });
+    var news = 0; WN.forEach(function (n) { news += n.nw.length + n.ch.length; });
+    var sleepN = P.my.length ? sleepRows().filter(function (r) { return !me || sleepMgr(r.k) === me.email; }).length : 0;
+    var teamK = me ? mine : gsUrl() && TEAM.st === 'ok' ? TEAM.assign : {}, teamOn = Object.keys(teamK).length > 0;
+    var openMine = D.filter(function (x) { return teamK[x.okey] && x.g === 'open' && (!(x.end > 0) || x.end > now); }).length;
+    var wk = dls.filter(function (d) { return d.x.end < t0 + 7 * DAY; }).length;
+    // ---- шапка
+    var sum = [];
+    if (wk) sum.push('<b>' + wk + '</b> ' + plural(wk, 'дедлайн', 'дедлайни', 'дедлайнів') + ' цього тижня');
+    if (news) sum.push('<b>' + news + '</b> ' + plural(news, 'зміна', 'зміни', 'змін') + ' у стеженні');
+    if (sleepN) sum.push('<b>' + sleepN + '</b> ' + plural(sleepN, 'сплячий клієнт', 'сплячі клієнти', 'сплячих клієнтів'));
+    var nx = dls[0];
+    var h = '<section class="mh rise"><div class="mh-l"><div class="mh-k">' + myGreet() + (first ? ', ' + esc(first) : '') + '</div><h1>Ваш робочий стіл</h1>' +
+      '<p class="mh-s">' + esc(new Date().toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })) + ' · ' + (sum.length ? sum.join(' · ') : 'усе спокійно: термінових справ немає') + '</p>' +
+      '<div class="mh-c"><span class="chip">' + (me ? 'Менеджер · ' + Object.keys(mine).length + ' ' + plural(Object.keys(mine).length, 'клініка', 'клініки', 'клінік') : em ? esc(em) : 'TenderBase') + '</span><span class="chip">Дані оновлено ' + esc(F.S.lastSync ? ago(F.S.lastSync) : '—') + '</span>' +
+      '<button class="chip b" data-act="pal">' + ICON.find + 'Швидкий пошук <span class="kbd">Ctrl K</span></button></div></div>' +
+      '<div class="mh-r">' +
+      '<' + (nx ? 'button' : 'div') + ' class="mt big' + (nx ? '' : ' off') + '"' + (nx ? ' data-open-t="' + esc(nx.x.id) + '"' : '') + '><span class="l">Найближчий дедлайн</span><b class="num">' + (nx ? myCountdown(nx.x.end) : '—') + '</b><span class="s">' + (nx ? esc(cut(nx.x.what, 46)) + ' · ' + esc(cut(orgShort(nx.x.org), 28)) : 'немає відкритих тендерів у вашому списку') + '</span>' + (nx ? '<i class="pg"><u style="width:' + Math.max(4, Math.min(100, (1 - (nx.x.end - now) / (14 * DAY)) * 100)).toFixed(0) + '%"></u></i>' : '') + '</' + (nx ? 'button' : 'div') + '>' +
+      '<div class="mt"><span class="l">' + (me ? 'Відкриті в моїх клініках' : 'Відкриті в клініках команди') + '</span><b class="num">' + (teamOn ? openMine : '—') + '</b><span class="s">' + (teamOn ? 'подання триває' : 'клініки ще не закріплені') + '</span></div>' +
+      '<button class="mt" data-jump="feed"><span class="l">Нове у стеженні</span><b class="num">' + news + '</b><span class="s">' + W.length + ' ' + plural(W.length, 'джерело', 'джерела', 'джерел') + '</span></button>' +
+      '<button class="mt' + (sleepN ? ' warn' : '') + '" data-view="sleep"><span class="l">Сплячі клієнти</span><b class="num">' + sleepN + '</b><span class="s">список дзвінків →</span></button>' +
+      '</div></section>';
+    // ---- шкала дедлайнів на 14 днів
+    var days = []; for (var i = 0; i < 14; i++) days.push({ t: t0 + i * DAY, L: [] });
+    var later = 0; dls.forEach(function (d) { var j = Math.floor((d.x.end - t0) / DAY); if (j >= 0 && j < 14) days[j].L.push(d); else later++; });
+    var DN = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+    h += '<section class="card tl14 rise" style="animation-delay:.04s"><div class="mb-h"><h2>Дедлайни · 14 днів<span>' + (dls.length - later) + '</span></h2><span class="tlg"><i class="s-fav"></i>обране<i class="s-cl"></i>мої клініки<i class="s-w"></i>стеження' + (later ? '<em>пізніше ще ' + later + '</em>' : '') + '</span></div>' +
+      (dls.length ? '<div class="tl-g">' + days.map(function (d, j) {
+        var dt = new Date(d.t), we = dt.getDay() === 0 || dt.getDay() === 6;
+        return '<div class="tl-d' + (j === 0 ? ' td' : '') + (we ? ' we' : '') + (d.L.length ? ' has' : '') + '"><span class="tl-n">' + (j === 0 ? 'Сьогодні' : j === 1 ? 'Завтра' : DN[dt.getDay()]) + '<b>' + dt.getDate() + '</b></span>' +
+          d.L.slice(0, 3).map(function (q) { var s = q.s.cl ? 'cl' : q.s.fav ? 'fav' : 'w'; return '<button class="tl-p s-' + s + '" data-open-t="' + esc(q.x.id) + '" title="' + esc(q.x.what + ' — ' + orgShort(q.x.org) + ' · до ' + new Date(q.x.end).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '"><span>' + esc(cut(orgShort(q.x.org), 34)) + '</span><small class="num">' + short(q.x.val) + '</small></button>'; }).join('') +
+          (d.L.length > 3 ? '<span class="tl-m">+' + (d.L.length - 3) + '</span>' : '') + '</div>';
+      }).join('') + '</div>' : '<p class="empty">Відкритих тендерів з дедлайнами у вашому списку немає. Додавайте тендери в обране (☆), стежте за замовниками — і їхні строки подання з’являться тут.</p>') + '</section>';
+    // ---- основна сітка
+    var L1 = myClinics();
+    // обране як дошка
+    var cols = [['open', 'Подання', function (x) { return x.g === 'open'; }], ['review', 'Розгляд', function (x) { return x.g === 'review'; }], ['done', 'Завершені', function (x) { return x.g === 'done' || x.g === 'fail'; }]];
+    L1 += '<section class="card mb rise" style="animation-delay:.08s"><div class="mb-h"><h2>Обране<span>' + fav.length + '</span></h2><span class="faint sm">☆ у картці тендера — і він тут</span></div>' +
+      (fav.length ? '<div class="kb">' + cols.map(function (c) {
+        var L = fav.filter(c[2]).sort(function (a, b) { return c[0] === 'open' ? (a.end || 9e15) - (b.end || 9e15) : b.pub - a.pub; });
+        return '<div class="kb-c k-' + c[0] + '"><div class="kb-h"><span>' + c[1] + '</span><b>' + L.length + '</b></div>' + (L.length ? L.slice(0, 4).map(function (x) {
+          var dl = F.deadline(x.t), w = x.wins[0];
+          return '<button class="kb-i" data-open-t="' + esc(x.id) + '"><span class="kb-t"><span class="dot" style="--c:' + catColor(x.main) + '"></span>' + esc(cut(x.what, 70)) + '</span><span class="kb-o">' + esc(cut(orgShort(x.org), 44)) + '</span>' +
+            '<span class="kb-f"><b class="num">' + short(x.val) + ' ₴</b>' + (dl ? '<span class="dl l-' + dl.level + '">' + esc(dl.text) + '</span>' : w ? '<span class="kb-w">→ ' + esc(cut(orgShort(w.n), 22)) + '</span>' : '<span class="faint">' + esc(F.statusName(x.st)) + '</span>') + '</span></button>';
+        }).join('') + (L.length > 4 ? '<span class="kb-m">ще ' + (L.length - 4) + '</span>' : '') : '<span class="kb-e">порожньо</span>') + '</div>';
+      }).join('') + '</div>' : '<p class="empty">Натисніть ☆ у картці тендера, щоб додати його сюди. Тендери розкладуться по колонках: подання, розгляд, завершені.</p>') +
+      (gone > 0 ? '<p class="note">' + gone + ' з обраних зараз не показуються: вони не відповідають правилам відбору (наприклад, сума стала меншою за 30 000 ₴).</p>' : '') + '</section>';
+    // стрічка змін зі стеження
+    var FD = []; W.forEach(function (w, i) { WN[i].nw.forEach(function (x) { FD.push({ x: x, w: w, i: i, t: x.pub, n: 1 }); }); WN[i].ch.forEach(function (x) { FD.push({ x: x, w: w, i: i, t: modMs(x), n: 0 }); }); });
+    FD.sort(function (a, b) { return b.t - a.t; });
+    var R1 = '<section class="card mb rise" id="feed" style="animation-delay:.06s"><div class="mb-h"><h2>Стрічка стеження<span>' + news + '</span></h2>' + (news ? '<button class="lnk sm" data-act="wseenall">Позначити все переглянутим</button>' : '') + '</div>' +
+      (W.length ? '<div class="wch">' + W.map(function (w, i) {
+        var n = WN[i].nw.length + WN[i].ch.length, ic = w.k === 'org' ? ICON.org : w.k === 'sup' ? ICON.sup : ICON.list, open = w.k === 'set' ? 'data-wset="' + i + '"' : 'data-open-' + w.k + '="' + esc(w.key) + '"';
+        return '<span class="wcp' + (n ? ' has' : '') + '"><button ' + open + ' title="' + esc(w.name) + ' — ' + { org: 'замовник', sup: 'постачальник', set: 'набір фільтрів' }[w.k] + '">' + ic + '<span>' + esc(cut(orgShort(w.name), 26)) + '</span>' + (n ? '<b>' + n + '</b>' : '') + '</button>' +
+          (n ? '<button class="x" data-wseen="' + i + '" title="Переглянуто">✓</button>' : '') + '<button class="x" data-wdel="' + i + '" title="Не стежити">✕</button></span>';
+      }).join('') + '</div>' : '') +
+      (FD.length ? '<div class="feed" data-navset>' + FD.slice(0, 14).map(function (f) {
+        return '<button class="fi" data-open-t="' + esc(f.x.id) + '"><span class="fi-b ' + (f.n ? 'nw' : 'ch') + '">' + (f.n ? 'нове' : 'зміна') + '</span><span class="fi-w"><span>' + esc(cut(f.x.what, 80)) + '</span><small>' + esc(cut(orgShort(f.w.name), 34)) + ' · ' + esc(ago(f.t)) + ' · ' + esc(F.statusName(f.x.st)) + '</small></span><b class="num">' + short(f.x.val) + ' ₴</b></button>';
+      }).join('') + (FD.length > 14 ? '<p class="note">І ще ' + (FD.length - 14) + '. Натисніть на джерело вгорі, щоб побачити все.</p>' : '') + '</div>'
+        : '<p class="empty">' + (W.length ? 'Нічого нового — усе переглянуто.' : 'Відкрийте досьє замовника чи постачальника й натисніть «Стежити» або дзвіночок біля збереженого набору. Тут з’являтимуться нові тендери й зміни.') + '</p>') + '</section>';
+    // нотатки-стікери
+    R1 += '<section class="card mb rise" style="animation-delay:.1s"><div class="mb-h"><h2>Нотатки<span>' + notes.length + '</span></h2></div>' +
+      (notes.length ? '<div class="stk">' + notes.slice(0, 12).map(function (r, i) {
+        var kind = r.k.split(':')[0];
+        return '<button class="stn s' + (i % 4) + '" data-onote="' + esc(r.k) + '"><span class="stn-k">' + { t: 'Тендер', org: 'Замовник', sup: 'Постачальник' }[kind] + ' · ' + esc(dfull(r.n.at)) + '</span><span class="stn-t">' + esc(cut(r.n.t, 160)) + '</span><span class="stn-n">' + esc(cut(orgShort(r.n.name || ''), 50)) + '</span></button>';
+      }).join('') + '</div>' : '<p class="empty">Нотатки пишуться в картці тендера й у досьє замовника чи постачальника. Тут вони збираються стікерами.</p>') + '</section>';
+    // сервіс
+    var perm = window.Notification ? Notification.permission : 'unsupported';
+    R1 += '<section class="card mb svc rise" style="animation-delay:.14s"><div class="mb-h"><h2>Сервіс</h2><span class="faint sm">обране, нотатки й стеження — на цьому комп’ютері</span></div><div class="svc-g">' +
+      (perm === 'granted' ? '<span class="ok">✓ Сповіщення увімкнено</span>' : perm === 'unsupported' ? '' : '<button class="f" data-act="notify">' + ICON.bell + 'Увімкнути сповіщення</button>') +
+      '<button class="f" data-act="backup">' + ICON.dl + 'Завантажити копію</button><button class="f" data-act="restore">Відновити з копії</button><input type="file" id="restoref" accept="application/json,.json" hidden></div>' +
+      '<p class="note">Копія — файл з обраним, нотатками, стеженням і наборами: знадобиться на іншому комп’ютері чи в іншому браузері.</p></section>';
+    return h + '<div class="mgrid"><div class="mg-l">' + L1 + '</div><div class="mg-r">' + R1 + '</div></div>';
   }
   function backup() {
     var data = { app: 'medtenders-pc', v: 1, at: new Date().toISOString(), fav: P.fav || {}, notes: P.notes || {}, watch: P.watch || [], sets: P.sets || [], my: P.my || [], groups: P.groups || [] };
@@ -2869,6 +2920,7 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('a[href]')) return;
     if (PAL) { var pi = e.target.closest('[data-pi]'); if (pi) return palRun(+pi.dataset.pi); if (e.target.closest('[data-palx]')) return closePal(); if (e.target.closest('.pal')) return; }
+    var jp = e.target.closest('[data-jump]'); if (jp) { var je = document.getElementById(jp.dataset.jump); if (je) je.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     var my = e.target.closest('[data-fav],[data-watch],[data-wseen],[data-wdel],[data-wset],[data-setwatch],[data-onote]');
     if (my) {
       var md = my.dataset;
@@ -2994,6 +3046,7 @@
     else if (act === 'pres') { UI.pop = ''; render(); openPres(); }
     else if (act === 'printdw') printDrawer();
     else if (act === 'xlsx') exportXlsx();
+    else if (act === 'wseenall') { var tn0 = Date.now(); (P.watch || []).forEach(function (w) { w.seen = tn0; }); saveP(); render(); }
     else if (act === 'backup') backup();
     else if (act === 'restore') document.getElementById('restoref').click();
     else if (act === 'notify') { if (window.Notification) Notification.requestPermission().then(function () { render(); }); }
