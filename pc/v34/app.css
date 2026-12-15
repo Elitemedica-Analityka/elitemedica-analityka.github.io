@@ -708,3 +708,4 @@ html.noscroll{overflow:hidden}
 .card.bigm>:last-child{flex:1 1 0;min-height:0;max-height:none;overflow:auto;margin-top:10px}
 .card.bigm>[id]:last-child,.card.bigm>.mapw:last-child{overflow:hidden}
 .bigm .emm{align-items:end}
+.gtag+.sm{margin-left:5px}

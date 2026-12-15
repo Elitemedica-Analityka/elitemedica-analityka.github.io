@@ -231,6 +231,9 @@
   var GV = 1;   // версія складу груп: змінюється після кожного редагування
   function myKeys() { var o = {}; P.my.forEach(function (m) { o[m.k] = 1; }); return o; }
   function isMy(k) { return P.my.some(function (m) { return m.k === k; }); }
+  // Мої контрагенти позначаються як група «ЕМ» (у групі з такою назвою мітку не повторюємо)
+  var MYL = 'ЕМ';
+  function myTag(k) { if (!isMy(k)) return ''; var g = grpOf(k); return g && g.name.trim().toUpperCase() === MYL ? '' : '<span class="gtag my" title="У списку «' + MYL + '» (мої контрагенти)">' + MYL + '</span>'; }
   function grpOf(k) { for (var i = 0; i < P.groups.length; i++) if (P.groups[i].members.indexOf(k) >= 0) return P.groups[i]; return null; }
   function grpById(id) { return P.groups.filter(function (g) { return g.id === id; })[0] || null; }
   function kName(k) { return NAMES[k] || P.gnames[k] || (P.my.filter(function (m) { return m.k === k; })[0] || {}).n || k.replace(/^[en]:/, ''); }
@@ -247,7 +250,7 @@
   var PTC = { s: null, v: 0, k: {} };
   function ptCached(spec) { if (PTC.s !== spec || PTC.v !== GV) PTC = { s: spec, v: GV, k: ptKeys(spec) }; return PTC.k; }
   function ptName(spec) {
-    if (spec === 'my') return 'Елітмедіка (усі мої)';
+    if (spec === 'my') return MYL + ' (усі мої)';
     if (spec.indexOf('g:') === 0) { var g = grpById(spec.slice(2)); return g ? 'група «' + g.name + '»' : 'група'; }
     return orgShort(kName(spec));
   }
@@ -338,7 +341,7 @@
     else if (GS.st === 'err') { t = P.gdirty ? 'Немає зв’язку з Google-таблицею — зміни збережуться пізніше' : 'Немає зв’язку з Google-таблицею'; c = 'err'; }
     else if (GS.st === 'ok') { t = P.gdirty ? 'Зберігаю…' : 'Спільні для всіх співробітників · оновлено ' + new Date(GS.t).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); c = P.gdirty ? 'busy' : 'ok'; }
     else { t = 'Перевіряю Google-таблицю…'; c = 'busy'; }
-    return '<span class="gsb ' + c + '" id="gsb" title="Групи й список «Елітмедіка» зберігаються в Google-таблиці (аркуш «Групи»), тож у всіх співробітників однакові">' + esc(t) + '</span>';
+    return '<span class="gsb ' + c + '" id="gsb" title="Групи й список «' + MYL + '» зберігаються в Google-таблиці (аркуш «Групи»), тож у всіх співробітників однакові">' + esc(t) + '</span>';
   }
   function gsShow() { var el = document.getElementById('gsb'); if (el) el.outerHTML = gsBadge(); }
   function newGid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
@@ -604,7 +607,7 @@
 
   function sidebar() {
     var a = agg(list());
-    var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['em', 'Елітмедіка', ICON.em, P.my.length], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : ''], ['price', 'Ціни', ICON.price], ['fc', 'Прогноз', ICON.fc]].map(function (n) {
+    var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['em', 'Контрагенти', ICON.em, P.my.length], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : ''], ['price', 'Ціни', ICON.price], ['fc', 'Прогноз', ICON.fc]].map(function (n) {
       return '<button class="nav' + (UI.view === n[0] ? ' on' : '') + '" data-view="' + n[0] + '">' + n[2] + n[1] + (n[3] ? '<span class="n">' + n[3] + '</span>' : '') + '</button>';
     }).join('');
     var sets = P.sets.length ? P.sets.map(function (s, i) {
@@ -650,10 +653,10 @@
       var pq = UI.ptq || '', fk = pq ? findK(pq, 10) : [];
       h = '<div class="seg ptm"><button data-ptm="part" class="' + (FL.ptm !== 'win' ? 'on' : '') + '">Брали участь</button><button data-ptm="win" class="' + (FL.ptm === 'win' ? 'on' : '') + '">Перемогли</button></div>' +
         '<span class="opt' + (!FL.pt ? ' on' : '') + '" data-pt="">Усі учасники</span><hr>' +
-        '<span class="opt' + (FL.pt === 'my' ? ' on' : '') + '" data-pt="my"><span class="emk"></span><b>Елітмедіка</b> — усі мої<span class="c">' + P.my.length + '</span></span>' +
+        '<span class="opt' + (FL.pt === 'my' ? ' on' : '') + '" data-pt="my"><span class="emk"></span><b>' + MYL + '</b> — усі мої<span class="c">' + P.my.length + '</span></span>' +
         (P.groups.length ? '<div class="row2 sm faint">Групи</div>' + P.groups.map(function (g) { return '<span class="opt' + (FL.pt === 'g:' + g.id ? ' on' : '') + '" data-pt="g:' + esc(g.id) + '">Група «' + esc(g.name) + '»<span class="c">' + g.members.length + '</span></span>'; }).join('') : '') +
         '<hr><label class="search" style="margin:2px 0 4px">' + ICON.find + '<input id="ptq" placeholder="Контрагент: назва або ЄДРПОУ" value="' + esc(pq) + '" autocomplete="off"></label>' +
-        (pq ? (fk.length ? fk.map(function (k) { return '<span class="opt' + (FL.pt === k ? ' on' : '') + '" data-pt="' + esc(k) + '">' + esc(cut(orgShort(kName(k)), 46)) + (isMy(k) ? ' <span class="gtag my">свій</span>' : '') + '<span class="c">' + esc(edr(k)) + '</span></span>'; }).join('') : '<div class="row2 sm faint">Не знайдено</div>')
+        (pq ? (fk.length ? fk.map(function (k) { return '<span class="opt' + (FL.pt === k ? ' on' : '') + '" data-pt="' + esc(k) + '">' + esc(cut(orgShort(kName(k)), 46)) + (isMy(k) ? ' ' + myTag(k) : '') + '<span class="c">' + esc(edr(k)) + '</span></span>'; }).join('') : '<div class="row2 sm faint">Не знайдено</div>')
           : '<div class="row2 sm faint">Мої контрагенти</div>' + P.my.map(function (m) { return '<span class="opt' + (FL.pt === m.k ? ' on' : '') + '" data-pt="' + esc(m.k) + '">' + esc(cut(orgShort(kName(m.k)), 46)) + '</span>'; }).join(''));
       return '<div class="pop ptp" data-stop>' + h + '</div>';
     } else if (id === 'min') {
@@ -890,7 +893,7 @@
     var size = 50, pages = Math.max(1, Math.ceil(R.length / size)); UI.page = Math.min(UI.page, pages - 1);
     var rows = R.slice(UI.page * size, UI.page * size + size).map(function (s, i) {
       var isG = !!s.g;
-      return '<tr ' + (isG ? 'class="gr" data-gflt="' + esc(s.g.id) + '" title="Клік — фільтр «Учасник» за групою"' : 'data-open-sup="' + esc(s.key) + '"') + '><td class="sm faint num">' + (UI.page * size + i + 1) + '</td><td class="w"><b>' + esc(cut(isG ? s.name : orgShort(s.name), 80)) + '</b>' + (isG ? '' : gtag(s.key) + (isMy(s.key) ? '<span class="gtag my">свій</span>' : '')) + (isG ? '<span class="sm">' + s.g.members.length + ' ' + plural(s.g.members.length, 'учасник', 'учасники', 'учасників') + ' · основний — ' + esc(orgShort(kName(s.g.main))) + '</span>' : s.key.indexOf('e:') === 0 ? '<span class="sm">ЄДРПОУ ' + esc(s.key.slice(2)) + '</span>' : '') + '</td>' +
+      return '<tr ' + (isG ? 'class="gr" data-gflt="' + esc(s.g.id) + '" title="Клік — фільтр «Учасник» за групою"' : 'data-open-sup="' + esc(s.key) + '"') + '><td class="sm faint num">' + (UI.page * size + i + 1) + '</td><td class="w"><b>' + esc(cut(isG ? s.name : orgShort(s.name), 80)) + '</b>' + (isG ? '' : gtag(s.key) + myTag(s.key)) + (isG ? '<span class="sm">' + s.g.members.length + ' ' + plural(s.g.members.length, 'учасник', 'учасники', 'учасників') + ' · основний — ' + esc(orgShort(kName(s.g.main))) + '</span>' : s.key.indexOf('e:') === 0 ? '<span class="sm">ЄДРПОУ ' + esc(s.key.slice(2)) + '</span>' : '') + '</td>' +
         '<td>' + (s.wins ? cbar(s.cats) : '') + '</td><td class="n num">' + (s.sum ? money(s.sum) : '') + '</td><td class="n num">' + (s.wins || '') + '</td><td class="n num">' + s.part + '</td>' +
         '<td class="n num">' + (s.partK ? pct(s.winK / s.partK) : '') + '</td><td class="n num">' + savingTxt(saving(s.w)) + '</td><td class="n num">' + (Object.keys(s.regs).length || '') + '</td></tr>';
     }).join('');
@@ -1067,7 +1070,7 @@
     var h = '<div class="ds-h">' + ava(name, 'sup') + '<div><h2>' + esc(orgShort(name)) + '</h2><div class="m">' + (key.indexOf('e:') === 0 ? 'ЄДРПОУ ' + esc(key.slice(2)) : 'ЄДРПОУ невідомий — учасник, який ще не перемагав у базі') + '</div></div></div>';
     var gcur = grpOf(key);
     h += '<div class="ds-grp"><span class="faint">Група:</span><select class="f" data-gsel="' + esc(key) + '"><option value="">— без групи —</option>' + allGroups().map(function (g) { return '<option value="' + esc(g.id) + '"' + (gcur === g ? ' selected' : '') + '>' + esc(g.name) + (g.main === key ? ' (основний)' : '') + '</option>'; }).join('') + '<option value="+">+ Нова група з ним як основним…</option></select>' +
-      (gcur && gcur.main !== key ? '<span class="faint sm">основний — ' + esc(orgShort(kName(gcur.main))) + '</span>' : '') + '<span class="grow"></span><button class="f' + (isMy(key) ? ' on' : '') + '" data-mytog="' + esc(key) + '">' + (isMy(key) ? '✓ У списку «Елітмедіка»' : '+ До списку «Елітмедіка»') + '</button></div>';
+      (gcur && gcur.main !== key ? '<span class="faint sm">основний — ' + esc(orgShort(kName(gcur.main))) + '</span>' : '') + '<span class="grow"></span><button class="f' + (isMy(key) ? ' on' : '') + '" data-mytog="' + esc(key) + '">' + (isMy(key) ? '✓ У списку «' + MYL + '»' : '+ До списку «' + MYL + '»') + '</button></div>';
     h += '<div class="ds-tools">' + scopeBar() + '<span class="grow"></span>' + watchBtn('sup', key, name) + (NAMES[key] ? '<button class="f" data-filter-sup="' + esc(key) + '">Показати на огляді</button>' : '') + '</div>' + noteBox('sup:' + key, name);
     if (!P.length) return h + '<div class="nodata" style="height:200px">За обраними умовами участі цього постачальника немає</div>';
     var S = supStats(P).filter(function (s) { return s.key === key; })[0];
@@ -1221,7 +1224,7 @@
 
   // ---------- конкуренти ----------
 
-  // ---------- вкладка «Елітмедіка» ----------
+  // ---------- вкладка «Контрагенти» (мої контрагенти, список «ЕМ») ----------
   function allGroups() { return P.groups; }
   // кого аналізуємо: окремо вибрані → група → усі мої
   function emSel() {
@@ -1263,7 +1266,7 @@
     var beat = Object.keys(BEAT).map(function (k) { return BEAT[k]; }).filter(function (b) { return !MY[b.k]; }).sort(function (a, b) { return b.n - a.n || b.sum - a.sum; });
     var own = Object.keys(OWN).map(function (k) { return OWN[k]; }).sort(function (a, b) { return b.n - a.n; });
 
-    var h = topbar('Елітмедіка');
+    var h = topbar('Контрагенти');
     // хто вибраний
     var gb = allGroups().filter(function (g) { return g.members.some(function (k) { return MY[k]; }); });
     h += '<section class="card emsel rise"><span class="lbl">Аналізуємо:</span>' +
@@ -1306,9 +1309,9 @@
     if (!part.length) return h + '<section class="card nodata rise" style="height:200px;margin-top:12px">За поточними фільтрами торгів з участю «' + esc(S.label) + '» немає. Спробуйте період «Увесь час».</section>' + groupsCard();
     // з ким заходили в торги / до кого ходили
     var mx = comp.length ? comp[0].n : 1;
-    h += '<section class="grid g2"><div class="card ch rise"><h3>З ким заходили в одні торги<span class="r">клік по числу — ці торги</span></h3><div class="hint">Рахунок — у скількох із цих торгів виграли ми : виграв він · <span class="gtag my">свій</span> — ваш контрагент</div>' + (comp.length ? '' : '<div class="nodata">Інших учасників у цих торгах немає</div>') + '<div class="emr">' +
+    h += '<section class="grid g2"><div class="card ch rise"><h3>З ким заходили в одні торги<span class="r">клік по числу — ці торги</span></h3><div class="hint">Рахунок — у скількох із цих торгів виграли ми : виграв він · <span class="gtag my">' + MYL + '</span> — ваш контрагент</div>' + (comp.length ? '' : '<div class="nodata">Інших учасників у цих торгах немає</div>') + '<div class="emr">' +
       comp.slice(0, 25).map(function (c) {
-        return '<div class="er"><button class="nm" data-open-sup="' + esc(c.k) + '">' + esc(cut(orgShort(kName(c.k)), 44)) + '</button>' + (MY[c.k] ? '<span class="gtag my">свій</span>' : gtag(c.k)) +
+        return '<div class="er"><button class="nm" data-open-sup="' + esc(c.k) + '">' + esc(cut(orgShort(kName(c.k)), 44)) + '</button>' + gtag(c.k) + myTag(c.k) +
           '<span class="bar"><i style="width:' + (c.n / mx * 100).toFixed(1) + '%"></i></span><button class="cnt num" data-tlc="' + esc(c.k) + '" title="Спільні торги">' + c.n + '</button>' +
           '<span class="sc num"><b class="' + (c.us > c.them ? 'good' : '') + '">' + c.us + '</b>:<b class="' + (c.them > c.us ? 'bad' : '') + '">' + c.them + '</b></span></div>';
       }).join('') + (comp.length > 25 ? '<div class="faint sm" style="padding:6px 2px">Ще ' + (comp.length - 25) + ' учасників</div>' : '') + '</div></div>' +
@@ -1362,7 +1365,7 @@
         '<div class="gms">' + (g.members.length ? g.members.slice().sort(function (a, b) { return a === g.main ? -1 : b === g.main ? 1 : 0; }).map(function (k) {
           var m = k === g.main;
           return '<span class="gc' + (m ? ' main' : '') + '">' + (m ? '<span class="st" title="Основний">★</span>' : '<button class="st" data-gmain="' + esc(g.id + '|' + k) + '" title="Зробити основним">☆</button>') +
-            '<button class="lnk2" data-open-sup="' + esc(k) + '">' + esc(cut(orgShort(kName(k)), 40)) + '</button>' + (isMy(k) ? '<span class="gtag my">свій</span>' : '') + '<button class="rm" data-grem="' + esc(g.id + '|' + k) + '" title="Прибрати з групи">✕</button></span>';
+            '<button class="lnk2" data-open-sup="' + esc(k) + '">' + esc(cut(orgShort(kName(k)), 40)) + '</button>' + myTag(k) + '<button class="rm" data-grem="' + esc(g.id + '|' + k) + '" title="Прибрати з групи">✕</button></span>';
         }).join('') : '<span class="faint sm">Порожня — додайте учасників через пошук</span>') + '</div>' +
         '<label class="search sm2">' + ICON.find + '<input id="gq-' + esc(g.id) + '" data-gq="' + esc(g.id) + '" placeholder="Додати учасника: назва або ЄДРПОУ" value="' + esc(q) + '" autocomplete="off"></label>' +
         (q ? '<div class="addres">' + (found.length ? found.map(function (k) { var o = grpOf(k); return '<button class="f" data-gadd="' + esc(g.id + '|' + k) + '">+ ' + esc(cut(orgShort(kName(k)), 50)) + (edr(k) ? ' <span class="faint">' + esc(edr(k)) + '</span>' : '') + (o ? ' <span class="faint">(зараз у «' + esc(o.name) + '»)</span>' : '') + '</button>'; }).join('') : '<span class="faint sm">У базі не знайдено</span>') + '</div>' : '') + '</div>';
