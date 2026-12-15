@@ -872,7 +872,7 @@ main{background:radial-gradient(1100px 300px at 78% -120px,color-mix(in oklab,va
 .pop.emgp{min-width:250px;padding:6px}
 .pop.emgp .pt{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);padding:6px 10px 4px}
 .pop.emgp .opt.on{background:var(--accent-soft);color:var(--accent-ink)}
-/* v51: «Найбільші тендери» на огляді */
+/* v51: «Список тендерів» на огляді */
 .tops .top{display:flex;align-items:center;gap:10px;padding:8px 4px;border-top:1px solid var(--line);font-size:12.5px}
 .tops .top:first-child{border-top:0}
 .tops .tn{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:none;font-size:11px;font-weight:700;color:var(--ink3);background:var(--line)}

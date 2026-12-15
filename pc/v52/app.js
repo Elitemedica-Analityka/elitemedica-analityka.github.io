@@ -739,10 +739,10 @@
           '<div class="v"><b>' + short(s.sum) + ' ₴</b><span>' + pct(s.sum / tot) + '</span></div></button>';
       }).join('') + '</div></div></div>';
   }
-  // «Найбільші тендери» на огляді: усі фільтри, від найбільшої суми; назва → картка тендера, ↗ → ProZorro
+  // «Список тендерів» на огляді: усі фільтри, від найбільшої суми; назва → картка тендера, ↗ → ProZorro
   function topCard(L) {
     var T = L.slice().sort(function (a, b) { return b.val - a.val; }), N = 60;
-    return '<div class="card ch rise" style="animation-delay:.28s"><h3>Найбільші тендери<span class="r"><button class="lnk" data-view="list" data-vsort="val">усі ' + num(T.length) + ' →</button></span></h3><div class="hint">За вибраними фільтрами · від найбільшої суми · клік по назві — деталі, ↗ — ProZorro</div>' +
+    return '<div class="card ch rise" style="animation-delay:.28s"><h3>Список тендерів<span class="r"><button class="lnk" data-view="list" data-vsort="val">усі ' + num(T.length) + ' →</button></span></h3><div class="hint">За вибраними фільтрами · від найбільшої суми · клік по назві — деталі, ↗ — ProZorro</div>' +
       (T.length ? '<div class="sigs tops" data-navset>' + T.slice(0, N).map(function (x, i) {
         return '<div class="top"><span class="tn num">' + (i + 1) + '</span><button class="tw" data-open-t="' + esc(x.id) + '" title="' + esc(x.what) + '">' + esc(x.what) + '</button>' +
           '<span class="tv num">' + short(x.val) + ' ₴</span><a class="tl" href="' + esc(F.prozorroUrl(x.t)) + '" target="_blank" rel="noopener" title="Відкрити на ProZorro: ' + esc(x.t.tid || '') + '">↗</a></div>';
