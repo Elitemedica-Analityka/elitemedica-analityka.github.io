@@ -799,7 +799,7 @@ main{background:radial-gradient(1100px 300px at 78% -120px,color-mix(in oklab,va
 .authbar .gbtn{min-height:40px;display:flex;align-items:center}
 .side .foot .who{display:block;color:var(--ink2)} .side .foot .who b{font-weight:550;color:var(--ink);word-break:break-all} .side .foot .who .lnk{font-size:inherit;border:0;padding:0;background:none}
 /* ---------- v48: екрани входу й підключення — вітрина + форма ---------- */
-.gate{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(440px,1fr);min-height:100vh;background:var(--page);padding:14px}
+.gate{display:grid;grid-template-columns:minmax(0,1fr) clamp(400px,33vw,520px);min-height:100vh;background:var(--page);padding:14px}
 .gh{position:relative;overflow:hidden;background:#060912;color:#fff;display:flex;flex-direction:column;padding:36px 50px 32px;isolation:isolate;border-radius:26px;margin:0;min-height:calc(100vh - 28px);box-shadow:0 30px 80px -30px rgba(0,40,80,.55)}
 .gh-aur{position:absolute;inset:-20%;z-index:-3;filter:blur(70px) saturate(1.25)}
 .gh-aur b{position:absolute;border-radius:50%;opacity:.75;mix-blend-mode:screen}
@@ -847,12 +847,12 @@ main{background:radial-gradient(1100px 300px at 78% -120px,color-mix(in oklab,va
 .gh-foot{font-size:12px;color:rgba(255,255,255,.42);display:flex;align-items:center;gap:8px;margin-top:18px}
 .gh-foot::before{content:'';width:14px;height:1px;background:rgba(255,255,255,.3)}
 /* права частина — форма */
-.gs{display:flex;align-items:center;justify-content:center;padding:48px 56px;position:relative}
+.gs{display:flex;align-items:center;justify-content:center;padding:40px 44px;position:relative}
 .gs::before{content:'';position:absolute;width:420px;height:420px;right:-120px;top:-120px;background:radial-gradient(closest-side,color-mix(in oklab,var(--s1) 12%,transparent),transparent);pointer-events:none}
-.gs .connect{margin:0;width:100%;max-width:420px;padding:0;background:none;border:0;box-shadow:none;overflow:visible;position:relative}
+.gs .connect{margin:0;width:100%;max-width:380px;padding:0;background:none;border:0;box-shadow:none;overflow:visible;position:relative}
 .gs .connect:hover{transform:none}
 .gs .connect .brand{display:none}
-.gs .connect h2{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin-bottom:12px}
+.gs .connect h2{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin-bottom:12px}
 .gs .connect>p{font-size:14.5px;line-height:1.55;margin-bottom:28px}
 .gs .connect input{height:48px;border-radius:13px;font-size:14.5px;box-shadow:var(--sh1)}
 .gs .connect input:focus{outline:0;border-color:color-mix(in oklab,var(--accent) 55%,transparent);box-shadow:0 0 0 4px var(--accent-soft)}
