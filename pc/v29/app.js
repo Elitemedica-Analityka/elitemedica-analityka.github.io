@@ -319,9 +319,20 @@
     if (ks.length > 6) { var rest = ks.slice(6).reduce(function (a, k) { return a + s.cs[k]; }, 0); rows += '<span class="cs"><i></i>Ще ' + (ks.length - 6) + ' кат.<b>' + short(rest) + ' ₴</b></span>'; }
     return '<span class="csw">' + rows + '</span>';
   }
+  // у великому вікні кола заповнюють увесь прямокутник, а не лише коло: нерухомо, розрахунок одразу
+  function spreadFill(N, w, h) {
+    var cx = w / 2, cy = h / 2, pad = 3.5, k = Math.sqrt(0.6 * w * h / (Math.PI * d3.sum(N, function (d) { return d.value; })));
+    var R = d3.max(N, function (d) { return Math.hypot(d.x - cx, d.y - cy) + d.r; }) || 1;
+    N.forEach(function (d) { d.x = cx + (d.x - cx) / R * (w / 2 - 8); d.y = cy + (d.y - cy) / R * (h / 2 - 8); d.r = Math.sqrt(d.value) * k; });
+    var sim = d3.forceSimulation(N).stop().velocityDecay(.5)
+      .force('x', d3.forceX(cx).strength(.012)).force('y', d3.forceY(cy).strength(.012 * w / h))
+      .force('c', d3.forceCollide(function (d) { return d.r + pad; }).strength(1).iterations(4));
+    for (var i = 0; i < 420; i++) { sim.tick(); N.forEach(function (d) { d.x = Math.max(d.r + 6, Math.min(w - d.r - 6, d.x)); d.y = Math.max(d.r + 6, Math.min(h - d.r - 10, d.y)); }); }
+    N.forEach(function (d) { delete d.vx; delete d.vy; });
+  }
   function bubbles(host, L, w, h) {
     d3.select(host).selectAll('svg,.nodata').remove();
-    var sup = suppliers(L).filter(function (s) { return s.sum > 0; }).slice(0, host.id === 'bub2' ? 70 : w > 500 ? 36 : 24);
+    var sup = suppliers(L).filter(function (s) { return s.sum > 0; }).slice(0, host.id === 'bub2' ? 110 : w > 500 ? 36 : 24);
     if (!sup.length) { host.insertAdjacentHTML('beforeend', '<div class="nodata">Переможців у вибірці ще немає</div>'); return; }
     var pres = !!host.closest('.pres-root'), grouped = !pres && !!P.bubGroup, tot = d3.sum(sup, function (s) { return s.sum; });
     var root = grouped
@@ -329,6 +340,7 @@
       : d3.hierarchy({ children: sup.map(function (s) { return { s: s }; }) });
     root.sum(function (d) { return d.s ? d.s.sum : 0; }).sort(function (a, b) { return b.value - a.value; });
     d3.pack().size([w, h]).padding(function (d) { return grouped && d.depth === 1 ? 16 : grouped ? 12 : 6; })(root);
+    if (host.id === 'bub2' && !grouped) spreadFill(root.leaves(), w, h);
     var svg = d3.select(host).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('class', 'bub st-drop' + (FL.sup && !pres ? ' has-sel' : ''));
     if (!calm()) svg.style('opacity', 0).transition().duration(350).style('opacity', 1);
     // краплі: прозоріша середина, насичений край, відблиск і м'яка тінь
@@ -506,7 +518,7 @@
   function supCard(L, big) {
     var sp = suppliers(L).filter(function (s) { return s.sum > 0; }), tot = sp.reduce(function (a, s) { return a + s.sum; }, 0);
     var selS = FL.sup ? sp.filter(function (s) { return s.key === FL.sup; })[0] : null;
-    var tn = big ? 25 : 8, top = sp.slice(0, tn); if (selS && top.indexOf(selS) < 0) top = sp.slice(0, tn - 1).concat([selS]);
+    var tn = big ? 60 : 8, top = sp.slice(0, tn); if (selS && top.indexOf(selS) < 0) top = sp.slice(0, tn - 1).concat([selS]);
     var mx = top.length ? top[0].sum : 1, t5 = sp.slice(0, 5).reduce(function (a, s) { return a + s.sum; }, 0);
     var lead = selS ? 'Вибрано: <b>' + esc(cut(orgShort(selS.name), 50)) + '</b> — ' + short(selS.sum) + ' ₴, ' + pct(selS.sum / tot) + ' суми перемог, місце ' + (sp.indexOf(selS) + 1) + ' з ' + sp.length + ' · фільтр діє на весь сайт' : sp.length ? num(sp.length) + ' ' + plural(sp.length, 'переможець', 'переможці', 'переможців') + ' · п’ять найбільших взяли <b>' + pct(t5 / tot) + '</b> суми перемог' : 'Переможців у вибірці ще немає';
     var XB = big ? '<button class="bigx" data-act="supclose" title="Закрити (Esc)" aria-label="Закрити">' + ICON.x + '</button>' : '<button class="xpb" data-act="supbig" title="Розгорнути ширше" aria-label="Розгорнути">' + ICON.expand + '</button>';

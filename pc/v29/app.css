@@ -619,7 +619,14 @@ td .hi,span.hi{color:var(--crit)}
 .supm .hint{font-size:13px}
 .supm .bigx{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;background:var(--surface2);border:1px solid var(--line2)} .supm .bigx svg{width:17px;height:17px}
 .supm .bigx:hover{color:var(--ink);background:var(--crit-bg);border-color:color-mix(in srgb,var(--crit) 40%,transparent)}
-.supm .supw{flex:1;min-height:0;margin-top:10px;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);align-items:stretch}
+.supm .supw{flex:1;min-height:0;margin-top:10px;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,380px);gap:22px;align-items:stretch}
 .supm #bub2{height:100%;min-height:0}
 .supm .stop{overflow:auto;min-height:0;padding-right:6px}
 html.noscroll{overflow:hidden}
+.supm .stop{gap:0}
+.supm .sr{padding:4px 6px;gap:8px;grid-template-columns:20px minmax(0,1fr) auto}
+.supm .sr .n{font-size:12px;padding-top:0}
+.supm .sr .m b{font-size:13px}
+.supm .sr .b{height:4px;margin:3px 0 2px}
+.supm .sr .s{font-size:11px}
+.supm .sr .v b{font-size:13.5px} .supm .sr .v span{font-size:11px}
