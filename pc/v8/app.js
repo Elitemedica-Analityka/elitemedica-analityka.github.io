@@ -284,27 +284,6 @@
     return { update: update, node: svg.node() };
   }
 
-  function heat(host, L, w) {
-    var weeks = 26, today = sod(Date.now()), start = today - (weeks * 7 - 1) * DAY, days = [];
-    for (var t = start; t <= today; t += DAY) days.push({ t: sod(t + 3 * 3600e3), count: 0, sum: 0 });
-    L.forEach(function (x) { var k = Math.round((sod(x.pub) - days[0].t) / DAY); if (k >= 0 && k < days.length) { days[k].count++; days[k].sum += x.val; } });
-    var max = d3.max(days, function (d) { return d.count; }) || 1, r = range();
-    var off = (new Date(days[0].t).getDay() + 6) % 7, cols = Math.ceil((days.length + off) / 7);
-    var gap = 3, cell = Math.max(8, Math.min(16, Math.floor((w - 24) / cols) - gap));
-    var svg = d3.select(host).append('svg').attr('class', 'heat').attr('viewBox', '0 0 ' + (24 + cols * (cell + gap)) + ' ' + (16 + 7 * (cell + gap))).style('max-width', (24 + cols * (cell + gap)) + 'px');
-    ['Пн', '', 'Ср', '', 'Пт', '', 'Нд'].forEach(function (s, i) { svg.append('text').attr('x', 0).attr('y', 16 + i * (cell + gap) + cell * 0.75).attr('class', 'ax').text(s); });
-    var lastX = -99;
-    days.forEach(function (d, i) {
-      var k = i + off, x = 24 + Math.floor(k / 7) * (cell + gap), y = 16 + (k % 7) * (cell + gap);
-      var lv = d.count ? 1 + Math.min(5, Math.floor(Math.sqrt(d.count / max) * 5.999)) : 0;
-      svg.append('rect').attr('x', x).attr('y', y).attr('width', cell).attr('height', cell).attr('rx', 3).attr('class', 'hc' + (d.t >= r[0] && d.t < r[1] && FL.period !== 'all' ? ' cur' : '')).style('fill', 'var(--q' + lv + ')')
-        .on('mousemove', function (ev) { showTip('<b>' + dfull(d.t) + '</b><span>' + tn(d.count) + '</span><span class="m">' + money(d.sum) + '</span><span class="h">Клік — показати цей день</span>', ev); })
-        .on('mouseleave', hideTip)
-        .on('click', function () { hideTip(); FL.period = 'custom'; FL.from = FL.to = isoDay(d.t); changed(); });
-      if ((new Date(d.t).getDate() <= 7 && k % 7 === 0 || i === 0) && x - lastX > 3 * (cell + gap)) { svg.append('text').attr('x', x).attr('y', 10).attr('class', 'ax').text(MON[new Date(d.t).getMonth()]); lastX = x; }
-    });
-  }
-
   function sankey(host, L, w, h) {
     var withWin = L.filter(function (x) { return x.wins.some(function (wn) { return wn.a; }); });
     if (!withWin.length) { host.innerHTML = '<div class="nodata">У вибірці ще немає визначених переможців</div>'; return; }
@@ -342,7 +321,7 @@
   }
 
   function bubbles(host, L, w, h) {
-    var sup = suppliers(L).filter(function (s) { return s.sum > 0; }).slice(0, 24);
+    var sup = suppliers(L).filter(function (s) { return s.sum > 0; }).slice(0, w > 500 ? 36 : 24);
     if (!sup.length) { host.innerHTML = '<div class="nodata">Переможців у вибірці ще немає</div>'; return; }
     var root = d3.hierarchy({ children: sup }).sum(function (d) { return d.sum; });
     d3.pack().size([w, h]).padding(4)(root);
@@ -476,10 +455,23 @@
       '<div class="card ch rise" style="animation-delay:.18s"><h3>Гроші: замовник → категорія → переможець<span class="r">за сумами перемог</span></h3><div class="hint">Найбільші потоки у вибірці · клік по вузлу фільтрує</div><div id="sankey" style="height:300px"></div></div></section>' +
       '<section class="grid g2"><div class="card ch rise" style="animation-delay:.2s"><h3>Структура: категорія → найбільші замовники<span class="r">клік — фільтр · Shift+клік — досьє</span></h3><div class="hint">Площа = сума тендерів; кожен тендер — за основною категорією</div><div id="tree" style="height:300px"></div></div>' +
       '<div class="card ch rise" style="animation-delay:.22s"><h3>Рух категорій за місяцями<span class="r seg"><button data-flow="0" class="' + (P.flowShare ? '' : 'on') + '">Суми</button><button data-flow="1" class="' + (P.flowShare ? 'on' : '') + '">Частки</button></span></h3><div class="hint">Останні 12 місяців · усі фільтри, крім періоду · кожен тендер — за основною категорією</div><div id="flow" style="height:300px"></div></div></section>' +
-      '<section class="row3"><div class="card ch rise" style="animation-delay:.22s"><h3>Публікації по днях<span class="r">26 тижнів</span></h3><div class="hint">Усі фільтри, крім періоду · обраний період обведено</div><div id="heat"></div></div>' +
-      '<div class="card ch rise" style="animation-delay:.25s"><h3>Постачальники-переможці</h3><div class="hint">Розмір = сума перемог, колір = основна категорія</div><div id="bub" style="height:236px"></div></div>' +
+      '<section class="row2s">' + supCard(L) +
       '<div class="card ch rise" style="animation-delay:.28s"><h3>Сигнали<span class="r"><button class="lnk" data-view="sigs">усі ' + num(UI.sigN || 0) + ' →</button></span></h3><div class="hint">Найсвіжіші події, на які варто звернути увагу</div><div class="sigs" data-navset>' + signals() + '</div></div></section>';
     return h;
+  }
+  // Постачальники-переможці: бульбашки + рейтинг найбільших
+  function supCard(L) {
+    var sp = suppliers(L).filter(function (s) { return s.sum > 0; }), tot = sp.reduce(function (a, s) { return a + s.sum; }, 0);
+    var top = sp.slice(0, 8), mx = top.length ? top[0].sum : 1, t5 = sp.slice(0, 5).reduce(function (a, s) { return a + s.sum; }, 0);
+    var lead = sp.length ? num(sp.length) + ' ' + plural(sp.length, 'переможець', 'переможці', 'переможців') + ' · п’ять найбільших взяли <b>' + pct(t5 / tot) + '</b> суми перемог' : 'Переможців у вибірці ще немає';
+    return '<div class="card ch rise sup2" style="animation-delay:.22s"><h3>Постачальники-переможці<span class="r"><button class="lnk" data-view="sup">усі →</button></span></h3>' +
+      '<div class="hint">' + lead + ' · розмір кола = сума перемог, колір = основна категорія · клік — фільтр, Shift+клік — досьє</div>' +
+      '<div class="supw"><div id="bub"></div><div class="stop">' + top.map(function (s, i) {
+        return '<button class="sr" data-open-sup="' + esc(s.key) + '" title="' + esc(s.name) + ' — відкрити досьє"><span class="n">' + (i + 1) + '</span><div class="m"><b>' + esc(cut(orgShort(s.name), 48)) + '</b>' +
+          '<div class="b"><i style="width:' + (s.sum / mx * 100).toFixed(1) + '%;--c:' + catColor(s.main) + '"></i></div>' +
+          '<div class="s"><span class="dot" style="--c:' + catColor(s.main) + '"></span>' + esc(CAT[s.main].name) + ' · ' + s.wins + ' ' + plural(s.wins, 'перемога', 'перемоги', 'перемог') + '</div></div>' +
+          '<div class="v"><b>' + short(s.sum) + ' ₴</b><span>' + pct(s.sum / tot) + '</span></div></button>';
+      }).join('') + '</div></div></div>';
   }
   function signals() {
     var S = signalsOf(list()).filter(function (x) { return !(P.sigOff || {})[x.k]; }).slice(0, 20);
@@ -500,8 +492,7 @@
     if (!MAP || !mapHost.contains(MAP.node)) { MAP = mountMap(mapHost); }
     MAP.update(FL.region ? agg(list({ region: 1 })).reg : A.reg, FL.region);
     var sk = document.getElementById('sankey'); sankey(sk, L, sk.clientWidth, 300);
-    var hh = document.getElementById('heat'); heat(hh, list({ period: 1 }), hh.clientWidth);
-    var b = document.getElementById('bub'); bubbles(b, L, b.clientWidth, 236);
+    var b = document.getElementById('bub'); if (b) bubbles(b, L, b.clientWidth, b.clientHeight || 400);
     var tr = document.getElementById('tree'); if (tr) treemap(tr, L, tr.clientWidth, 300);
     var fl = document.getElementById('flow'); if (fl) flow(fl, list({ period: 1 }), fl.clientWidth, 300);
   }

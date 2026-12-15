@@ -132,6 +132,21 @@ main{padding:16px 26px 32px;min-width:0}
 .mapw .legend{position:absolute;left:0;bottom:0;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink3)}
 .mapw .legend i{display:inline-block;width:18px;height:7px;border-radius:2px}
 .row3{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.8fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.row2s{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:12px;margin-top:12px;align-items:stretch}
+.row2s>.card{display:flex;flex-direction:column} .row2s .sigs{max-height:none;flex:1 1 0;min-height:200px}
+.supw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+#bub{height:430px}
+.stop{display:flex;flex-direction:column;gap:2px}
+.sr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:start;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;padding:8px 6px;border-radius:10px;cursor:pointer;transition:background .15s}
+.sr:hover{background:var(--surface2)}
+.sr .n{padding-top:1px;font-size:13px;font-weight:600;color:var(--ink3);text-align:right;font-variant-numeric:tabular-nums}
+.sr .m b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr .b{height:6px;border-radius:3px;background:var(--line);margin:5px 0 4px;overflow:hidden}
+.sr .b i{display:block;height:100%;border-radius:3px;background:var(--c)}
+.sr .s{font-size:11.5px;color:var(--ink3);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr .s .dot{flex:none}
+.sr .v{text-align:right;font-variant-numeric:tabular-nums} .sr .v b{display:block;font-size:15px;font-weight:700} .sr .v span{font-size:11.5px;color:var(--ink3)}
+.sup2 .bub .bl{font-size:11.5px}
 .nodata{display:grid;place-items:center;height:100%;min-height:120px;color:var(--ink3);font-size:13px;text-align:center}
 
 /* підказка */
@@ -362,7 +377,7 @@ button.kbd{cursor:pointer;background:none} button.kbd:hover{color:var(--ink);bor
 .pi b{font-weight:600;font-size:12.5px;white-space:nowrap}
 .pf{display:flex;gap:16px;padding:9px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink3)} .pf .kbd{margin-right:3px}
 
-@media (max-width:1200px){.kpis{grid-template-columns:1fr 1fr}.grid,.row3{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1200px){.kpis{grid-template-columns:1fr 1fr}.grid,.row3,.row2s{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 /* ---------- етап 5: структура, рух категорій, експорт, звіт, презентація ---------- */
@@ -517,3 +532,5 @@ td .hi,span.hi{color:var(--crit)}
 .fcnote{font-size:12px;color:var(--ink3);margin:4px 0 8px}
 .fr.f2{grid-template-columns:minmax(0,1fr) 30% 74px 70px} .hb1{height:7px;background:var(--line);border-radius:4px;overflow:hidden} .hb1 i{display:block;height:100%;border-radius:4px;opacity:.85}
 .search{min-width:130px}
+
+@media (max-width:1250px){.supw{grid-template-columns:minmax(0,1fr)}#bub{height:340px}.row2s .sigs{flex:none;max-height:300px}}
