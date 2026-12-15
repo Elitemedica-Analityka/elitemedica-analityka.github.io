@@ -1,6 +1,6 @@
 {
-  "name": "Медтендери",
-  "short_name": "Медтендери",
+  "name": "TenderBase",
+  "short_name": "TenderBase",
   "description": "Тендери ProZorro на хірургічні матеріали й інструмент (ДК 3314, 3316)",
   "lang": "uk",
   "start_url": "./",
