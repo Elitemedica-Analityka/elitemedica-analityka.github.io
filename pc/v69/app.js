@@ -1855,10 +1855,10 @@
   }
   function sleepMgr(k) { var a = TEAM.st === 'ok' && TEAM.assign[k]; return a ? a.m : ''; }
   function sleepNavN() { if (!P.my.length || !D.length) return ''; var me = meMgr(), R = sleepRows(); if (me) R = R.filter(function (r) { return sleepMgr(r.k) === me.email; }); return R.length ? num(R.length) : ''; }
-  function sleepMyNote(email) {
+  function sleepMyNote(email, other) {
     if (!P.my.length) return '';
     var n = sleepRows().filter(function (r) { return sleepMgr(r.k) === email; }).length;
-    return n ? '<button class="f slmy" data-view="sleep">' + ICON.zz + '<span><b>' + n + ' ' + plural(n, 'ваша клініка', 'ваші клініки', 'ваших клінік') + '</b> останні ' + sleepQ() + ' міс. купують лише в конкурентів — список дзвінків →</span></button>' : '';
+    return n ? '<button class="f slmy" data-view="sleep">' + ICON.zz + '<span><b>' + n + ' ' + (other ? plural(n, 'клініка', 'клініки', 'клінік') + ' менеджера' : plural(n, 'ваша клініка', 'ваші клініки', 'ваших клінік')) + '</b> останні ' + sleepQ() + ' міс. купують лише в конкурентів — список дзвінків →</span></button>' : '';
   }
   function sleepFilter(R) {
     var me = meMgr(), m = UI.slm != null ? UI.slm : me ? 'me' : '';
@@ -1948,14 +1948,14 @@
         '<span class="ct-f">' + (o ? '<span class="ct-o">' + r.open.length + ' ' + plural(r.open.length, 'відкритий', 'відкриті', 'відкритих') + (o.end ? ' · до ' + dshort(o.end) : '') + '</span>' : '<span class="faint">' + (r.last ? 'останній ' + dfull(r.last) : 'тендерів у базі ще немає') + '</span>') + '</span></button>';
     }).join('') + '</div>';
   }
-  function myClinics() {
-    if (!gsUrl() || TEAM.st !== 'ok') return '';
-    var me = meMgr(), keys = Object.keys(TEAM.assign);
+  function myClinics(A) {
+    if (!A.on) return '';
+    var me = A.me, keys = Object.keys(TEAM.assign);
     if (me) {
       var mine = {}; keys.forEach(function (k) { if (TEAM.assign[k].m === me.email) mine[k] = 1; });
       var n = Object.keys(mine).length;
-      return '<section class="card mb rise"><div class="mb-h"><h2>Мої клініки<span>' + n + '</span></h2><span class="faint sm">спільне для команди · Google-таблиця</span></div>' +
-        (n ? clinicTiles(mine) : '<p class="empty">Поки за вами не закріплено жодної клініки. Відкрийте досьє замовника й виберіть себе в полі «Менеджер».</p>') + sleepMyNote(me.email) + '</section>';
+      return '<section class="card mb rise"><div class="mb-h"><h2>' + (A.other ? 'Клініки · ' + esc(me.name.split(/\s+/).slice(0, 2).join(' ')) : 'Мої клініки') + '<span>' + n + '</span></h2><span class="faint sm">спільне для команди · Google-таблиця</span></div>' +
+        (n ? clinicTiles(mine) : '<p class="empty">' + (A.other ? 'За цим менеджером поки не закріплено жодної клініки.' : 'Поки за вами не закріплено жодної клініки. Відкрийте досьє замовника й виберіть себе в полі «Менеджер».') + '</p>') + sleepMyNote(me.email, A.other) + '</section>';
     }
     if (!keys.length) return '';
     var per = {}; keys.forEach(function (k) { var m = TEAM.assign[k].m; (per[m] = per[m] || {})[k] = 1; });
@@ -1965,11 +1965,26 @@
       return '<details class="mgrg"' + (i ? '' : ' open') + '><summary><span class="av">' + esc(nm.split(' ').slice(0, 2).map(function (s) { return s.charAt(0); }).join('')) + '</span><b>' + esc(nm) + '</b><span class="faint">' + n + ' ' + plural(n, 'клініка', 'клініки', 'клінік') + (op ? ' · ' + op + ' ' + plural(op, 'відкритий тендер', 'відкриті тендери', 'відкритих тендерів') : '') + '</span></summary>' + clinicTiles(ks) + '</details>';
     }).join('') + '</section>';
   }
+  // Чий робочий стіл показувати: за замовчуванням — того, хто увійшов; '*' — уся команда
+  function myAs() {
+    var on = gsUrl() && TEAM.st === 'ok', self = on ? meMgr() : null, e = UI.myAs || (self ? self.email : '*');
+    if (!on) return { on: false, self: null, me: null, other: false };
+    var me = e === '*' ? null : TEAM.managers.filter(function (m) { return m.email === e; })[0] || { email: e, name: mgrName(e) };
+    return { on: true, self: self, me: me, other: !!me && (!self || me.email !== self.email), all: !me };
+  }
+  function myAsPick(A) {
+    if (!A.on || !TEAM.managers.length) return '';
+    var cur = A.me ? A.me.email : '*';
+    return '<label class="chip sel" title="Показати робочий стіл іншого менеджера">' + ICON.org + '<select id="myas">' +
+      TEAM.managers.map(function (m) { return '<option value="' + esc(m.email) + '"' + (m.email === cur ? ' selected' : '') + '>' + esc(m.name) + (A.self && A.self.email === m.email ? ' (я)' : '') + '</option>'; }).join('') +
+      '<option value="*"' + (cur === '*' ? ' selected' : '') + '>Уся команда</option></select></label>';
+  }
   function myView() {
-    var now = Date.now(), t0 = sod(now), me = gsUrl() && TEAM.st === 'ok' ? meMgr() : null, em = F.authState().email || '';
-    var first = me ? (me.name.split(/\s+/)[1] || me.name) : '';
-    var W = P.watch || [], WN = W.map(watchNews);
-    var fav = Object.keys(P.fav || {}).map(function (id) { return BYID[id]; }).filter(Boolean), gone = Object.keys(P.fav || {}).length - fav.length;
+    var A = myAs(), now = Date.now(), t0 = sod(now), me = A.me, em = F.authState().email || '';
+    var first = A.self ? (A.self.name.split(/\s+/)[1] || A.self.name) : '';
+    // обране, нотатки й стеження — особисті (лише на цьому комп’ютері): на столі іншого менеджера їх не показуємо
+    var pers = !A.other, W = pers ? P.watch || [] : [], WN = W.map(watchNews);
+    var fav = Object.keys(pers && P.fav || {}).map(function (id) { return BYID[id]; }).filter(Boolean), gone = Object.keys(P.fav || {}).length - fav.length;
     var notes = Object.keys(P.notes || {}).map(function (k) { return { k: k, n: P.notes[k] }; }).sort(function (a, b) { return b.n.at - a.n.at; });
     var mine = {}; if (me) Object.keys(TEAM.assign).forEach(function (k) { if (TEAM.assign[k].m === me.email) mine[k] = 1; });
     // дедлайни: обране + мої клініки + стеження
@@ -1989,29 +2004,30 @@
     if (news) sum.push('<b>' + news + '</b> ' + plural(news, 'зміна', 'зміни', 'змін') + ' у стеженні');
     if (sleepN) sum.push('<b>' + sleepN + '</b> ' + plural(sleepN, 'сплячий клієнт', 'сплячі клієнти', 'сплячих клієнтів'));
     var nx = dls[0];
-    var h = '<section class="mh rise"><div class="mh-l"><div class="mh-k">' + myGreet() + (first ? ', ' + esc(first) : '') + '</div><h1>Ваш робочий стіл</h1>' +
+    var h = '<section class="mh rise"><div class="mh-l"><div class="mh-k">' + myGreet() + (first ? ', ' + esc(first) : '') + '</div><h1>' + (A.other ? 'Робочий стіл · ' + esc(me.name.split(/\s+/).slice(0, 2).join(' ')) : A.all && A.self ? 'Робочий стіл команди' : 'Ваш робочий стіл') + '</h1>' +
       '<p class="mh-s">' + esc(new Date().toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })) + ' · ' + (sum.length ? sum.join(' · ') : 'усе спокійно: термінових справ немає') + '</p>' +
-      '<div class="mh-c"><span class="chip">' + (me ? 'Менеджер · ' + Object.keys(mine).length + ' ' + plural(Object.keys(mine).length, 'клініка', 'клініки', 'клінік') : em ? esc(em) : 'TenderBase') + '</span><span class="chip">Дані оновлено ' + esc(F.S.lastSync ? ago(F.S.lastSync) : '—') + '</span>' +
+      '<div class="mh-c">' + (myAsPick(A) || '<span class="chip">' + (em ? esc(em) : 'TenderBase') + '</span>') + '<span class="chip">Дані оновлено ' + esc(F.S.lastSync ? ago(F.S.lastSync) : '—') + '</span>' +
       '<button class="chip b" data-act="pal">' + ICON.find + 'Швидкий пошук <span class="kbd">Ctrl K</span></button></div></div>' +
       '<div class="mh-r">' +
-      '<' + (nx ? 'button' : 'div') + ' class="mt big' + (nx ? '' : ' off') + '"' + (nx ? ' data-open-t="' + esc(nx.x.id) + '"' : '') + '><span class="l">Найближчий дедлайн</span><b class="num">' + (nx ? myCountdown(nx.x.end) : '—') + '</b><span class="s">' + (nx ? esc(cut(nx.x.what, 46)) + ' · ' + esc(cut(orgShort(nx.x.org), 28)) : 'немає відкритих тендерів у вашому списку') + '</span>' + (nx ? '<i class="pg"><u style="width:' + Math.max(4, Math.min(100, (1 - (nx.x.end - now) / (14 * DAY)) * 100)).toFixed(0) + '%"></u></i>' : '') + '</' + (nx ? 'button' : 'div') + '>' +
-      '<div class="mt"><span class="l">' + (me ? 'Відкриті в моїх клініках' : 'Відкриті в клініках команди') + '</span><b class="num">' + (teamOn ? openMine : '—') + '</b><span class="s">' + (teamOn ? 'подання триває' : 'клініки ще не закріплені') + '</span></div>' +
-      '<button class="mt" data-jump="feed"><span class="l">Нове у стеженні</span><b class="num">' + news + '</b><span class="s">' + W.length + ' ' + plural(W.length, 'джерело', 'джерела', 'джерел') + '</span></button>' +
+      '<' + (nx ? 'button' : 'div') + ' class="mt big' + (nx ? '' : ' off') + '"' + (nx ? ' data-open-t="' + esc(nx.x.id) + '"' : '') + '><span class="l">Найближчий дедлайн</span><b class="num">' + (nx ? myCountdown(nx.x.end) : '—') + '</b><span class="s">' + (nx ? esc(cut(nx.x.what, 46)) + ' · ' + esc(cut(orgShort(nx.x.org), 28)) : (pers ? 'немає відкритих тендерів у вашому списку' : 'немає відкритих тендерів у клініках менеджера')) + '</span>' + (nx ? '<i class="pg"><u style="width:' + Math.max(4, Math.min(100, (1 - (nx.x.end - now) / (14 * DAY)) * 100)).toFixed(0) + '%"></u></i>' : '') + '</' + (nx ? 'button' : 'div') + '>' +
+      '<div class="mt"><span class="l">' + (me ? (A.other ? 'Відкриті в клініках менеджера' : 'Відкриті в моїх клініках') : 'Відкриті в клініках команди') + '</span><b class="num">' + (teamOn ? openMine : '—') + '</b><span class="s">' + (teamOn ? 'подання триває' : 'клініки ще не закріплені') + '</span></div>' +
+      (pers ? '<button class="mt" data-jump="feed"><span class="l">Нове у стеженні</span><b class="num">' + news + '</b><span class="s">' + W.length + ' ' + plural(W.length, 'джерело', 'джерела', 'джерел') + '</span></button>'
+        : '<div class="mt"><span class="l">Закріплено клінік</span><b class="num">' + Object.keys(mine).length + '</b><span class="s">за менеджером</span></div>') +
       '<button class="mt' + (sleepN ? ' warn' : '') + '" data-view="sleep"><span class="l">Сплячі клієнти</span><b class="num">' + sleepN + '</b><span class="s">список дзвінків →</span></button>' +
       '</div></section>';
     // ---- шкала дедлайнів на 14 днів
     var days = []; for (var i = 0; i < 14; i++) days.push({ t: t0 + i * DAY, L: [] });
     var later = 0; dls.forEach(function (d) { var j = Math.floor((d.x.end - t0) / DAY); if (j >= 0 && j < 14) days[j].L.push(d); else later++; });
     var DN = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-    h += '<section class="card tl14 rise" style="animation-delay:.04s"><div class="mb-h"><h2>Дедлайни · 14 днів<span>' + (dls.length - later) + '</span></h2><span class="tlg"><i class="s-fav"></i>обране<i class="s-cl"></i>мої клініки<i class="s-w"></i>стеження' + (later ? '<em>пізніше ще ' + later + '</em>' : '') + '</span></div>' +
+    h += '<section class="card tl14 rise" style="animation-delay:.04s"><div class="mb-h"><h2>Дедлайни · 14 днів<span>' + (dls.length - later) + '</span></h2><span class="tlg">' + (pers ? '<i class="s-fav"></i>обране' : '') + '<i class="s-cl"></i>' + (A.other ? 'клініки менеджера' : 'мої клініки') + '' + (pers ? '<i class="s-w"></i>стеження' : '') + '' + (later ? '<em>пізніше ще ' + later + '</em>' : '') + '</span></div>' +
       (dls.length ? '<div class="tl-g">' + days.map(function (d, j) {
         var dt = new Date(d.t), we = dt.getDay() === 0 || dt.getDay() === 6;
         return '<div class="tl-d' + (j === 0 ? ' td' : '') + (we ? ' we' : '') + (d.L.length ? ' has' : '') + '"><span class="tl-n">' + (j === 0 ? 'Сьогодні' : j === 1 ? 'Завтра' : DN[dt.getDay()]) + '<b>' + dt.getDate() + '</b></span>' +
           d.L.slice(0, 3).map(function (q) { var s = q.s.cl ? 'cl' : q.s.fav ? 'fav' : 'w'; return '<button class="tl-p s-' + s + '" data-open-t="' + esc(q.x.id) + '" title="' + esc(q.x.what + ' — ' + orgShort(q.x.org) + ' · до ' + new Date(q.x.end).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '"><span>' + esc(cut(orgShort(q.x.org), 34)) + '</span><small class="num">' + short(q.x.val) + '</small></button>'; }).join('') +
           (d.L.length > 3 ? '<span class="tl-m">+' + (d.L.length - 3) + '</span>' : '') + '</div>';
-      }).join('') + '</div>' : '<p class="empty">Відкритих тендерів з дедлайнами у вашому списку немає. Додавайте тендери в обране (☆), стежте за замовниками — і їхні строки подання з’являться тут.</p>') + '</section>';
+      }).join('') + '</div>' : '<p class="empty">' + (pers ? 'Відкритих тендерів з дедлайнами у вашому списку немає. Додавайте тендери в обране (☆), стежте за замовниками — і їхні строки подання з’являться тут.' : 'У клініках менеджера зараз немає відкритих тендерів.') + '</p>') + '</section>';
     // ---- основна сітка
-    var L1 = myClinics();
+    var L1 = myClinics(A);
     // обране як дошка
     var cols = [['open', 'Подання', function (x) { return x.g === 'open'; }], ['review', 'Розгляд', function (x) { return x.g === 'review'; }], ['done', 'Завершені', function (x) { return x.g === 'done' || x.g === 'fail'; }]];
     L1 += '<section class="card mb rise" style="animation-delay:.08s"><div class="mb-h"><h2>Обране<span>' + fav.length + '</span></h2><span class="faint sm">☆ у картці тендера — і він тут</span></div>' +
@@ -2049,6 +2065,7 @@
       (perm === 'granted' ? '<span class="ok">✓ Сповіщення увімкнено</span>' : perm === 'unsupported' ? '' : '<button class="f" data-act="notify">' + ICON.bell + 'Увімкнути сповіщення</button>') +
       '<button class="f" data-act="backup">' + ICON.dl + 'Завантажити копію</button><button class="f" data-act="restore">Відновити з копії</button><input type="file" id="restoref" accept="application/json,.json" hidden></div>' +
       '<p class="note">Копія — файл з обраним, нотатками, стеженням і наборами: знадобиться на іншому комп’ютері чи в іншому браузері.</p></section>';
+    if (!pers) return h + myClinics(A) + '<p class="note">Обране, нотатки й стеження кожен веде у своєму браузері, тому на чужому столі їх не видно. Свій стіл — у списку зверху.</p>';
     return h + '<div class="mgrid"><div class="mg-l">' + L1 + '</div><div class="mg-r">' + R1 + '</div></div>';
   }
   function backup() {
@@ -3077,6 +3094,7 @@
   document.addEventListener('change', function (e) {
     if (e.target.id === 'restoref' && e.target.files[0]) restore(e.target.files[0]);
     if (e.target.id === 'slm') { UI.slm = e.target.value; render(); return; }
+    if (e.target.id === 'myas') { var sf = meMgr(), v = e.target.value; UI.myAs = v; UI.slm = v === '*' ? '' : sf && sf.email === v ? 'me' : v; render(); return; }
     if (e.target.dataset && e.target.dataset.mgr != null) { teamSet(e.target.dataset.mgr, e.target.dataset.mgrn || '', e.target.value); return; }
     if (e.target.dataset && e.target.dataset.gsel != null) {
       var k = e.target.dataset.gsel, v = e.target.value, old = grpOf(k);

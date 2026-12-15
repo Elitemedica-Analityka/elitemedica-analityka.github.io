@@ -1070,3 +1070,7 @@ details.mgrg .ctiles{padding:0 0 12px}
 .stn-t{font-size:13px;line-height:1.35;flex:1;white-space:pre-line;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical}
 .stn-n{font-size:11px;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .svc-g{display:flex;flex-wrap:wrap;gap:8px;align-items:center} .svc-g .f svg{width:13px;height:13px}
+.mh .chip.sel{padding:0 4px 0 11px;cursor:pointer;background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28)} .mh .chip.sel:hover{background:rgba(255,255,255,.22)}
+.mh .chip.sel select{appearance:none;-webkit-appearance:none;border:0;outline:0;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center;color:#fff;font:inherit;font-weight:600;padding:0 26px 0 0;cursor:pointer;height:100%}
+.mh .chip.sel select:focus-visible{outline:2px solid rgba(255,255,255,.6);outline-offset:2px;border-radius:6px}
+.mh .chip.sel option{color:var(--ink);background:var(--surface)}
