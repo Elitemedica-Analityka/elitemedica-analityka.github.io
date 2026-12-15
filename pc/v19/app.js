@@ -321,24 +321,31 @@
       : d3.hierarchy({ children: sup.map(function (s) { return { s: s }; }) });
     root.sum(function (d) { return d.s ? d.s.sum : 0; }).sort(function (a, b) { return b.value - a.value; });
     d3.pack().size([w, h]).padding(function (d) { return grouped && d.depth === 1 ? 16 : grouped ? 12 : 6; })(root);
-    var svg = d3.select(host).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('class', 'bub' + (FL.sup && !pres ? ' has-sel' : ''));
+    var svg = d3.select(host).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('class', 'bub st-drop' + (FL.sup && !pres ? ' has-sel' : ''));
     if (!calm()) svg.style('opacity', 0).transition().duration(350).style('opacity', 1);
-    // об'ємні кулі: радіальний градієнт на колір категорії + м'яка тінь
+    // краплі: прозоріша середина, насичений край, відблиск і м'яка тінь
     var uid = 'bb' + (++BUBN), defs = svg.append('defs'), GR = {};
     root.leaves().forEach(function (d) { var c = catColor(d.data.s.main); if (GR[c]) return; var id = uid + 'g' + Object.keys(GR).length; GR[c] = 'url(#' + id + ')';
-      var gr = defs.append('radialGradient').attr('id', id).attr('cx', '36%').attr('cy', '30%').attr('r', '78%');
-      [[0, 'color-mix(in srgb,' + c + ' 74%,#fff)'], [.6, c], [1, 'color-mix(in srgb,' + c + ' 88%,#000)']].forEach(function (x) { gr.append('stop').attr('offset', x[0]).style('stop-color', x[1]); }); });
-    defs.append('filter').attr('id', uid + 'sh').attr('x', '-40%').attr('y', '-40%').attr('width', '180%').attr('height', '190%')
+      var gr = defs.append('radialGradient').attr('id', id).attr('cx', '50%').attr('cy', '58%').attr('r', '62%').attr('fx', '50%').attr('fy', '66%');
+      [[0, 'color-mix(in srgb,' + c + ' 26%,#fff)'], [.55, 'color-mix(in srgb,' + c + ' 52%,#fff)'], [.86, c], [1, 'color-mix(in srgb,' + c + ' 78%,#000)']].forEach(function (x) { gr.append('stop').attr('offset', x[0]).style('stop-color', x[1]); }); });
+    var hg = defs.append('linearGradient').attr('id', uid + 'hl').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 1);
+    hg.append('stop').attr('offset', 0).style('stop-color', '#fff').style('stop-opacity', .95); hg.append('stop').attr('offset', 1).style('stop-color', '#fff').style('stop-opacity', 0);
+    defs.append('filter').attr('id', uid + 'sh').attr('x', '-100%').attr('y', '-100%').attr('width', '300%').attr('height', '320%')
       .append('feDropShadow').attr('dx', 0).attr('dy', 5).attr('stdDeviation', 7).attr('class', 'bsh');
     if (grouped) {
       var cg = root.children;
       svg.selectAll('circle.bgr').data(cg).enter().append('circle').attr('class', 'bgr').attr('cx', function (d) { return d.x; }).attr('cy', function (d) { return d.y; }).attr('r', function (d) { return d.r; }).style('--c', function (d) { return catColor(d.data.c); });
     }
     var g = svg.selectAll('g.bn').data(root.leaves()).enter().append('g').attr('class', function (d) { return 'bn' + (FL.sup === d.data.s.key ? ' sel' : ''); })
-      .attr('transform', function (d) { return 'translate(' + d.x + ',' + d.y + ')'; });
+      .attr('transform', function (d) { return 'translate(' + d.x + ',' + d.y + ')'; }).style('--c', function (d) { return catColor(d.data.s.main); });
     g.append('circle').attr('class', 'ring').attr('r', function (d) { return d.r + 5; });
     g.append('circle').attr('class', 'ball').attr('r', function (d) { return d.r; }).attr('fill', function (d) { return GR[catColor(d.data.s.main)]; }).attr('filter', 'url(#' + uid + 'sh)');
     g.append('circle').attr('class', 'rim').attr('r', function (d) { return Math.max(0, d.r - 1); });
+    {   // краплі: відблиск зверху й світла смужка знизу
+      g.append('ellipse').attr('class', 'dhl').attr('cx', function (d) { return -d.r * .22; }).attr('cy', function (d) { return -d.r * .5; })
+        .attr('rx', function (d) { return d.r * .46; }).attr('ry', function (d) { return d.r * .25; }).attr('transform', 'rotate(-18)').attr('fill', 'url(#' + uid + 'hl)');
+      g.append('path').attr('class', 'dcs').attr('d', function (d) { var r = d.r; return 'M' + (-r * .55) + ',' + (r * .52) + ' Q0,' + (r * .9) + ' ' + (r * .55) + ',' + (r * .52) + ' Q0,' + (r * .74) + ' ' + (-r * .55) + ',' + (r * .52) + 'Z'; });
+    }
     var nm = function (d) { return orgShort(d.data.s.name).replace(/^(ТОВ|ФОП|ПП|ДП)\s+/, ''); };
     g.filter(function (d) { return d.r > 23; }).each(function (d) {
       var fs = Math.max(10, Math.min(15, d.r / 4.6)), two = d.r > 40, t = d3.select(this).append('text').attr('class', 'bl').attr('text-anchor', 'middle');

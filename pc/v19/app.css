@@ -569,3 +569,9 @@ td .hi,span.hi{color:var(--crit)}
 .fr2 .bar i{display:block;height:100%;border-radius:2px}
 .flows .ft{margin-top:auto;padding-top:6px;font-size:11.5px;color:var(--ink3)}
 .flows.big .fr2{padding:12px 0;row-gap:5px} .flows.big .o{font-size:20px} .flows.big .sl{font-size:17px} .flows.big .v{font-size:22px} .flows.big .bar{height:7px} .flows.big .mt{font-size:15px} .flows.big .ft{font-size:15px}
+
+/* кружечки-краплі */
+.bub.st-drop .rim{stroke:rgba(255,255,255,.55);stroke-width:1}
+.bub.st-drop .dhl,.bub.st-drop .dcs{pointer-events:none} .bub.st-drop .dcs{fill:#fff;fill-opacity:.35}
+.bub.st-drop .bl{fill:color-mix(in oklab,var(--c) 55%,#0b1220);text-shadow:0 1px 0 rgba(255,255,255,.45)} .bub.st-drop .bl .bs{fill-opacity:.8}
+.bub.st-drop .bsh{flood-opacity:.22}
