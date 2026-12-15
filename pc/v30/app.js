@@ -284,7 +284,7 @@
     return { update: update, node: svg.node() };
   }
 
-  // Хто кому платить: найбільші пари замовник → переможець (замість діаграми потоків)
+  // Топ співпраць: найбільші пари замовник → переможець (замість діаграми потоків)
   function sankey(host, L, w, h) {
     var m = {}, tot = 0;
     L.forEach(function (x) { x.wins.forEach(function (wn) { if (!wn.a) return; tot += wn.a;
@@ -507,7 +507,7 @@
       mcats.map(function (c) { return '<button class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '" style="--c:' + catColor(c) + ';flex-grow:' + (MA.cat[c].sum / total * 1000).toFixed(1) + '" data-cat1="' + c + '" data-tip="' + esc(CAT[c].name) + '|' + money(MA.cat[c].sum) + '|' + tn(MA.cat[c].count) + '"></button>'; }).join('') +
       '</div><div class="mixleg' + (FL.cats.length ? ' has-sel' : '') + '">' + mcats.map(function (c) { return '<button data-cat1="' + c + '" style="--c:' + catColor(c) + '" class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '"><span class="dot" style="--c:' + catColor(c) + '"></span>' + esc(CAT[c].name) + ' <b>' + short(MA.cat[c].sum) + '</b></button>'; }).join('') + '</div></section>';
     h += '<section class="grid"><div class="card ch rise" style="animation-delay:.14s"><h3>Регіони<span class="r">' + (FL.region ? 'клік по області — назад до всієї України' : 'клік по області фільтрує все') + '</span></h3><div class="hint">Насиченість кольору = сума тендерів</div><div class="mapw" id="map"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
-      '<div class="card ch rise" style="animation-delay:.18s"><h3>Хто кому платить<span class="r">за сумами перемог</span></h3><div class="hint">Найбільші пари замовник → переможець у вибірці · клік по назві — досьє</div><div id="sankey" style="height:318px"></div></div></section>';
+      '<div class="card ch rise" style="animation-delay:.18s"><h3>Топ співпраць<span class="r">за сумами перемог</span></h3><div class="hint">Найбільші пари замовник → переможець у вибірці · клік по назві — досьє</div><div id="sankey" style="height:318px"></div></div></section>';
     h += '<section class="row2s">' + supCard(list({ sup: 1 })) +
       '<div class="card ch rise" style="animation-delay:.28s"><h3>Сигнали<span class="r"><button class="lnk" data-view="sigs">усі ' + num(UI.sigN || 0) + ' →</button></span></h3><div class="hint">Найсвіжіші події, на які варто звернути увагу</div><div class="sigs" data-navset>' + signals() + '</div></div></section>';
     h += '<section class="grid g2"><div class="card ch rise" style="animation-delay:.2s"><h3>Структура: категорія → найбільші замовники<span class="r">клік — фільтр · Shift+клік — досьє</span></h3><div class="hint">Площа = сума тендерів; кожен тендер — за основною категорією</div><div id="tree" style="height:300px"></div></div>' +
@@ -1665,7 +1665,7 @@
         draw: function () { var m = mountMap(document.getElementById('pmap')); m.update(A.reg, FL.region); } });
     }
     if (won) {
-      S.push({ k: 'Гроші', t: 'Хто кому платить', lead: 'Переможців визначено у <b>' + tn(nw) + '</b> на суму <b>' + short(won) + ' ₴</b>.', draw: function (el) { sankey(el, L, el.clientWidth, el.clientHeight); } });
+      S.push({ k: 'Гроші', t: 'Топ співпраць', lead: 'Переможців визначено у <b>' + tn(nw) + '</b> на суму <b>' + short(won) + ' ₴</b>.', draw: function (el) { sankey(el, L, el.clientWidth, el.clientHeight); } });
       var sp = suppliers(L).filter(function (s) { return s.sum > 0; }), top5 = sp.slice(0, 5).reduce(function (s, x) { return s + x.sum; }, 0);
       S.push({ k: 'Конкуренція', t: 'Постачальники', lead: 'П’ять найбільших отримали <b>' + pct(top5 / won) + '</b> суми перемог · усього переможців: ' + sp.length + '.', cls: 'split',
         body: '<div class="pbub" id="pbub"></div><div class="plist">' + sp.slice(0, 7).map(function (s, i) { return '<div class="pr"><span class="i num">' + (i + 1) + '</span><span class="n"><span class="dot" style="--c:' + catColor(s.main) + '"></span> ' + esc(cut(orgShort(s.name), 34)) + '</span><b class="num">' + pct(s.sum / won) + '</b><i style="width:' + (s.sum / sp[0].sum * 100).toFixed(1) + '%;background:' + catColor(s.main) + '"></i></div>'; }).join('') + '</div>',
