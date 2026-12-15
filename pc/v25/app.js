@@ -576,7 +576,7 @@
 
   function connect() {
     return '<div class="connect card rise"><div class="brand" style="padding:0 0 18px"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div></div>' +
-      '<h2>Підключіть ваш Google-скрипт</h2><p>Та сама адреса веб-додатка, що вказана в «Медтендерах» на телефоні (починається з https://script.google.com/ і закінчується на /exec).</p>' +
+      '<h2>Підключіть ваш Google-скрипт</h2><p>Та сама адреса веб-додатка, що вказана в додатку «TenderBase» на телефоні (починається з https://script.google.com/ і закінчується на /exec).</p>' +
       '<form id="cf"><input id="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"><button type="submit"' + (UI.busy ? ' disabled' : '') + '>' + (UI.busy ? 'Підключаю…' : 'Підключити') + '</button></form>' +
       (UI.err ? '<div class="err">' + esc(UI.err) + '</div>' : '') + '</div>';
   }

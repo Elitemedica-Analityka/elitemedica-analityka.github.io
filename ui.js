@@ -23,7 +23,7 @@
       '<li>Натисніть ' + tap('share', 'Поділитися') + ' (квадрат зі стрілкою вгору). Якщо цієї кнопки не видно, спершу натисніть ' + tap('more', '') + ' біля адресного рядка.</li>' +
       '<li>Прокрутіть список і виберіть ' + tap('addsq', 'На початковий екран') + ' (англійською «Add to Home Screen»).</li>' +
       '<li>Якщо є перемикач «Відкривати як веб-додаток», залиште його ввімкненим. Натисніть «Додати».</li>' +
-      '<li>Закрийте Safari й відкрийте <b>Медтендери</b> з іконки на головному екрані. Далі працюйте тільки в ній: там з’явиться другий крок.</li></ol>';
+      '<li>Закрийте Safari й відкрийте <b>TenderBase</b> з іконки на головному екрані. Далі працюйте тільки в ній: там з’явиться другий крок.</li></ol>';
   }
 
   function urlForm(label) {
@@ -130,7 +130,7 @@
     return 'Оновлено ' + esc(ago(S.lastSync));
   }
   function header(starred) {
-    return '<header class="top"><div><h1>' + (starred ? 'Обрані' : 'Медтендери') + '</h1><p class="sync" id="syncline">' + syncLine() + '</p></div>' +
+    return '<header class="top"><div><h1>' + (starred ? 'Обрані' : 'TenderBase') + '</h1><p class="sync" id="syncline">' + syncLine() + '</p></div>' +
       '<button class="icon-btn" data-act="sync" aria-label="Оновити список"' + (ui.busy ? ' disabled' : '') + '>' + ic('refresh', ui.busy ? 'spin' : '') + '</button></header>';
   }
   function welcome() {
