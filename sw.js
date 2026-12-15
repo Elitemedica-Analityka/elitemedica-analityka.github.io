@@ -1,7 +1,7 @@
 /* Сервісний воркер: каркас додатка відкривається без інтернету.
    Сторінка береться з мережі (щоб приходили оновлення), а коли мережі немає, з кешу.
    Запити до Google-скрипта не кешуються: тендери зберігає сам додаток. */
-const VERSION = 'medtender-v45';
+const VERSION = 'medtender-v46';
 const SHELL = ['./', 'index.html', 'styles.css', 'core.js', 'ui.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable-512.png',
   'fonts/onest-cyrillic-ext-wght-normal.woff2', 'fonts/onest-cyrillic-wght-normal.woff2', 'fonts/onest-latin-ext-wght-normal.woff2', 'fonts/onest-latin-wght-normal.woff2'];
 
@@ -16,8 +16,9 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Сторінка для комп’ютера (pc.html) завжди з мережі, інакше замість неї відкрився б index.html
-  if (req.mode === 'navigate' && /\/pc(\.html)?$/.test(url.pathname)) return;
+  // Версія для комп’ютера (pc.html і все, що вона завантажує) — завжди з мережі: кеш мобільної версії підсовував би їй старі файли
+  if (/\/pc(\.html)?$|\/pc\//.test(url.pathname)) return;
+  if (req.referrer && /\/pc(\.html)?$/.test(new URL(req.referrer).pathname)) return;
   e.respondWith(req.mode === 'navigate' ? navigate(req) : asset(req));
 });
 
