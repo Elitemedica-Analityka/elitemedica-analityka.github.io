@@ -124,10 +124,10 @@
   F.onWipe = function () { render(); };
 
   function render() {
-    // Скрипт захищено, а на цьому пристрої ніхто не увійшов (або доступ відкликано): лише екран входу, збережені тендери не показуємо
+    // Потрібен вхід (ніхто не увійшов, минув місяць, доступ відкликано): завжди лише екран входу, збережені тендери не показуємо
     var a = F.authState(), lk = a.lock || '';
     if (lk && (!ui.auth || lk === 'AUTH_DENIED')) { ui.auth = lk; if (lk === 'AUTH_DENIED') ui.authErr = F.errText({ code: lk, detail: a.denied }); }
-    var h = '', au = !!ui.auth && (!F.all().length || !!lk), onb = !au && onboarding();
+    var h = '', au = !!ui.auth, onb = !au && onboarding();
     if (au) h = authPage();
     else if (onb) h = onboardPage();
     else if (ui.tab === 'settings') h = settingsPage();

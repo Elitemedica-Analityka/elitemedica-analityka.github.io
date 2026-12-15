@@ -815,9 +815,9 @@
   var mainEl, sideEl;
   function render() {
     hideTip();
-    // Скрипт захищено, а на цьому пристрої ніхто не увійшов (або доступ відкликано): лише екран входу, збережені тендери не показуємо
+    // Потрібен вхід (ніхто не увійшов, минув місяць, доступ відкликано): завжди лише екран входу, збережені тендери не показуємо
     var lk = locked(); if (lk && (!UI.auth || lk === 'AUTH_DENIED')) { UI.auth = lk; if (lk === 'AUTH_DENIED') UI.err = F.errText({ code: lk, detail: F.authState().denied }); }
-    if (UI.auth && (!D.length || lk)) { app.className = 'gate'; app.innerHTML = gateHero() + '<div class="gs">' + authView() + '</div>'; MAP = null; mainEl = null; gbtns(); return; }
+    if (UI.auth) { app.className = 'gate'; app.innerHTML = gateHero() + '<div class="gs">' + authView() + '</div>'; MAP = null; mainEl = null; gbtns(); return; }
     if (!F.S.url && !D.length) { app.className = 'gate'; app.innerHTML = gateHero() + '<div class="gs">' + connect() + '</div>'; MAP = null; return; }
     if (!mainEl || !app.contains(mainEl)) {
       app.className = 'app'; app.innerHTML = '<aside class="side" id="side"></aside><main id="main"></main>';
@@ -843,7 +843,6 @@
       if (UI.view === 'fc') { var fv = document.getElementById('fcv'); if (fv) fcChart(fv, UI.fcV, fv.clientWidth, 280); }
       if (UI.view === 'em') { var em = document.getElementById('emmap'); if (em) mountMap(em, EMMAP).update(UI.emRG || {}, FL.region); var ep = document.getElementById('empie'); if (ep) emPie(ep, ep.clientWidth, ep.clientHeight); } }
     addExpand(); reCBig();
-    if (UI.auth) { mainEl.insertAdjacentHTML('afterbegin', authBar()); gbtns(); }
     if (BIG) { if (UI.view === 'over') drawBig(); else closeBig(); }
     UI.lastRender = Date.now();
     if (focus >= 0) { var q = document.getElementById(fid); if (q) { q.focus(); q.setSelectionRange(focus, focus); } }
@@ -893,9 +892,6 @@
       '<div class="gbtn" data-w="300"></div>' + (UI.busy ? '<p class="faint" style="margin-top:12px">Завантажую дані…</p>' : '') +
       (UI.err && UI.auth !== 'AUTH' ? '<div class="err">' + esc(UI.err) + '</div>' : '') +
       (a.url && !F.S.url ? '<p style="margin-top:14px"><button class="lnk" data-act="authurl">Інша адреса скрипта</button></p>' : '') + '</div>';
-  }
-  function authBar() {
-    return '<div class="authbar"><span class="ab-ic">' + ICON.sig + '</span><div><b>' + (UI.auth === 'AUTH_DENIED' ? 'Немає доступу' : UI.auth === 'AUTH_INVALID' ? 'Вхід не пройшов перевірку' : 'Потрібно увійти, щоб оновити дані') + '</b><span>' + esc(UI.auth === 'AUTH' ? 'Скрипт захищено. Увійдіть своїм Google-акаунтом.' : UI.err) + '</span></div><div class="gbtn" data-w="240"></div></div>';
   }
 
   // ---------- таблиці «Замовники» й «Постачальники» (з урахуванням усіх фільтрів) ----------
