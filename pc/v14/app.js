@@ -1945,6 +1945,11 @@
   }
 
   // ---------- події ----------
+  // Shift+клік відкриває досьє: не даємо браузеру виділяти текст від попереднього кліку
+  document.addEventListener('mousedown', function (e) {
+    if (!e.shiftKey || e.target.closest('input,textarea,select,[contenteditable]')) return;
+    e.preventDefault(); var sel = window.getSelection && window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges();
+  });
   document.addEventListener('click', function (e) {
     if (e.target.closest('a[href]')) return;
     if (PAL) { var pi = e.target.closest('[data-pi]'); if (pi) return palRun(+pi.dataset.pi); if (e.target.closest('[data-palx]')) return closePal(); if (e.target.closest('.pal')) return; }
