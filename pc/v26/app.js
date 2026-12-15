@@ -417,7 +417,7 @@
     var S = F.S;
     var foot = (S.lastSync ? 'Оновлено ' + esc(ago(S.lastSync)) : 'Ще не оновлювалося') + ' · у базі ' + num(D.length) + ' ' + plural(D.length, 'тендер', 'тендери', 'тендерів') +
       (UI.err ? '<span style="color:var(--crit)">' + esc(UI.err) + '</span>' : '');
-    return '<div class="brand"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div></div>' +
+    return '<div class="brand"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div><span class="tb">TenderBase</span></div>' +
       nav + '<div class="sect">Збережені набори<button data-act="saveset" title="Зберегти поточні фільтри">+</button></div>' + sets +
       '<div class="foot"><span>' + foot + '</span><button data-act="sync"' + (UI.busy ? ' disabled' : '') + '><span class="' + (UI.busy ? 'spin' : '') + '" style="display:inline-flex">' + ICON.sync + '</span>' + (UI.busy ? 'Оновлюю…' : 'Оновити') + '</button>' +
       '<span>Дані: ProZorro, коди ДК 3314 і 3316, понад 30 000 ₴. Карта: @svg-maps/ukraine (CC BY 4.0).</span></div>';
@@ -575,7 +575,7 @@
   }
 
   function connect() {
-    return '<div class="connect card rise"><div class="brand" style="padding:0 0 18px"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div></div>' +
+    return '<div class="connect card rise"><div class="brand" style="padding:0 0 18px"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div><span class="tb">TenderBase</span></div>' +
       '<h2>Підключіть ваш Google-скрипт</h2><p>Та сама адреса веб-додатка, що вказана в додатку «TenderBase» на телефоні (починається з https://script.google.com/ і закінчується на /exec).</p>' +
       '<form id="cf"><input id="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"><button type="submit"' + (UI.busy ? ' disabled' : '') + '>' + (UI.busy ? 'Підключаю…' : 'Підключити') + '</button></form>' +
       (UI.err ? '<div class="err">' + esc(UI.err) + '</div>' : '') + '</div>';
