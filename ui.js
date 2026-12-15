@@ -124,7 +124,10 @@
   F.onWipe = function () { render(); };
 
   function render() {
-    var h = '', au = !!ui.auth && !F.all().length, onb = !au && onboarding();
+    // Скрипт захищено, а на цьому пристрої ніхто не увійшов (або доступ відкликано): лише екран входу, збережені тендери не показуємо
+    var a = F.authState(), lk = !a.need ? '' : a.denied ? 'AUTH_DENIED' : !a.email ? 'AUTH' : '';
+    if (lk && (!ui.auth || lk === 'AUTH_DENIED')) { ui.auth = lk; if (lk === 'AUTH_DENIED') ui.authErr = F.errText({ code: lk, detail: a.denied }); }
+    var h = '', au = !!ui.auth && (!F.all().length || !!lk), onb = !au && onboarding();
     if (au) h = authPage();
     else if (onb) h = onboardPage();
     else if (ui.tab === 'settings') h = settingsPage();

@@ -815,7 +815,9 @@
   var mainEl, sideEl;
   function render() {
     hideTip();
-    if (UI.auth && !D.length) { app.className = 'gate'; app.innerHTML = gateHero() + '<div class="gs">' + authView() + '</div>'; MAP = null; mainEl = null; gbtns(); return; }
+    // Скрипт захищено, а на цьому пристрої ніхто не увійшов (або доступ відкликано): лише екран входу, збережені тендери не показуємо
+    var lk = locked(); if (lk && (!UI.auth || lk === 'AUTH_DENIED')) { UI.auth = lk; if (lk === 'AUTH_DENIED') UI.err = F.errText({ code: lk, detail: F.authState().denied }); }
+    if (UI.auth && (!D.length || lk)) { app.className = 'gate'; app.innerHTML = gateHero() + '<div class="gs">' + authView() + '</div>'; MAP = null; mainEl = null; gbtns(); return; }
     if (!F.S.url && !D.length) { app.className = 'gate'; app.innerHTML = gateHero() + '<div class="gs">' + connect() + '</div>'; MAP = null; return; }
     if (!mainEl || !app.contains(mainEl)) {
       app.className = 'app'; app.innerHTML = '<aside class="side" id="side"></aside><main id="main"></main>';
@@ -860,6 +862,7 @@
   // ---------- вхід через Google (коли скрипт захищено) ----------
   F.onAuth = function () { UI.auth = ''; UI.err = ''; var a = F.authState(); sync(!F.S.url && a.url ? a.url : ''); };
   F.onWipe = function () { rebuild(); render(); };
+  function locked() { var a = F.authState(); return !a.need ? '' : a.denied ? 'AUTH_DENIED' : !a.email ? 'AUTH' : ''; }
   function gbtns() { document.querySelectorAll('.gbtn').forEach(function (el) { if (!el.dataset.on) { el.dataset.on = '1'; F.authButton(el, +el.dataset.w || 260); } }); }
   // Екрани входу й підключення: ліворуч темна вітрина (сяйво фірмових кольорів, сітка, скляні віджети), праворуч форма
   function gateHero() {
