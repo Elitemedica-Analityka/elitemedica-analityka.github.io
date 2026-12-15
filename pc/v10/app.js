@@ -175,7 +175,7 @@
     if (FL.region && x.reg !== FL.region) return false;
     if (FL.status && x.g !== FL.status) return false;
     if (FL.org && x.okey !== FL.org) return false;
-    if (FL.sup && !x.wins.some(function (w) { return supKey(w) === FL.sup; })) return false;
+    if (!skip.sup && FL.sup && !x.wins.some(function (w) { return supKey(w) === FL.sup; })) return false;
     if (FL.q) { var q = F.norm(FL.q).trim().split(' '); for (var i = 0; i < q.length; i++) if (q[i] && x.hay.indexOf(q[i]) < 0) return false; }
     return true;
   }
@@ -342,7 +342,7 @@
     var br = function (n) { return grouped() ? n.gr : n.r; };
     var lbl = function (n) { return cut(orgShort(n.s.name).replace(/^(ТОВ|ФОП|ПП|ДП)\s+/, ''), Math.max(4, Math.floor(br(n) / 4.2))); };
     N.forEach(function (n) { n.hr = br(n); });
-    var svg = d3.select(host).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('class', 'bub' + (pres ? '' : ' live'));
+    var svg = d3.select(host).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('class', 'bub' + (pres ? '' : ' live') + (FL.sup && !pres ? ' has-sel' : ''));
     var ring = svg.append('g'), lab;
     var g = svg.selectAll('g.bn').data(N).enter().append('g').attr('class', function (d) { return 'bn' + (FL.sup === d.s.key ? ' sel' : ''); });
     g.append('circle').attr('r', still ? function (d) { return d.hr; } : 0).style('fill', function (d) { return catColor(d.s.main); });
@@ -518,19 +518,21 @@
       '<div class="card ch rise" style="animation-delay:.18s"><h3>Гроші: замовник → категорія → переможець<span class="r">за сумами перемог</span></h3><div class="hint">Найбільші потоки у вибірці · клік по вузлу фільтрує</div><div id="sankey" style="height:300px"></div></div></section>' +
       '<section class="grid g2"><div class="card ch rise" style="animation-delay:.2s"><h3>Структура: категорія → найбільші замовники<span class="r">клік — фільтр · Shift+клік — досьє</span></h3><div class="hint">Площа = сума тендерів; кожен тендер — за основною категорією</div><div id="tree" style="height:300px"></div></div>' +
       '<div class="card ch rise" style="animation-delay:.22s"><h3>Рух категорій за місяцями<span class="r seg"><button data-flow="0" class="' + (P.flowShare ? '' : 'on') + '">Суми</button><button data-flow="1" class="' + (P.flowShare ? 'on' : '') + '">Частки</button></span></h3><div class="hint">Останні 12 місяців · усі фільтри, крім періоду · кожен тендер — за основною категорією</div><div id="flow" style="height:300px"></div></div></section>' +
-      '<section class="row2s">' + supCard(L) +
+      '<section class="row2s">' + supCard(list({ sup: 1 })) +
       '<div class="card ch rise" style="animation-delay:.28s"><h3>Сигнали<span class="r"><button class="lnk" data-view="sigs">усі ' + num(UI.sigN || 0) + ' →</button></span></h3><div class="hint">Найсвіжіші події, на які варто звернути увагу</div><div class="sigs" data-navset>' + signals() + '</div></div></section>';
     return h;
   }
   // Постачальники-переможці: бульбашки + рейтинг найбільших
   function supCard(L) {
     var sp = suppliers(L).filter(function (s) { return s.sum > 0; }), tot = sp.reduce(function (a, s) { return a + s.sum; }, 0);
-    var top = sp.slice(0, 8), mx = top.length ? top[0].sum : 1, t5 = sp.slice(0, 5).reduce(function (a, s) { return a + s.sum; }, 0);
-    var lead = sp.length ? num(sp.length) + ' ' + plural(sp.length, 'переможець', 'переможці', 'переможців') + ' · п’ять найбільших взяли <b>' + pct(t5 / tot) + '</b> суми перемог' : 'Переможців у вибірці ще немає';
-    return '<div class="card ch rise sup2" style="animation-delay:.22s"><h3>Постачальники-переможці<span class="r"><span class="seg"><button data-bg="0" class="' + (P.bubGroup ? '' : 'on') + '">Разом</button><button data-bg="1" class="' + (P.bubGroup ? 'on' : '') + '">За категоріями</button></span><button class="lnk" data-view="sup">усі →</button></span></h3>' +
-      '<div class="hint">' + lead + ' · розмір кола = сума перемог, колір = основна категорія · наведіть, перетягніть, клік — фільтр, Shift+клік — досьє</div>' +
-      '<div class="supw"><div id="bub"></div><div class="stop">' + top.map(function (s, i) {
-        return '<button class="sr" data-open-sup="' + esc(s.key) + '" title="' + esc(s.name) + ' — відкрити досьє"><span class="n">' + (i + 1) + '</span><div class="m"><b>' + esc(cut(orgShort(s.name), 48)) + '</b>' +
+    var selS = FL.sup ? sp.filter(function (s) { return s.key === FL.sup; })[0] : null;
+    var top = sp.slice(0, 8); if (selS && top.indexOf(selS) < 0) top = sp.slice(0, 7).concat([selS]);
+    var mx = top.length ? top[0].sum : 1, t5 = sp.slice(0, 5).reduce(function (a, s) { return a + s.sum; }, 0);
+    var lead = selS ? 'Вибрано: <b>' + esc(cut(orgShort(selS.name), 50)) + '</b> — ' + short(selS.sum) + ' ₴, ' + pct(selS.sum / tot) + ' суми перемог, місце ' + (sp.indexOf(selS) + 1) + ' з ' + sp.length + ' · фільтр діє на весь сайт' : sp.length ? num(sp.length) + ' ' + plural(sp.length, 'переможець', 'переможці', 'переможців') + ' · п’ять найбільших взяли <b>' + pct(t5 / tot) + '</b> суми перемог' : 'Переможців у вибірці ще немає';
+    return '<div class="card ch rise sup2" style="animation-delay:.22s"><h3>Постачальники-переможці<span class="r"><span class="seg"><button data-bg="0" class="' + (P.bubGroup ? '' : 'on') + '">Разом</button><button data-bg="1" class="' + (P.bubGroup ? 'on' : '') + '">За категоріями</button></span>' + (FL.sup ? '<button class="allb" data-unpick="sup">✕ Показати всіх</button>' : '') + '<button class="lnk" data-view="sup">усі →</button></span></h3>' +
+      '<div class="hint">' + lead + (selS ? ' · щоб повернутися до всіх — «Показати всіх» або ще раз клік по колу' : ' · розмір кола = сума перемог, колір = основна категорія · наведіть, перетягніть, клік — фільтр, Shift+клік — досьє') + '</div>' +
+      '<div class="supw"><div id="bub"></div><div class="stop">' + top.map(function (s) { var i = sp.indexOf(s);
+        return '<button class="sr' + (FL.sup === s.key ? ' on' : '') + '" data-open-sup="' + esc(s.key) + '" title="' + esc(s.name) + ' — відкрити досьє"><span class="n">' + (i + 1) + '</span><div class="m"><b>' + esc(cut(orgShort(s.name), 48)) + '</b>' +
           '<div class="b"><i style="width:' + (s.sum / mx * 100).toFixed(1) + '%;--c:' + catColor(s.main) + '"></i></div>' +
           '<div class="s"><span class="dot" style="--c:' + catColor(s.main) + '"></span>' + esc(CAT[s.main].name) + ' · ' + s.wins + ' ' + plural(s.wins, 'перемога', 'перемоги', 'перемог') + '</div></div>' +
           '<div class="v"><b>' + short(s.sum) + ' ₴</b><span>' + pct(s.sum / tot) + '</span></div></button>';
@@ -555,7 +557,7 @@
     if (!MAP || !mapHost.contains(MAP.node)) { MAP = mountMap(mapHost); }
     MAP.update(FL.region ? agg(list({ region: 1 })).reg : A.reg, FL.region);
     var sk = document.getElementById('sankey'); sankey(sk, L, sk.clientWidth, 300);
-    var b = document.getElementById('bub'); if (b) bubbles(b, L, b.clientWidth, b.clientHeight || 400);
+    var b = document.getElementById('bub'); if (b) bubbles(b, list({ sup: 1 }), b.clientWidth, b.clientHeight || 400);
     var tr = document.getElementById('tree'); if (tr) treemap(tr, L, tr.clientWidth, 300);
     var fl = document.getElementById('flow'); if (fl) flow(fl, list({ period: 1 }), fl.clientWidth, 300);
   }
