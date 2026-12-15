@@ -615,7 +615,7 @@
   function sidebar() {
     var a = agg(list());
     var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['em', 'Контрагенти', ICON.em, P.my.length], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : ''], ['price', 'Ціни', ICON.price], ['fc', 'Прогноз', ICON.fc]].map(function (n) {
-      return '<button class="nav' + (UI.view === n[0] ? ' on' : '') + '" data-view="' + n[0] + '">' + n[2] + n[1] + (n[3] ? '<span class="n">' + n[3] + '</span>' : '') + '</button>';
+      return '<button class="nav' + (UI.view === n[0] ? ' on' : '') + '" data-view="' + n[0] + '" style="--nc:var(--v-' + n[0] + ')">' + n[2] + n[1] + (n[3] ? '<span class="n">' + n[3] + '</span>' : '') + '</button>';
     }).join('');
     var sets = P.sets.length ? P.sets.map(function (s, i) {
       var c = s.f.cats && s.f.cats.length === 1 ? catColor(s.f.cats[0]) : 'var(--accent)';
@@ -811,6 +811,7 @@
     }
     UI.sigN = signalsOf(list()).length; UI.unseen = unseen();
     sideEl.innerHTML = sidebar();
+    document.body.setAttribute('data-v', UI.view);
     var fid = document.activeElement && /^(q|pq|myq|ptq|gq-.+)$/.test(document.activeElement.id) ? document.activeElement.id : '', focus = fid ? document.activeElement.selectionStart : -1;
     if (UI.view === 'over') {
       // карта лишається на місці, щоб наближення й зміна кольорів були плавними
@@ -1776,7 +1777,11 @@
   function redrawIn(card) { Object.keys(CHARTS).forEach(function (id) { var el = card.querySelector('#' + id); if (el) { el.innerHTML = ''; CHARTS[id](el); } }); }
   var XPB = function () { return '<button class="xpb" data-act="cbig" title="Розгорнути ширше" aria-label="Розгорнути">' + ICON.expand + '</button>'; };
   function addExpand() {
-    var seen = {};
+    var seen = {}, HC = [1, 4, 6, 3, 5, 2, 7, 8], hi = 0;
+    // кожен блок із заголовком отримує власний колір позначки — по колу з палітри
+    mainEl.querySelectorAll('.card').forEach(function (c) {
+      if (c.querySelector(':scope > h3, :scope > .hd > h3')) c.style.setProperty('--hc', 'var(--s' + HC[hi++ % HC.length] + ')');
+    });
     mainEl.querySelectorAll('.card.ch').forEach(function (c) {
       if (c.classList.contains('sup2')) return;   // у «Постачальників-переможців» власне велике вікно
       var h = c.querySelector(':scope > h3'); if (!h) return;

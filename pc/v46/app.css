@@ -755,3 +755,38 @@ html.noscroll{overflow:hidden}
 .card.bigm.emt>.pager{padding:16px 64px 14px 22px;font-size:13.5px}
 .card.bigm.emt>.bigx{top:12px;right:12px}
 .card.bigm.emt>:last-child{margin-top:0}
+
+/* ---------- v46: більше кольору в інтерфейсі ---------- */
+:root{--v-over:var(--s1);--v-list:var(--s8);--v-org:var(--s6);--v-sup:var(--s4);--v-comp:var(--s3);--v-em:var(--s2);--v-sigs:var(--s7);--v-my:var(--s5);--v-price:#E5533D;--v-fc:#13A8C8;--vc:var(--s1)}
+:root[data-theme="dark"]{--v-price:#F26B55;--v-fc:#34BEDD}
+body[data-v="over"]{--vc:var(--v-over)} body[data-v="list"]{--vc:var(--v-list)} body[data-v="org"]{--vc:var(--v-org)} body[data-v="sup"]{--vc:var(--v-sup)} body[data-v="comp"]{--vc:var(--v-comp)}
+body[data-v="em"]{--vc:var(--v-em)} body[data-v="sigs"]{--vc:var(--v-sigs)} body[data-v="my"]{--vc:var(--v-my)} body[data-v="price"]{--vc:var(--v-price)} body[data-v="fc"]{--vc:var(--v-fc)}
+/* бічне меню: кольорова смужка бренду зверху, у кожного розділу — свій колір іконки */
+.side{background:linear-gradient(90deg,var(--s1),var(--s6),var(--s2),var(--s7),var(--s4),var(--s3),var(--s5)) top/100% 3px no-repeat,linear-gradient(180deg,var(--surface),var(--page))}
+.nav[data-view]{padding:5px 10px 5px 6px}
+.nav[data-view] svg{width:28px;height:28px;padding:6px;border-radius:8px;opacity:1;color:var(--nc);background:color-mix(in oklab,var(--nc) 13%,transparent);transition:background .15s,color .15s,box-shadow .15s}
+.nav[data-view]:hover{background:color-mix(in oklab,var(--nc) 8%,transparent)}
+.nav[data-view]:hover svg{background:color-mix(in oklab,var(--nc) 22%,transparent)}
+.nav[data-view].on{background:color-mix(in oklab,var(--nc) 12%,transparent);color:var(--ink);box-shadow:inset 3px 0 0 var(--nc)}
+.nav[data-view].on svg{background:var(--nc);color:#fff;box-shadow:0 4px 12px -4px color-mix(in oklab,var(--nc) 70%,transparent)}
+.nav[data-view].on .n{color:color-mix(in oklab,var(--nc) 75%,var(--ink))}
+/* відтінок кольору поточного розділу вгорі сторінки і біля назви */
+main{background:radial-gradient(1100px 300px at 78% -120px,color-mix(in oklab,var(--vc) 11%,transparent),transparent 72%) no-repeat}
+.bar h1{display:inline-flex;align-items:center;gap:10px}
+.bar h1::before{content:'';width:10px;height:10px;border-radius:3px;background:var(--vc);box-shadow:0 0 0 4px color-mix(in oklab,var(--vc) 20%,transparent);flex:none}
+/* KPI: у кожної картки свій колір — смужка зверху, крапка біля підпису, світіння */
+.kpis>.kpi:nth-child(1){--kc:var(--s1)} .kpis>.kpi:nth-child(2){--kc:var(--s4)} .kpis>.kpi:nth-child(3){--kc:var(--s6)} .kpis>.kpi:nth-child(4){--kc:var(--s3)} .kpis>.kpi:nth-child(5){--kc:var(--s5)} .kpis>.kpi:nth-child(6){--kc:var(--s2)}
+.kpis>.kpi::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--kc),color-mix(in oklab,var(--kc) 25%,transparent))}
+.kpis>.kpi::after{content:'';position:absolute;right:-40px;top:-60px;width:220px;height:170px;background:radial-gradient(closest-side,color-mix(in oklab,var(--kc) 16%,transparent),transparent);pointer-events:none}
+.kpis>.kpi.main::after{background:radial-gradient(closest-side,color-mix(in oklab,var(--kc) 24%,transparent),transparent)}
+.kpis>.kpi .k{display:flex;align-items:center;gap:7px}
+.kpis>.kpi .k::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--kc);flex:none;box-shadow:0 0 0 3px color-mix(in oklab,var(--kc) 18%,transparent)}
+.kpis>.kpi:hover{border-color:color-mix(in oklab,var(--kc) 40%,transparent)}
+.kpis>.kpi.main .v{background:linear-gradient(90deg,var(--ink) 35%,color-mix(in oklab,var(--ink) 35%,var(--kc)));-webkit-background-clip:text;background-clip:text}
+/* заголовки блоків: кольорова позначка зліва, колір змінюється від блоку до блоку */
+.ch>h3::before,.hd>h3::before{content:'';display:inline-block;width:4px;height:15px;border-radius:2px;background:var(--hc,var(--vc));flex:none;margin-right:1px;vertical-align:-2px}
+.hd>h3::before{margin-right:8px}
+.card[style*="--hc"]:hover{border-color:color-mix(in oklab,var(--hc) 35%,transparent)}
+.card.bigm{border-top:3px solid var(--hc,var(--vc))}
+/* перемикачі й активні фільтри теж у кольорі розділу */
+.seg button.on{color:color-mix(in oklab,var(--vc) 70%,var(--ink));box-shadow:var(--sh1),inset 0 -2px 0 var(--vc)}
