@@ -222,17 +222,18 @@
 
 
   // ---------- Елітмедіка: мої контрагенти й групи (основний + пов’язані) ----------
-  // Зберігаються на цьому комп’ютері (mt_pc_v1) і переносяться через «Моє → Зберегти копію / Відновити»
+  // Зберігаються на цьому комп’ютері (mt_pc_v1) і в Google-таблиці (спільні для всіх, див. «спільні групи»)
   var MY0 = [];
   if (!P.my) P.my = MY0.map(function (m) { return { k: 'e:' + m[1], n: m[0] }; });
   if (!P.groups) P.groups = [];
+  if (!P.gnames) P.gnames = {};
   if (!P.emPick) P.emPick = [];
   var GV = 1;   // версія складу груп: змінюється після кожного редагування
   function myKeys() { var o = {}; P.my.forEach(function (m) { o[m.k] = 1; }); return o; }
   function isMy(k) { return P.my.some(function (m) { return m.k === k; }); }
   function grpOf(k) { for (var i = 0; i < P.groups.length; i++) if (P.groups[i].members.indexOf(k) >= 0) return P.groups[i]; return null; }
   function grpById(id) { return P.groups.filter(function (g) { return g.id === id; })[0] || null; }
-  function kName(k) { return NAMES[k] || (P.my.filter(function (m) { return m.k === k; })[0] || {}).n || k.replace(/^[en]:/, ''); }
+  function kName(k) { return NAMES[k] || P.gnames[k] || (P.my.filter(function (m) { return m.k === k; })[0] || {}).n || k.replace(/^[en]:/, ''); }
   function edr(k) { return k.indexOf('e:') === 0 ? k.slice(2) : ''; }
   // фільтр «Учасник»: 'my' — усі мої, 'g:<id>' — група, інакше — один контрагент
   function ptKeys(spec) {
@@ -256,7 +257,90 @@
       .replace(/[^a-z0-9а-яіїєґ]+/g, ' ').replace(/[іїй]/g, 'и').replace(/є/g, 'е').replace(/ґ/g, 'г');
     return t.split(' ').filter(function (w) { return w && !{ 'тов': 1, 'фоп': 1, 'пп': 1, 'тзов': 1, 'дп': 1 }[w]; }).join(' ');
   }
-  function groupsChanged() { GV++; saveP(); }
+  function groupsChanged() { GV++; P.gdirty = 1; saveP(); clearTimeout(gsT); gsT = setTimeout(gsPush, 700); }
+
+  // ---------- спільні групи: одна версія для всіх співробітників ----------
+  // Список «моїх» і групи зберігаються в Google-таблиці через той самий скрипт (аркуш «Групи»).
+  // P.gsv — версія з таблиці, від якої пішли зміни на цьому комп’ютері; P.gdirty — є зміни, ще не збережені в таблиці.
+  // Якщо скрипт старий або таблиця недоступна, групи працюють лише на цьому комп’ютері, як раніше.
+  var GS = { st: '', busy: false, t: 0 }, gsT = null;   // st: '' — ще не перевіряли, ok, old — старий скрипт, err — не відповідає
+  function gsUrl() { var u = F.S.url ? F.normUrl(F.S.url) : ''; return u && F.validUrl(u) ? u : ''; }
+  function gsData() {
+    var names = {};
+    P.my.forEach(function (m) { names[m.k] = m.n || kName(m.k); });
+    P.groups.forEach(function (g) { g.members.forEach(function (k) { if (!names[k]) names[k] = kName(k); }); });
+    return { my: P.my, groups: P.groups, names: names };
+  }
+  // Додати до наявних групи й контрагентів з іншого набору, нічого не стираючи (відновлення з копії, перше підключення)
+  function mergeGroupsFrom(d) {
+    (d.my || []).forEach(function (m) { if (m && m.k && !isMy(m.k)) P.my.push({ k: m.k, n: m.n || '' }); });
+    (d.groups || []).forEach(function (g) {
+      if (!g || !g.id || grpById(g.id)) return;
+      var ng = { id: g.id, name: g.name || 'Група', main: '', members: [] }; P.groups.push(ng);
+      (g.members || []).forEach(function (k) { if (k && !grpOf(k)) ng.members.push(k); });
+      ng.main = ng.members.indexOf(g.main) >= 0 ? g.main : ng.members[0] || '';
+    });
+    if (d.names) Object.keys(d.names).forEach(function (k) { if (!P.gnames[k]) P.gnames[k] = d.names[k]; });
+  }
+  function gsAdopt(j, merge) {
+    var d = j.data || {}, mine = merge ? { my: P.my, groups: P.groups, names: P.gnames } : null;
+    P.my = (d.my || []).filter(function (m) { return m && m.k; }).map(function (m) { return { k: m.k, n: m.n || '' }; });
+    P.groups = (d.groups || []).filter(function (g) { return g && g.id; }).map(function (g) { return { id: g.id, name: g.name || 'Група', main: g.main || '', members: (g.members || []).slice() }; });
+    P.gnames = Object.assign({}, d.names || {});
+    P.gsv = j.v || 0; P.gdirty = 0;
+    if (mine) { var n0 = JSON.stringify([P.my, P.groups]); mergeGroupsFrom(mine); if (JSON.stringify([P.my, P.groups]) !== n0) P.gdirty = 1; }
+    P.emPick = P.emPick.filter(function (k) { return isMy(k); });
+    if (P.emG && !grpById(P.emG)) P.emG = '';
+    if (FL.pt && FL.pt.indexOf('g:') === 0 && !grpById(FL.pt.slice(2))) FL.pt = '';
+    GV++; saveP(); rebuild(); render(); if (UI.stack && UI.stack.length) renderDrawer();
+    if (P.gdirty) gsPush();
+  }
+  function gsJson(r) { return r.json(); }
+  function gsPull() {
+    var u = gsUrl(); if (!u || GS.busy || GS.st === 'old') return;
+    GS.busy = true;
+    F.fetch(u + '?action=groups', { redirect: 'follow', cache: 'no-store' }).then(gsJson).then(function (j) {
+      GS.busy = false;
+      if (!j || j.app !== 'medtender') throw new Error('x');
+      if (j.action !== 'groups') { GS.st = 'old'; gsShow(); return; }   // скрипт ще без спільних груп
+      GS.st = 'ok'; GS.t = Date.now();
+      if (P.gsv == null) {                       // цей комп’ютер підключається вперше: його групи додаються до спільних
+        if (!j.v) { P.gsv = 0; P.gdirty = 1; saveP(); gsPush(); } else gsAdopt(j, true);
+        return;
+      }
+      if ((j.v || 0) !== P.gsv) {
+        var lost = P.gdirty; gsAdopt(j);
+        if (lost) toast('Групи щойно змінив інший співробітник — показано його версію. Повторіть, будь ласка, свою останню зміну.');
+        return;
+      }
+      if (P.gdirty) gsPush(); else gsShow();
+    }).catch(function () { GS.busy = false; GS.st = 'err'; gsShow(); });
+  }
+  function gsPush() {
+    var u = gsUrl(); if (!u || GS.st === 'old') { gsShow(); return; }
+    if (GS.busy) { clearTimeout(gsT); gsT = setTimeout(gsPush, 1500); return; }
+    if (P.gsv == null) { gsPull(); return; }    // спершу дізнатися, що вже є в таблиці
+    GS.busy = true; GS.saving = true; gsShow();
+    F.fetch(u, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saveGroups', base: P.gsv || 0, data: gsData() }) })
+      .then(gsJson).then(function (j) {
+        GS.busy = false; GS.saving = false;
+        if (j && j.ok && j.v) { P.gsv = j.v; P.gdirty = 0; GS.st = 'ok'; GS.t = Date.now(); saveP(); gsShow(); return; }
+        if (j && j.error === 'CONFLICT') { gsAdopt(j); toast('Групи щойно змінив інший співробітник — показано його версію. Повторіть, будь ласка, свою останню зміну.'); return; }
+        throw new Error('x');
+      }).catch(function () { GS.busy = false; GS.saving = false; GS.st = 'err'; gsShow(); });
+  }
+  function gsMaybe() { if (Date.now() - GS.t > 60000) gsPull(); }
+  function gsBadge() {
+    var t, c;
+    if (!gsUrl()) { t = 'Лише на цьому комп’ютері: сайт не підключено до Google-скрипта'; c = 'loc'; }
+    else if (GS.saving) { t = 'Зберігаю в Google-таблицю…'; c = 'busy'; }
+    else if (GS.st === 'old') { t = 'Лише на цьому комп’ютері: оновіть код Google-скрипта, щоб групи бачили всі'; c = 'loc'; }
+    else if (GS.st === 'err') { t = P.gdirty ? 'Немає зв’язку з Google-таблицею — зміни збережуться пізніше' : 'Немає зв’язку з Google-таблицею'; c = 'err'; }
+    else if (GS.st === 'ok') { t = P.gdirty ? 'Зберігаю…' : 'Спільні для всіх співробітників · оновлено ' + new Date(GS.t).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); c = P.gdirty ? 'busy' : 'ok'; }
+    else { t = 'Перевіряю Google-таблицю…'; c = 'busy'; }
+    return '<span class="gsb ' + c + '" id="gsb" title="Групи й список «Елітмедіка» зберігаються в Google-таблиці (аркуш «Групи»), тож у всіх співробітників однакові">' + esc(t) + '</span>';
+  }
+  function gsShow() { var el = document.getElementById('gsb'); if (el) el.outerHTML = gsBadge(); }
   function newGid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   function addToGroup(id, k) {
     var g = grpById(id); if (!g || !k) return;
@@ -741,7 +825,7 @@
     if (UI.busy) return; UI.busy = true; UI.err = ''; if (sideEl) sideEl.innerHTML = sidebar(); else render();
     F.sync(url ? { url: url } : {}).then(function (r) {
       var before = UI.unseen || 0;
-      UI.busy = false; rebuild(); visitStore(); render(); if (UI.stack.length) renderDrawer();
+      UI.busy = false; rebuild(); visitStore(); render(); if (UI.stack.length) renderDrawer(); gsMaybe();
       if (F.S.lastSync && before >= 0) notifyWatch(before);
       if (r && r.added) toast('Нових або змінених тендерів: ' + r.added);
     }, function (e) { UI.busy = false; UI.err = F.errText(e); render(); });
@@ -1266,7 +1350,7 @@
   // редагування груп: основний + пов’язані
   function groupsCard() {
     var G = allGroups();
-    var h = '<section class="card ch rise grc" style="margin-top:12px"><h3>Групи контрагентів<span class="r"><button class="f" data-gnew="1">+ Нова група</button></span></h3>' +
+    var h = '<section class="card ch rise grc" style="margin-top:12px"><h3>Групи контрагентів<span class="r">' + gsBadge() + '<button class="f" data-gnew="1">+ Нова група</button></span></h3>' +
       '<div class="hint">На ринку контрагенти працюють групами: основний і пов’язані з ним. Групи можна складати з будь-яких учасників — ваших і конкурентів. Вони доступні у фільтрі «Учасник», у таблиці «Постачальники» (режим «Групами») і в досьє.</div>';
     if (!G.length) return h + '<div class="nodata" style="height:90px">Груп ще немає — натисніть «+ Нова група»</div></section>';
     return h + G.map(function (g) {
@@ -1488,8 +1572,7 @@
         P.fav = Object.assign({}, d.fav || {}, P.fav || {}); P.notes = Object.assign({}, d.notes || {}, P.notes || {});
         var have = {}; (P.watch || []).forEach(function (w) { have[w.k + '|' + w.key] = 1; }); P.watch = (P.watch || []).concat((d.watch || []).filter(function (w) { return !have[w.k + '|' + w.key]; }));
         var hs = {}; P.sets.forEach(function (s) { hs[s.name] = 1; }); P.sets = P.sets.concat((d.sets || []).filter(function (s) { return !hs[s.name]; }));
-        (d.my || []).forEach(function (m) { if (m && m.k && !isMy(m.k)) P.my.push(m); });
-        (d.groups || []).forEach(function (g) { if (!g || !g.id || grpById(g.id)) return; var ng = { id: g.id, name: g.name, main: '', members: [] }; P.groups.push(ng); (g.members || []).forEach(function (k) { if (!grpOf(k)) { ng.members.push(k); } }); ng.main = ng.members.indexOf(g.main) >= 0 ? g.main : ng.members[0] || ''; });
+        mergeGroupsFrom(d);
         groupsChanged(); rebuild();
         saveP(); render(); toast('Копію відновлено');
       } catch (e) { toast('Це не файл копії «Державних закупівель»'); }
@@ -2357,7 +2440,7 @@
     if (d.region != null) { FL.region = d.region; UI.pop = ''; return changed(); }
     if (d.status != null) { FL.status = d.status; UI.pop = ''; return changed(); }
     if (d.min != null) { FL.min = Number(d.min); UI.pop = ''; return changed(); }
-    if (d.view) { UI.view = d.view; UI.page = 0; UI.pop = ''; render(); window.scrollTo(0, 0); return; }
+    if (d.view) { UI.view = d.view; UI.page = 0; UI.pop = ''; render(); window.scrollTo(0, 0); if (d.view === 'em') gsMaybe(); return; }
     if (d.sort) { UI.sorts[UI.view] = d.sort; UI.page = 0; render(); return; }
     if (d.page) { UI.page = Math.max(0, UI.page + Number(d.page)); render(); window.scrollTo(0, 0); return; }
     if (d.unpick) {
@@ -2454,6 +2537,8 @@
   F.init().then(function () {
     rebuild(); visitStart(); if (D.length) visitStore();
     render();
-    if (F.S.url) sync();
+    if (F.S.url) { sync(); gsPull(); }
+    window.addEventListener('focus', gsMaybe);
+    setInterval(function () { if (document.visibilityState === 'visible') gsMaybe(); }, 120000);
   });
 })();
