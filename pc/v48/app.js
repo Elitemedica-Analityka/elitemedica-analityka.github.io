@@ -806,8 +806,8 @@
   var mainEl, sideEl;
   function render() {
     hideTip();
-    if (UI.auth && !D.length) { app.className = 'gate'; app.innerHTML = gateBg() + authView(); MAP = null; mainEl = null; gbtns(); return; }
-    if (!F.S.url && !D.length) { app.className = 'gate'; app.innerHTML = gateBg() + connect(); MAP = null; return; }
+    if (UI.auth && !D.length) { app.className = 'gate'; app.innerHTML = gateHero() + '<div class="gs">' + authView() + '</div>'; MAP = null; mainEl = null; gbtns(); return; }
+    if (!F.S.url && !D.length) { app.className = 'gate'; app.innerHTML = gateHero() + '<div class="gs">' + connect() + '</div>'; MAP = null; return; }
     if (!mainEl || !app.contains(mainEl)) {
       app.className = 'app'; app.innerHTML = '<aside class="side" id="side"></aside><main id="main"></main>';
       sideEl = document.getElementById('side'); mainEl = document.getElementById('main'); MAP = null;
@@ -852,15 +852,27 @@
   F.onAuth = function () { UI.auth = ''; UI.err = ''; var a = F.authState(); sync(!F.S.url && a.url ? a.url : ''); };
   F.onWipe = function () { rebuild(); render(); };
   function gbtns() { document.querySelectorAll('.gbtn').forEach(function (el) { if (!el.dataset.on) { el.dataset.on = '1'; F.authButton(el, +el.dataset.w || 260); } }); }
-  // Фон екранів входу й підключення: плями фірмових кольорів і карта України з областями в кольорах сайту
-  function gateBg() {
-    var M = window.UA_MAP; if (!M) return '<div class="gbg"></div>';
-    // переважно відтінки фірмового синього, кілька акцентних областей — як на картах сайту
-    var acc = { 'kyiv-city': 'var(--s3)', lviv: 'var(--lime)', dnipropetrovsk: 'var(--lime)', odessa: 'var(--s6)', kharkiv: 'var(--s6)', vinnytsia: 'var(--s4)' };
-    var blue = ['var(--q2)', 'var(--q3)', 'var(--q4)', 'var(--q3)', 'var(--q5)', 'var(--q2)', 'var(--q4)'];
-    return '<div class="gbg"><svg viewBox="' + M.viewBox + '" aria-hidden="true">' + M.locations.map(function (l, i) {
-      return '<path d="' + l.path + '" style="fill:' + (acc[l.id] || blue[i % blue.length]) + ';animation-delay:' + (i * 0.035).toFixed(2) + 's"/>';
-    }).join('') + '</svg></div>';
+  // Екрани входу й підключення: ліворуч темна вітрина (сяйво фірмових кольорів, сітка, скляні віджети), праворуч форма
+  function gateHero() {
+    var spark = 'M0 46 C 18 44, 26 30, 44 33 S 70 18, 88 24 S 116 40, 134 26 S 162 6, 180 12 S 206 22, 220 8';
+    var ring = [[0.34, 'var(--s1)'], [0.22, 'var(--lime)'], [0.18, 'var(--s6)'], [0.14, 'var(--s3)'], [0.12, 'var(--s4)']], acc = 0, C = 2 * Math.PI * 26;
+    var arcs = ring.map(function (r) { var d = '<circle r="26" cx="34" cy="34" fill="none" stroke="' + r[1] + '" stroke-width="8" stroke-dasharray="' + (r[0] * C - 3).toFixed(1) + ' ' + C.toFixed(1) + '" stroke-dashoffset="' + (-acc * C).toFixed(1) + '" transform="rotate(-90 34 34)" stroke-linecap="round"/>'; acc += r[0]; return d; }).join('');
+    var bars = [38, 56, 44, 72, 60, 88, 70].map(function (h, i) { return '<i style="height:' + h + '%;animation-delay:' + (0.6 + i * 0.07).toFixed(2) + 's"></i>'; }).join('');
+    return '<div class="gh">' +
+      '<div class="gh-aur"><b class="a1"></b><b class="a2"></b><b class="a3"></b><b class="a4"></b></div><div class="gh-grid"></div><div class="gh-grain"></div>' +
+      '<div class="gh-top"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><span>TenderBase</span><em>Elite Medica</em></div>' +
+      '<div class="gh-copy"><div class="gh-eyebrow"><span></span>Аналітика ProZorro · ДК 3314 / 3316</div>' +
+      '<h1>Ринок медичних закупівель —<br><span>на одному екрані</span></h1>' +
+      '<p>Тендери, замовники, конкуренти й ціни переможців. Сигнали про нові закупівлі та прогноз — для вашої команди.</p></div>' +
+      '<div class="gh-cards">' +
+        '<div class="gw w1"><div class="gw-h"><span class="gw-dot" style="--c:var(--s1)"></span>Сума тендерів<em>30 днів</em></div><div class="gw-sk"></div>' +
+          '<svg class="gw-sp" viewBox="0 0 220 56" preserveAspectRatio="none"><defs><linearGradient id="ghg" x1="0" x2="1"><stop offset="0" stop-color="#1A9AD6"/><stop offset=".6" stop-color="#00A39A"/><stop offset="1" stop-color="#C4D600"/></linearGradient><linearGradient id="ghf" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1A9AD6" stop-opacity=".35"/><stop offset="1" stop-color="#1A9AD6" stop-opacity="0"/></linearGradient></defs>' +
+          '<path d="' + spark + ' L220 56 L0 56Z" fill="url(#ghf)"/><path class="ln" d="' + spark + '" fill="none" stroke="url(#ghg)" stroke-width="2.6" stroke-linecap="round"/></svg></div>' +
+        '<div class="gw w2"><svg viewBox="0 0 68 68" class="gw-ring">' + arcs + '</svg><div><div class="gw-h"><span class="gw-dot" style="--c:var(--lime)"></span>Категорії</div><div class="gw-sk s2"></div><div class="gw-sk s3"></div></div></div>' +
+        '<div class="gw w3"><div class="gw-h"><span class="gw-dot" style="--c:var(--s3)"></span>Переможці</div><div class="gw-bars">' + bars + '</div></div>' +
+        '<div class="gw w4"><span class="gw-pulse"></span>Новий тендер<em>щойно</em></div>' +
+      '</div>' +
+      '<div class="gh-foot">Дані — лише для працівників зі списку доступу</div></div>';
   }
   function authView() {
     var a = F.authState();

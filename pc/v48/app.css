@@ -798,21 +798,70 @@ main{background:radial-gradient(1100px 300px at 78% -120px,color-mix(in oklab,va
 .authbar>div:not(.gbtn){flex:1;display:flex;flex-direction:column;font-size:12.5px;color:var(--ink2)} .authbar b{font-size:13.5px;color:var(--ink)}
 .authbar .gbtn{min-height:40px;display:flex;align-items:center}
 .side .foot .who{display:block;color:var(--ink2)} .side .foot .who b{font-weight:550;color:var(--ink);word-break:break-all} .side .foot .who .lnk{font-size:inherit;border:0;padding:0;background:none}
-/* ---------- v48: фон екранів входу й підключення ---------- */
-.gate{position:relative;min-height:100vh;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:24px;
-  background:
-    radial-gradient(760px 560px at 8% 4%,color-mix(in oklab,var(--s1) 20%,transparent),transparent 70%),
-    radial-gradient(620px 520px at 92% 8%,color-mix(in oklab,var(--lime) 22%,transparent),transparent 70%),
-    radial-gradient(700px 560px at 88% 96%,color-mix(in oklab,var(--s3) 13%,transparent),transparent 70%),
-    radial-gradient(620px 480px at 4% 96%,color-mix(in oklab,var(--s6) 14%,transparent),transparent 70%),
-    var(--page)}
-.gate::before{content:'';position:absolute;inset:0;background-image:radial-gradient(color-mix(in oklab,var(--ink) 12%,transparent) 1px,transparent 1.2px);background-size:22px 22px;-webkit-mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%);mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%);pointer-events:none}
-.gbg{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:4vh 3vw 0}
-.gbg svg{width:min(1180px,92vw);max-height:92vh;height:auto;opacity:.42}
-:root[data-theme="dark"] .gbg svg{opacity:.5}
-.gbg path{stroke:var(--page);stroke-width:2;stroke-linejoin:round;fill-opacity:.75;animation:gfade .9s var(--ease) both}
-@keyframes gfade{from{fill-opacity:0;transform:translateY(6px)}}
-.gate .connect{position:relative;z-index:1;margin:auto;width:100%;background:color-mix(in oklab,var(--surface) 80%,transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid color-mix(in oklab,var(--surface) 60%,var(--line2));box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 30px 80px -24px rgba(0,60,100,.35),0 8px 24px -12px rgba(14,17,22,.18)}
-.gate .connect::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--s1),var(--s6),var(--s2),var(--s7),var(--s4),var(--s3),var(--s5))}
-.gate .connect h2{font-size:24px}
-.gate .connect input{background:var(--surface)}
+/* ---------- v48: екрани входу й підключення — вітрина + форма ---------- */
+.gate{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(440px,1fr);min-height:100vh;background:var(--page);padding:14px}
+.gh{position:relative;overflow:hidden;background:#060912;color:#fff;display:flex;flex-direction:column;padding:36px 50px 32px;isolation:isolate;border-radius:26px;margin:0;min-height:calc(100vh - 28px);box-shadow:0 30px 80px -30px rgba(0,40,80,.55)}
+.gh-aur{position:absolute;inset:-20%;z-index:-3;filter:blur(70px) saturate(1.25)}
+.gh-aur b{position:absolute;border-radius:50%;opacity:.75;mix-blend-mode:screen}
+.gh-aur .a1{width:62%;height:58%;left:-6%;top:2%;background:radial-gradient(closest-side,#0086BF,transparent);animation:aur1 22s ease-in-out infinite alternate}
+.gh-aur .a2{width:48%;height:46%;right:0;top:10%;background:radial-gradient(closest-side,#00A39A,transparent);animation:aur2 26s ease-in-out infinite alternate}
+.gh-aur .a3{width:44%;height:42%;left:24%;bottom:0;background:radial-gradient(closest-side,#7A5AD6,transparent);opacity:.55;animation:aur3 30s ease-in-out infinite alternate}
+.gh-aur .a4{width:30%;height:30%;right:12%;bottom:12%;background:radial-gradient(closest-side,#C4D600,transparent);opacity:.32;animation:aur1 24s ease-in-out infinite alternate-reverse}
+@keyframes aur1{to{transform:translate(14%,10%) scale(1.15)}} @keyframes aur2{to{transform:translate(-16%,14%) scale(.9)}} @keyframes aur3{to{transform:translate(10%,-16%) scale(1.2)}}
+.gh-grid{position:absolute;inset:0;z-index:-2;background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 60% 55%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse 80% 70% at 60% 55%,#000 20%,transparent 75%)}
+.gh-grain{position:absolute;inset:0;z-index:-1;opacity:.13;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.gh-top{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;letter-spacing:-.01em}
+.gh-top .mark{box-shadow:0 0 0 1px rgba(255,255,255,.2) inset,0 8px 24px -6px rgba(0,134,191,.8)}
+.gh-top em{font-style:normal;font-weight:500;font-size:11.5px;color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:2px 9px;margin-left:4px}
+.gh-copy{margin-top:auto;max-width:560px;position:relative;z-index:2}
+.gh-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.72);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px 5px 8px;backdrop-filter:blur(8px)}
+.gh-eyebrow span{width:7px;height:7px;border-radius:50%;background:#C4D600;box-shadow:0 0 0 4px rgba(196,214,0,.18),0 0 12px #C4D600}
+.gh h1{font-size:clamp(34px,3.4vw,52px);line-height:1.06;font-weight:700;letter-spacing:-.035em;margin:18px 0 16px}
+.gh h1 span{background:linear-gradient(90deg,#7FD3FF,#5FE3C8 45%,#D9EC5A);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gh-copy p{font-size:15px;line-height:1.55;color:rgba(255,255,255,.66);max-width:470px}
+.gh-cards{position:relative;height:300px;margin:34px 0 6px}
+.gw{position:absolute;background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:14px 16px;backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 30px 60px -24px rgba(0,0,0,.7);animation:gwin .9s var(--ease) both,gwfloat 7s ease-in-out infinite alternate}
+.gw-h{display:flex;align-items:center;gap:7px;font-size:12px;color:rgba(255,255,255,.78);font-weight:500}
+.gw-h em{margin-left:auto;font-style:normal;font-size:11px;color:rgba(255,255,255,.45)}
+.gw-dot{width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.gw-sk{height:12px;width:58%;border-radius:6px;margin:10px 0 4px;background:linear-gradient(90deg,rgba(255,255,255,.22),rgba(255,255,255,.08),rgba(255,255,255,.22));background-size:200% 100%;animation:gsk 2.4s linear infinite}
+.gw-sk.s2{width:86px;margin-top:9px} .gw-sk.s3{width:56px;height:8px;opacity:.6;margin-top:6px}
+@keyframes gsk{to{background-position:-200% 0}}
+.w1{width:300px;left:0;top:8px;animation-delay:.15s,0s}
+.gw-sp{width:100%;height:64px;margin-top:6px;overflow:visible}
+.gw-sp .ln{stroke-dasharray:400;stroke-dashoffset:400;animation:gdraw 1.8s .5s var(--ease) forwards;filter:drop-shadow(0 4px 10px rgba(26,154,214,.6))}
+@keyframes gdraw{to{stroke-dashoffset:0}}
+.w2{left:330px;top:0;display:flex;align-items:center;gap:14px;padding:14px 18px 14px 14px;animation-delay:.3s,1.2s}
+.gw-ring{width:68px;height:68px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4))}
+.w3{left:140px;top:150px;width:240px;animation-delay:.45s,2.4s}
+.gw-bars{display:flex;align-items:flex-end;gap:7px;height:78px;margin-top:12px}
+.gw-bars i{flex:1;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,#E0347F,rgba(224,52,127,.25));transform-origin:bottom;animation:gbar .8s var(--ease) both}
+.gw-bars i:nth-child(6){background:linear-gradient(180deg,#D9EC5A,rgba(196,214,0,.25))}
+@keyframes gbar{from{transform:scaleY(0)}}
+.w4{left:420px;top:178px;display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:550;padding:11px 16px 11px 13px;border-radius:999px;animation-delay:.6s,3.2s}
+.w4 em{font-style:normal;font-weight:500;color:rgba(255,255,255,.5);font-size:11.5px}
+.gw-pulse{width:9px;height:9px;border-radius:50%;background:#5FE3C8;box-shadow:0 0 0 0 rgba(95,227,200,.7);animation:gpulse 2s infinite}
+@keyframes gpulse{70%{box-shadow:0 0 0 10px rgba(95,227,200,0)}100%{box-shadow:0 0 0 0 rgba(95,227,200,0)}}
+@keyframes gwin{from{opacity:0;transform:translateY(18px) scale(.97)}}
+@keyframes gwfloat{to{translate:0 -8px}}
+.gh-foot{font-size:12px;color:rgba(255,255,255,.42);display:flex;align-items:center;gap:8px;margin-top:18px}
+.gh-foot::before{content:'';width:14px;height:1px;background:rgba(255,255,255,.3)}
+/* права частина — форма */
+.gs{display:flex;align-items:center;justify-content:center;padding:48px 56px;position:relative}
+.gs::before{content:'';position:absolute;width:420px;height:420px;right:-120px;top:-120px;background:radial-gradient(closest-side,color-mix(in oklab,var(--s1) 12%,transparent),transparent);pointer-events:none}
+.gs .connect{margin:0;width:100%;max-width:420px;padding:0;background:none;border:0;box-shadow:none;overflow:visible;position:relative}
+.gs .connect:hover{transform:none}
+.gs .connect .brand{display:none}
+.gs .connect h2{font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin-bottom:12px}
+.gs .connect>p{font-size:14.5px;line-height:1.55;margin-bottom:28px}
+.gs .connect input{height:48px;border-radius:13px;font-size:14.5px;box-shadow:var(--sh1)}
+.gs .connect input:focus{outline:0;border-color:color-mix(in oklab,var(--accent) 55%,transparent);box-shadow:0 0 0 4px var(--accent-soft)}
+.gs .connect button[type=submit]{width:100%;height:48px;margin-top:12px;border-radius:13px;background:linear-gradient(135deg,#1497DA,#0080C0 55%,#006AA3);color:#fff;font-size:14.5px;box-shadow:0 10px 24px -10px rgba(0,128,192,.7),0 1px 0 rgba(255,255,255,.25) inset;transition:transform .2s var(--ease),box-shadow .2s}
+.gs .connect button[type=submit]:hover{transform:translateY(-1px);box-shadow:0 14px 30px -10px rgba(0,128,192,.8),0 1px 0 rgba(255,255,255,.25) inset}
+.gs .gbtn{min-height:48px}
+.gs .err{margin-top:16px;padding:10px 12px;border-radius:11px;background:var(--crit-bg);color:var(--crit);font-size:13px;line-height:1.45}
+.gs .connect::after{content:'Захищено: вхід лише для працівників зі списку';display:flex;align-items:center;gap:8px;margin-top:30px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:var(--ink3)}
+.calm .gh *,.calm .gw{animation:none!important}
+@media (prefers-reduced-motion:reduce){.gh *,.gw{animation:none!important}.gw-sp .ln{stroke-dashoffset:0}}
+@media (max-width:1180px){.gh-cards{transform:scale(.82);transform-origin:left top;margin-bottom:-50px}}
+@media (max-width:980px){.gate{grid-template-columns:1fr}.gh{padding:28px 28px 24px;min-height:auto}.gh-cards,.gh-foot{display:none}.gh-copy{margin-top:56px}.gs{padding:36px 24px}}
