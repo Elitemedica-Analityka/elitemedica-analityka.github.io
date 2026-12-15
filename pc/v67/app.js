@@ -420,7 +420,7 @@
     if (cur && !opts.some(function (m) { return m.email === cur; })) opts.push({ email: cur, name: cur });
     return '<div class="ds-grp ds-mgr">' + lab + '<select class="f mgrsel' + (cur ? ' on' : '') + '" data-mgr="' + esc(key) + '" data-mgrn="' + esc(name) + '"><option value="">— не призначено —</option>' +
       opts.map(function (m) { return '<option value="' + esc(m.email) + '"' + (m.email === cur ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('') + '</select>' +
-      (a && a.by ? '<span class="faint sm">призначено ' + (a.at ? dfull(a.at) + ' · ' : '') + esc(a.by) + '</span>' : '') + '</div>';
+      (a && a.at ? '<span class="faint sm">призначено ' + dfull(a.at) + '</span>' : '') + '</div>';
   }
   // Клініки менеджера: відкриті тендери (з найближчим строком) — першими, далі за датою останнього тендеру
   function clinicRows(keys) {
