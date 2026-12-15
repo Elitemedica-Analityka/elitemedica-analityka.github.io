@@ -762,7 +762,6 @@
       chip('status', 'Статус', stn, FL.status) + chip('min', 'Сума', mn ? mn[1] : '', FL.min !== MIN_SUM) + chip('pt', FL.ptm === 'win' ? 'Переможець' : 'Учасник', FL.pt ? cut(ptName(FL.pt), 26) : 'усі', FL.pt) +
       '<span class="grow"></span><label class="search">' + ICON.find + '<input id="q" placeholder="Товар, замовник, ЄДРПОУ…" value="' + esc(FL.q) + '" autocomplete="off"><button class="kbd" data-act="pal" title="Швидкий пошук по всьому">Ctrl K</button></label>' +
       '<span class="fw"><button class="f ib' + (UI.pop === 'exp' ? ' on' : '') + '" data-pop="exp" title="Експорт (Excel, CSV, PDF) і презентація">' + ICON.dl + '</button>' + (UI.pop === 'exp' ? popover('exp') : '') + '</span>' +
-      '<button class="f ib" data-act="calm" title="' + (P.calm ? 'Анімації вимкнено — натисніть, щоб увімкнути' : 'Вимкнути анімації (графіки з’являтимуться одразу, без руху)') + '">' + (P.calm ? ICON.line : ICON.wave) + '</button>' +
       '<button class="f ib" data-act="theme" title="' + (P.theme === 'dark' ? 'Світла тема' : 'Темна тема') + '">' + (P.theme === 'dark' ? ICON.sun : ICON.moon) + '</button></div>' + picks();
   }
   // Пошук за кодом ЄДРПОУ/ІПН: хто це (постачальник чи замовник), щоб не гортати до таблиць
