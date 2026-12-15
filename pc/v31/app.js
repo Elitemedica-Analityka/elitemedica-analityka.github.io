@@ -70,7 +70,7 @@
   var P = { theme: 'light', calm: false, sets: [], f: null, visit: null, fav: {}, notes: {}, watch: [], recent: [] };
   try { Object.assign(P, JSON.parse(localStorage.getItem(PKEY) || '{}')); } catch (e) { /* порожньо */ }
   function saveP() { try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) { /* немає місця */ } }
-  function defF() { return { period: '30', from: '', to: '', cats: [], region: '', status: '', min: MIN_SUM, q: '', org: '', orgName: '', sup: '', supName: '' }; }
+  function defF() { return { period: '30', from: '', to: '', cats: [], region: '', status: '', min: MIN_SUM, q: '', org: '', orgName: '', sup: '', supName: '', pt: '', ptm: 'part' }; }
   var FL = Object.assign(defF(), P.f || {}); FL.q = '';
   function applyTheme() {
     var r = document.documentElement;
@@ -123,11 +123,17 @@
     // Учасники в даних — лише назви; зводимо їх із переможцями (у переможців є ЄДРПОУ), щоб рахувати участь і суперників
     BYID = {}; NAMES = {}; var byName = {};
     D.forEach(function (x) { BYID[x.id] = x; x.wins.forEach(function (w) { if (!NAMES[w.k]) NAMES[w.k] = w.n; byName[F.winnerKey({ n: w.n })] = w.k; }); });
+    // назви учасників без ЄДРПОУ: ще й «вільне» порівняння (ТОВ/ТОВАРИСТВО…, ФОП, і/и) та ваші контрагенти за назвою
+    var loose = {}, pref = [];
+    Object.keys(byName).forEach(function (nk) { var v = byName[nk]; if (v.indexOf('e:') === 0) { var l = looseName(nk.slice(2)); if (l && !loose[l]) loose[l] = v; } });
+    (P.my || []).forEach(function (m) { var l = looseName(m.n); if (l && !loose[l]) loose[l] = m.k; if (l.split(' ').length === 2 && /^e:\d{10}$/.test(m.k)) pref.push([l + ' ', m.k]); });
+    function byLoose(p) { var l = looseName(p); if (loose[l]) return loose[l]; for (var i = 0; i < pref.length; i++) if (l.indexOf(pref[i][0]) === 0) return pref[i][1]; return ''; }
     D.forEach(function (x) {
       var seen = {};
-      x.pk = x.ppl.map(function (p) { var nk = F.winnerKey({ n: p }), k = byName[nk] || nk; if (!NAMES[k]) NAMES[k] = p; return k; })
+      x.pk = x.ppl.map(function (p) { var nk = F.winnerKey({ n: p }), k = byName[nk] || byLoose(p) || nk; if (!NAMES[k]) NAMES[k] = p; return k; })
         .concat(x.wins.map(function (w) { return w.k; })).filter(function (k) { if (seen[k]) return false; seen[k] = 1; return true; });
     });
+    (P.my || []).forEach(function (m) { if (!NAMES[m.k]) NAMES[m.k] = m.n; });
     if (typeof buildIndex === 'function') buildIndex();
   }
 
@@ -176,6 +182,7 @@
     if (FL.status && x.g !== FL.status) return false;
     if (FL.org && x.okey !== FL.org) return false;
     if (!skip.sup && FL.sup && !x.wins.some(function (w) { return supKey(w) === FL.sup; })) return false;
+    if (!skip.pt && FL.pt) { var ptk = ptCached(FL.pt); if (FL.ptm === 'win' ? !x.wins.some(function (w) { return ptk[w.k]; }) : !x.pk.some(function (k) { return ptk[k]; })) return false; }
     if (FL.q) { var q = F.norm(FL.q).trim().split(' '); for (var i = 0; i < q.length; i++) if (q[i] && x.hay.indexOf(q[i]) < 0) return false; }
     return true;
   }
@@ -211,6 +218,99 @@
     var m = {};
     L.forEach(function (x) { var s = m[x.okey] || (m[x.okey] = { key: x.okey, name: x.org, sum: 0, count: 0 }); s.sum += x.val; s.count++; });
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.sum - a.sum; });
+  }
+
+
+  // ---------- Елітмедіка: мої контрагенти й групи (основний + пов’язані) ----------
+  // Зберігаються на цьому комп’ютері (mt_pc_v1) і переносяться через «Моє → Зберегти копію / Відновити»
+  var MY0 = [];
+  if (!P.my) P.my = MY0.map(function (m) { return { k: 'e:' + m[1], n: m[0] }; });
+  if (!P.groups) P.groups = [];
+  if (!P.emPick) P.emPick = [];
+  var GV = 1;   // версія складу груп: змінюється після кожного редагування
+  function myKeys() { var o = {}; P.my.forEach(function (m) { o[m.k] = 1; }); return o; }
+  function isMy(k) { return P.my.some(function (m) { return m.k === k; }); }
+  function grpOf(k) { for (var i = 0; i < P.groups.length; i++) if (P.groups[i].members.indexOf(k) >= 0) return P.groups[i]; return null; }
+  function grpById(id) { return P.groups.filter(function (g) { return g.id === id; })[0] || null; }
+  function kName(k) { return NAMES[k] || (P.my.filter(function (m) { return m.k === k; })[0] || {}).n || k.replace(/^[en]:/, ''); }
+  function edr(k) { return k.indexOf('e:') === 0 ? k.slice(2) : ''; }
+  // фільтр «Учасник»: 'my' — усі мої, 'g:<id>' — група, інакше — один контрагент
+  function ptKeys(spec) {
+    var o = {};
+    if (!spec) return o;
+    if (spec === 'my') P.my.forEach(function (m) { o[m.k] = 1; });
+    else if (spec.indexOf('g:') === 0) { var g = grpById(spec.slice(2)); if (g) g.members.forEach(function (k) { o[k] = 1; }); }
+    else o[spec] = 1;
+    return o;
+  }
+  var PTC = { s: null, v: 0, k: {} };
+  function ptCached(spec) { if (PTC.s !== spec || PTC.v !== GV) PTC = { s: spec, v: GV, k: ptKeys(spec) }; return PTC.k; }
+  function ptName(spec) {
+    if (spec === 'my') return 'Елітмедіка (усі мої)';
+    if (spec.indexOf('g:') === 0) { var g = grpById(spec.slice(2)); return g ? 'група «' + g.name + '»' : 'група'; }
+    return orgShort(kName(spec));
+  }
+  // Назви учасників у ProZorro пишуть по-різному: «ТОВ …» і «ТОВАРИСТВО З ОБМЕЖЕНОЮ ВІДПОВІДАЛЬНІСТЮ …», ФОП без «ФОП», «і» чи «и»
+  function looseName(s) {
+    var t = F.norm(s).replace(/товариство з обмеженою відповідальністю|фізична особа\s*-?\s*підприємець|приватне підприємство/g, ' ')
+      .replace(/[^a-z0-9а-яіїєґ]+/g, ' ').replace(/[іїй]/g, 'и').replace(/є/g, 'е').replace(/ґ/g, 'г');
+    return t.split(' ').filter(function (w) { return w && !{ 'тов': 1, 'фоп': 1, 'пп': 1, 'тзов': 1, 'дп': 1 }[w]; }).join(' ');
+  }
+  function groupsChanged() { GV++; saveP(); }
+  function newGid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+  function addToGroup(id, k) {
+    var g = grpById(id); if (!g || !k) return;
+    var old = grpOf(k); if (old === g) return;
+    if (old) removeFromGroup(old.id, k);
+    g.members.push(k); if (!g.main) g.main = k; groupsChanged();
+  }
+  function removeFromGroup(id, k) {
+    var g = grpById(id); if (!g) return;
+    g.members = g.members.filter(function (m) { return m !== k; });
+    if (g.main === k) g.main = g.members[0] || ''; groupsChanged();
+  }
+  // пошук контрагента в базі за назвою або ЄДРПОУ (для груп і фільтра)
+  var PCNT = null;
+  function partCounts() {
+    if (PCNT && PCNT.d === D) return PCNT.c;
+    var c = {}; D.forEach(function (x) { x.pk.forEach(function (k) { c[k] = (c[k] || 0) + 1; }); }); PCNT = { d: D, c: c }; return c;
+  }
+  function findK(q, n) {
+    q = F.norm(q || '').trim(); if (q.length < 2) return [];
+    var digits = q.replace(/\D/g, ''), c = partCounts(), lq = looseName(q), out = [];
+    Object.keys(NAMES).forEach(function (k) {
+      var nm = NAMES[k];
+      if ((digits.length >= 4 && edr(k).indexOf(digits) >= 0) || F.norm(nm).indexOf(q) >= 0 || (lq && looseName(nm).indexOf(lq) >= 0)) out.push(k);
+    });
+    return out.sort(function (a, b) { return (c[b] || 0) - (c[a] || 0); }).slice(0, n || 8);
+  }
+  // статистика групи як одного учасника: кожен тендер рахується один раз
+  function groupStat(g, L) {
+    var m = {}; g.members.forEach(function (k) { m[k] = 1; });
+    var s = { key: 'g:' + g.id, g: g, name: 'Група «' + g.name + '»', sum: 0, wins: 0, won: 0, part: 0, partK: 0, winK: 0, cats: {}, regs: {}, orgs: {}, w: [] };
+    L.forEach(function (x) {
+      var inP = x.pk.some(function (k) { return m[k]; }); if (!inP) return;
+      var ws = x.wins.filter(function (w) { return m[w.k]; });
+      s.part++; if (ws.length) s.won++;
+      if (x.ppl.length && x.g === 'done') { s.partK++; if (ws.length) s.winK++; }
+      ws.forEach(function (w) { s.sum += w.a; s.wins++; s.w.push(w); s.cats[x.main] = (s.cats[x.main] || 0) + (w.a || 1); if (x.rid) s.regs[x.rid] = 1; s.orgs[x.okey] = 1; });
+    });
+    return s;
+  }
+  function gtag(k) { var g = grpOf(k); return g ? '<span class="gtag' + (g.main === k ? ' main' : '') + '" title="' + (g.main === k ? 'Основний у групі' : 'Пов’язаний у групі') + ' «' + esc(g.name) + '»">' + (g.main === k ? '★ ' : '') + esc(cut(g.name, 22)) + '</span>' : ''; }
+  // довільний перелік тендерів у боковій панелі
+  var TLS = {}, TLN = 0;
+  function openTL(title, ids, a, b) { var id = 'tl' + (++TLN); TLS[id] = { title: title, ids: ids, a: a || null, b: b || null }; openD('tl', id); }
+  function tlCard(id) {
+    var T = TLS[id]; if (!T) return '<div class="nodata">Перелік уже недоступний</div>';
+    var L = T.ids.map(function (i) { return BYID[i]; }).filter(Boolean).sort(function (a, b) { return b.pub - a.pub; });
+    var mk = T.a || {};
+    return '<div class="ds-h"><div><h2>' + esc(T.title) + '</h2><div class="m">' + tn(L.length) + ' · за поточними фільтрами сторінки</div></div></div>' + sec('Тендери', L.length) + mrows(L, function (o) {
+      var our = o.wins.filter(function (w) { return mk[w.k]; })[0];
+      if (our) return '<span class="tag win">' + esc(cut(orgShort(our.n), 22)) + '</span>';
+      if (o.wins.length) return '<span class="tag">→ ' + esc(cut(orgShort(o.wins[0].n), 22)) + '</span>';
+      return '<span class="tag">' + esc(F.statusName(o.st)) + '</span>';
+    });
   }
 
   // ---------- підказка ----------
@@ -380,7 +480,7 @@
       if (card) card.querySelectorAll('.sr').forEach(function (r) { r.classList.toggle('hl', !!key && r.dataset.openSup === key); });
     }
     g.on('mouseenter', function (ev, d) { hl(d.data.s.key); })
-      .on('mousemove', function (ev, d) { var s = d.data.s; showTip('<b>' + esc(cut(orgShort(s.name), 60)) + '</b><span>' + money(s.sum) + ' · ' + pct(s.sum / tot) + ' суми</span><span class="m">' + s.wins + ' ' + plural(s.wins, 'перемога', 'перемоги', 'перемог') + ' · ' + Object.keys(s.regs).length + ' обл.</span>' + catSplit(s) + '<span class="h">Клік — лише цей постачальник · Shift+клік — досьє</span>', ev); })
+      .on('mousemove', function (ev, d) { var s = d.data.s; showTip('<b>' + esc(cut(orgShort(s.name), 60)) + '</b><span>' + money(s.sum) + ' · ' + pct(s.sum / tot) + ' суми</span><span class="m">' + s.wins + ' ' + plural(s.wins, 'перемога', 'перемоги', 'перемог') + ' · ' + Object.keys(s.regs).length + ' обл.</span>' + (grpOf(s.key) ? '<span class="m">Група «' + esc(grpOf(s.key).name) + '»' + (grpOf(s.key).main === s.key ? ' · основний' : '') + '</span>' : '') + catSplit(s) + '<span class="h">Клік — лише цей постачальник · Shift+клік — досьє</span>', ev); })
       .on('mouseleave', function () { hideTip(); hl(null); })
       .on('click', function (ev, d) { hideTip(); if (ev.shiftKey) return openD('sup', d.data.s.key); FL.sup = FL.sup === d.data.s.key ? '' : d.data.s.key; FL.supName = d.data.s.name; changed(); });
     host._bub = { regroup: function () { bubbles(host, L, w, h); } };
@@ -391,6 +491,7 @@
 
   // ---------- інтерфейс ----------
   var ICON = {
+    em: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="3.5"/><path d="M8 5v6M5 8h6" stroke-width="1.9"/></svg>',
     expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
     over: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1.5"/><rect x="9" y="2" width="5" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg>',
     list: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h10M3 8h10M3 12h6"/></svg>',
@@ -419,7 +520,7 @@
 
   function sidebar() {
     var a = agg(list());
-    var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : ''], ['price', 'Ціни', ICON.price], ['fc', 'Прогноз', ICON.fc]].map(function (n) {
+    var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['em', 'Елітмедіка', ICON.em, P.my.length], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : ''], ['price', 'Ціни', ICON.price], ['fc', 'Прогноз', ICON.fc]].map(function (n) {
       return '<button class="nav' + (UI.view === n[0] ? ' on' : '') + '" data-view="' + n[0] + '">' + n[2] + n[1] + (n[3] ? '<span class="n">' + n[3] + '</span>' : '') + '</button>';
     }).join('');
     var sets = P.sets.length ? P.sets.map(function (s, i) {
@@ -461,6 +562,16 @@
         '<button class="opt ex" data-exp="pdf"><span class="exi e3">PDF</span><span><b>PDF-звіт</b><small>Підсумки, графіки й найбільші тендери. У вікні друку оберіть «Зберегти як PDF»</small></span></button><hr>' +
         '<button class="opt ex" data-act="pres"><span class="exi e4">' + ICON.play + '</span><span><b>Презентація</b><small>На весь екран за поточними фільтрами · ← → гортати, Esc — вийти</small></span></button>';
       return '<div class="pop r" data-stop>' + h + '</div>';
+    } else if (id === 'pt') {
+      var pq = UI.ptq || '', fk = pq ? findK(pq, 10) : [];
+      h = '<div class="seg ptm"><button data-ptm="part" class="' + (FL.ptm !== 'win' ? 'on' : '') + '">Брали участь</button><button data-ptm="win" class="' + (FL.ptm === 'win' ? 'on' : '') + '">Перемогли</button></div>' +
+        '<span class="opt' + (!FL.pt ? ' on' : '') + '" data-pt="">Усі учасники</span><hr>' +
+        '<span class="opt' + (FL.pt === 'my' ? ' on' : '') + '" data-pt="my"><span class="emk"></span><b>Елітмедіка</b> — усі мої<span class="c">' + P.my.length + '</span></span>' +
+        (P.groups.length ? '<div class="row2 sm faint">Групи</div>' + P.groups.map(function (g) { return '<span class="opt' + (FL.pt === 'g:' + g.id ? ' on' : '') + '" data-pt="g:' + esc(g.id) + '">Група «' + esc(g.name) + '»<span class="c">' + g.members.length + '</span></span>'; }).join('') : '') +
+        '<hr><label class="search" style="margin:2px 0 4px">' + ICON.find + '<input id="ptq" placeholder="Контрагент: назва або ЄДРПОУ" value="' + esc(pq) + '" autocomplete="off"></label>' +
+        (pq ? (fk.length ? fk.map(function (k) { return '<span class="opt' + (FL.pt === k ? ' on' : '') + '" data-pt="' + esc(k) + '">' + esc(cut(orgShort(kName(k)), 46)) + (isMy(k) ? ' <span class="gtag my">свій</span>' : '') + '<span class="c">' + esc(edr(k)) + '</span></span>'; }).join('') : '<div class="row2 sm faint">Не знайдено</div>')
+          : '<div class="row2 sm faint">Мої контрагенти</div>' + P.my.map(function (m) { return '<span class="opt' + (FL.pt === m.k ? ' on' : '') + '" data-pt="' + esc(m.k) + '">' + esc(cut(orgShort(kName(m.k)), 46)) + '</span>'; }).join(''));
+      return '<div class="pop ptp" data-stop>' + h + '</div>';
     } else if (id === 'min') {
       h = MINS.map(function (m) { return '<span class="opt' + (FL.min === m[0] ? ' on' : '') + '" data-min="' + m[0] + '">' + m[1] + ' ₴</span>'; }).join('');
     }
@@ -472,7 +583,7 @@
     var mn = MINS.filter(function (m) { return m[0] === FL.min; })[0];
     return '<div class="bar"><h1>' + title + '</h1>' +
       chip('period', periodName(), '', true) + chip('cats', 'Категорії', cn, FL.cats.length) + chip('region', 'Регіон', FL.region ? FL.region.replace(' обл.', '') : 'уся Україна', FL.region) +
-      chip('status', 'Статус', stn, FL.status) + chip('min', 'Сума', mn ? mn[1] : '', FL.min !== MIN_SUM) +
+      chip('status', 'Статус', stn, FL.status) + chip('min', 'Сума', mn ? mn[1] : '', FL.min !== MIN_SUM) + chip('pt', FL.ptm === 'win' ? 'Переможець' : 'Учасник', FL.pt ? cut(ptName(FL.pt), 26) : 'усі', FL.pt) +
       '<span class="grow"></span><label class="search">' + ICON.find + '<input id="q" placeholder="Товар, замовник, ЄДРПОУ…" value="' + esc(FL.q) + '" autocomplete="off"><button class="kbd" data-act="pal" title="Швидкий пошук по всьому">Ctrl K</button></label>' +
       '<span class="fw"><button class="f ib' + (UI.pop === 'exp' ? ' on' : '') + '" data-pop="exp" title="Експорт (Excel, CSV, PDF) і презентація">' + ICON.dl + '</button>' + (UI.pop === 'exp' ? popover('exp') : '') + '</span>' +
       '<button class="f ib" data-act="calm" title=""' + (P.calm ? 'Увімкнути анімації' : 'Вимкнути анімації') + '">' + (P.calm ? ICON.line : ICON.wave) + '</button>' +
@@ -482,6 +593,7 @@
     var p = [];
     if (FL.org) p.push(['org', 'Замовник: ' + cut(orgShort(FL.orgName), 40), 'data-open-org="' + esc(FL.org) + '"']);
     if (FL.sup) p.push(['sup', 'Переможець: ' + cut(orgShort(FL.supName), 40), 'data-open-sup="' + esc(FL.sup) + '"']);
+    if (FL.pt) p.push(['pt', (FL.ptm === 'win' ? 'Переміг: ' : 'Учасник: ') + cut(ptName(FL.pt), 40)]);
     if (FL.region) p.push(['region', FL.region]);
     FL.cats.forEach(function (c) { p.push(['cat:' + c, CAT[c].name]); });
     if (FL.status) p.push(['status', GROUPS.filter(function (g) { return g[0] === FL.status; })[0][1]]);
@@ -605,7 +717,7 @@
     }
     UI.sigN = signalsOf(list()).length; UI.unseen = unseen();
     sideEl.innerHTML = sidebar();
-    var fid = document.activeElement && /^(q|pq)$/.test(document.activeElement.id) ? document.activeElement.id : '', focus = fid ? document.activeElement.selectionStart : -1;
+    var fid = document.activeElement && /^(q|pq|myq|ptq|gq-.+)$/.test(document.activeElement.id) ? document.activeElement.id : '', focus = fid ? document.activeElement.selectionStart : -1;
     if (UI.view === 'over') {
       // карта лишається на місці, щоб наближення й зміна кольорів були плавними
       var keep = MAP && MAP.node.isConnected ? MAP.node : null;
@@ -615,7 +727,7 @@
       if (keep && host) host.insertBefore(keep, host.firstChild); else MAP = null;
       if (!calm() && Date.now() - UI.lastRender < 1500) mainEl.querySelectorAll('.rise').forEach(function (e) { e.classList.remove('rise'); });
       drawOverview();
-    } else { MAP = null; mainEl.innerHTML = UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'my' ? myView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
+    } else { MAP = null; mainEl.innerHTML = UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'my' ? myView() : UI.view === 'em' ? emView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
       if (UI.view === 'comp') { var sc = document.getElementById('scat'); if (sc) scatter(sc, list(), sc.clientWidth, 330); }
       if (UI.view === 'price') { var ps = document.getElementById('pstrip'); if (ps) strip(ps, UI.pR || [], UI.pM, ps.clientWidth, 300); }
       if (UI.view === 'fc') { var fv = document.getElementById('fcv'); if (fv) fcChart(fv, UI.fcV, fv.clientWidth, 280); } }
@@ -686,15 +798,17 @@
         : '<div class="nodata" style="height:240px">За цими умовами замовників немає</div>') + '</section>';
   }
   function supTable() {
-    var R = supStats(list()), by = UI.sorts.sup;
+    var LL = list(), R = supStats(LL), by = UI.sorts.sup;
+    if (P.supGroups && P.groups.length) { var inG = {}; P.groups.forEach(function (g) { g.members.forEach(function (k) { inG[k] = 1; }); }); R = R.filter(function (s) { return !inG[s.key]; }).concat(P.groups.map(function (g) { return groupStat(g, LL); }).filter(function (s) { return s.part; })); }
     R.sort(function (a, b) { return (by === 'wins' ? b.wins - a.wins : by === 'part' ? b.part - a.part : by === 'rate' ? (b.partK ? b.winK / b.partK : -1) - (a.partK ? a.winK / a.partK : -1) : 0) || b.sum - a.sum || b.part - a.part; });
     var size = 50, pages = Math.max(1, Math.ceil(R.length / size)); UI.page = Math.min(UI.page, pages - 1);
     var rows = R.slice(UI.page * size, UI.page * size + size).map(function (s, i) {
-      return '<tr data-open-sup="' + esc(s.key) + '"><td class="sm faint num">' + (UI.page * size + i + 1) + '</td><td class="w"><b>' + esc(cut(orgShort(s.name), 80)) + '</b>' + (s.key.indexOf('e:') === 0 ? '<span class="sm">ЄДРПОУ ' + esc(s.key.slice(2)) + '</span>' : '') + '</td>' +
+      var isG = !!s.g;
+      return '<tr ' + (isG ? 'class="gr" data-gflt="' + esc(s.g.id) + '" title="Клік — фільтр «Учасник» за групою"' : 'data-open-sup="' + esc(s.key) + '"') + '><td class="sm faint num">' + (UI.page * size + i + 1) + '</td><td class="w"><b>' + esc(cut(isG ? s.name : orgShort(s.name), 80)) + '</b>' + (isG ? '' : gtag(s.key) + (isMy(s.key) ? '<span class="gtag my">свій</span>' : '')) + (isG ? '<span class="sm">' + s.g.members.length + ' ' + plural(s.g.members.length, 'учасник', 'учасники', 'учасників') + ' · основний — ' + esc(orgShort(kName(s.g.main))) + '</span>' : s.key.indexOf('e:') === 0 ? '<span class="sm">ЄДРПОУ ' + esc(s.key.slice(2)) + '</span>' : '') + '</td>' +
         '<td>' + (s.wins ? cbar(s.cats) : '') + '</td><td class="n num">' + (s.sum ? money(s.sum) : '') + '</td><td class="n num">' + (s.wins || '') + '</td><td class="n num">' + s.part + '</td>' +
         '<td class="n num">' + (s.partK ? pct(s.winK / s.partK) : '') + '</td><td class="n num">' + savingTxt(saving(s.w)) + '</td><td class="n num">' + (Object.keys(s.regs).length || '') + '</td></tr>';
     }).join('');
-    return topbar('Постачальники') + '<section class="card tbl rise"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>' + num(R.length) + '</b> ' + plural(R.length, 'постачальник', 'постачальники', 'постачальників') + ' (переможці й учасники) · клік по рядку відкриває досьє</span></div>' +
+    return topbar('Постачальники') + '<section class="card tbl rise"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>' + num(R.length) + '</b> ' + plural(R.length, 'постачальник', 'постачальники', 'постачальників') + ' (переможці й учасники) · клік по рядку відкриває досьє</span>' + (P.groups.length ? '<button class="f' + (P.supGroups ? ' on' : '') + '" data-supgrp="1" title="Учасників груп показати одним рядком на групу">' + (P.supGroups ? '✓ ' : '') + 'Групами</button>' : '') + '</div>' +
       (R.length ? '<div style="overflow:auto"><table><thead><tr><th>#</th><th>Постачальник</th><th>Категорії перемог</th>' + thS('sum', 'Сума перемог', 1) + thS('wins', 'Перемог', 1) + thS('part', 'Участей', 1) +
         thS('rate', 'Частка перемог', 1) + '<th style="text-align:right" title="Ціна переможця проти очікуваної вартості">Зниження</th><th style="text-align:right">Регіонів</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + pagerHtml(R.length, pages)
         : '<div class="nodata" style="height:240px">За цими умовами постачальників немає</div>') + '</section>';
@@ -704,7 +818,7 @@
   var drawer = document.createElement('div'); drawer.className = 'dw-root'; document.body.appendChild(drawer);
   function openD(k, key, nav) {
     hideTip(); UI.pop = '';
-    if (k !== 'pair') {
+    if (k !== 'pair' && k !== 'tl') {
       var nm = k === 't' ? '' : k === 'org' ? ((ORGS.filter(function (o) { return o.key === key; })[0] || {}).name || '') : NAMES[key] || '';
       P.recent = [{ k: k, key: key, name: nm }].concat((P.recent || []).filter(function (r) { return !(r.k === k && r.key === key); })).slice(0, 8); saveP();
     }
@@ -727,8 +841,8 @@
       setTimeout(function () { if (!UI.stack.length) drawer.innerHTML = ''; }, 450); return;
     }
     var key = top.k + ':' + top.key, b0 = drawer.querySelector('.dw-b'), keep = b0 && key === dwKey ? b0.scrollTop : 0; dwKey = key;
-    var body = top.k === 't' ? tenderCard(top.key) : top.k === 'org' ? orgDossier(top.key) : top.k === 'pair' ? pairCard(top.key) : supDossier(top.key);
-    var kind = { t: 'Тендер', org: 'Замовник', sup: 'Постачальник', pair: 'Особисті зустрічі' }[top.k], nav = '';
+    var body = top.k === 't' ? tenderCard(top.key) : top.k === 'org' ? orgDossier(top.key) : top.k === 'pair' ? pairCard(top.key) : top.k === 'tl' ? tlCard(top.key) : supDossier(top.key);
+    var kind = { t: 'Тендер', org: 'Замовник', sup: 'Постачальник', pair: 'Особисті зустрічі', tl: 'Тендери' }[top.k], nav = '';
     if (top.k === 't' && top.nav && top.nav.length > 1) {
       var i = top.nav.indexOf(top.key);
       nav = '<span class="dw-nav"><button class="f ib" data-dw="prev" title="Попередній (←)"' + (i > 0 ? '' : ' disabled') + '>‹</button><span class="faint num">' + (i + 1) + ' з ' + top.nav.length + '</span><button class="f ib" data-dw="next" title="Наступний (→)"' + (i < top.nav.length - 1 ? '' : ' disabled') + '>›</button></span>';
@@ -865,6 +979,9 @@
     var name = NAMES[key];
     if (!name) return '<div class="nodata">Цього постачальника немає в базі</div>';
     var h = '<div class="ds-h">' + ava(name, 'sup') + '<div><h2>' + esc(orgShort(name)) + '</h2><div class="m">' + (key.indexOf('e:') === 0 ? 'ЄДРПОУ ' + esc(key.slice(2)) : 'ЄДРПОУ невідомий — учасник, який ще не перемагав у базі') + '</div></div></div>';
+    var gcur = grpOf(key);
+    h += '<div class="ds-grp"><span class="faint">Група:</span><select class="f" data-gsel="' + esc(key) + '"><option value="">— без групи —</option>' + allGroups().map(function (g) { return '<option value="' + esc(g.id) + '"' + (gcur === g ? ' selected' : '') + '>' + esc(g.name) + (g.main === key ? ' (основний)' : '') + '</option>'; }).join('') + '<option value="+">+ Нова група з ним як основним…</option></select>' +
+      (gcur && gcur.main !== key ? '<span class="faint sm">основний — ' + esc(orgShort(kName(gcur.main))) + '</span>' : '') + '<span class="grow"></span><button class="f' + (isMy(key) ? ' on' : '') + '" data-mytog="' + esc(key) + '">' + (isMy(key) ? '✓ У списку «Елітмедіка»' : '+ До списку «Елітмедіка»') + '</button></div>';
     h += '<div class="ds-tools">' + scopeBar() + '<span class="grow"></span>' + watchBtn('sup', key, name) + (NAMES[key] ? '<button class="f" data-filter-sup="' + esc(key) + '">Показати на огляді</button>' : '') + '</div>' + noteBox('sup:' + key, name);
     if (!P.length) return h + '<div class="nodata" style="height:200px">За обраними умовами участі цього постачальника немає</div>';
     var S = supStats(P).filter(function (s) { return s.key === key; })[0];
@@ -1017,6 +1134,155 @@
   }
 
   // ---------- конкуренти ----------
+
+  // ---------- вкладка «Елітмедіка» ----------
+  function allGroups() { return P.groups; }
+  // кого аналізуємо: окремо вибрані → група → усі мої
+  function emSel() {
+    var pick = P.emPick.filter(function (k) { return isMy(k) || NAMES[k]; });
+    if (pick.length) { var o = {}; pick.forEach(function (k) { o[k] = 1; }); return { keys: o, label: pick.length === 1 ? orgShort(kName(pick[0])) : pick.length + ' ' + plural(pick.length, 'контрагент', 'контрагенти', 'контрагентів'), kind: 'pick' }; }
+    if (P.emG) { var g = grpById(P.emG); if (g) return { keys: ptKeys('g:' + g.id), label: 'група «' + g.name + '»', kind: 'g' }; }
+    return { keys: myKeys(), label: 'усі мої контрагенти', kind: 'all' };
+  }
+  function emView() {
+    var MY = myKeys(), S = emSel(), sel = S.keys, L = list(), R = {};
+    supStats(L).forEach(function (s) { R[s.key] = s; });
+    var part = L.filter(function (x) { return x.pk.some(function (k) { return sel[k]; }); });
+    var C = {}, OWN = {}, CU = {}, BEAT = {}, CT = {}, last = {}, wonT = 0, sumWon = 0, fin = 0, finW = 0, regs = {};
+    L.forEach(function (x) { x.pk.forEach(function (k) { if (MY[k] && (!last[k] || x.pub > last[k])) last[k] = x.pub; }); });
+    part.forEach(function (x) {
+      var ours = x.wins.filter(function (w) { return sel[w.k]; }), won = ours.length > 0, os = ours.reduce(function (a, w) { return a + w.a; }, 0);
+      if (won) { wonT++; sumWon += os; }
+      if (x.g === 'done' && x.ppl.length) { fin++; if (won) finW++; }
+      if (x.rid) regs[x.rid] = 1;
+      var wk = {}; x.wins.forEach(function (w) { wk[w.k] = (wk[w.k] || 0) + w.a; });
+      x.pk.forEach(function (k) {
+        if (sel[k]) return;
+        var c = C[k] || (C[k] = { k: k, n: 0, us: 0, them: 0, sum: 0, ids: [] });
+        c.n++; c.ids.push(x.id); if (won) c.us++; if (wk[k] != null) { c.them++; c.sum += wk[k]; }
+      });
+      var mine = x.pk.filter(function (k) { return MY[k]; });
+      for (var i = 0; i < mine.length; i++) for (var j = i + 1; j < mine.length; j++) {
+        var a = mine[i], b = mine[j]; if (!sel[a] && !sel[b]) continue;
+        var pk = a < b ? a + '|' + b : b + '|' + a, p = OWN[pk] || (OWN[pk] = { a: a < b ? a : b, b: a < b ? b : a, n: 0, ids: [] }); p.n++; p.ids.push(x.id);
+      }
+      var o = CU[x.okey] || (CU[x.okey] = { k: x.okey, name: x.org, n: 0, won: 0, sum: 0, ids: [], reg: x.reg });
+      o.n++; o.ids.push(x.id); if (won) { o.won++; o.sum += os; }
+      if (x.wins.length && !won) x.wins.forEach(function (w) { var b2 = BEAT[w.k] || (BEAT[w.k] = { k: w.k, n: 0, sum: 0, ids: [] }); if (b2.ids[b2.ids.length - 1] !== x.id) { b2.n++; b2.ids.push(x.id); } b2.sum += w.a; });
+      var ct = CT[x.main] || (CT[x.main] = { c: x.main, n: 0, won: 0, sum: 0 }); ct.n++; if (won) { ct.won++; ct.sum += os; }
+    });
+    var comp = Object.keys(C).map(function (k) { return C[k]; }).sort(function (a, b) { return b.n - a.n || b.sum - a.sum; });
+    var rivals = comp.filter(function (c) { return !MY[c.k]; });
+    var cust = Object.keys(CU).map(function (k) { return CU[k]; }).sort(function (a, b) { return b.n - a.n || b.sum - a.sum; });
+    var beat = Object.keys(BEAT).map(function (k) { return BEAT[k]; }).filter(function (b) { return !MY[b.k]; }).sort(function (a, b) { return b.n - a.n || b.sum - a.sum; });
+    var own = Object.keys(OWN).map(function (k) { return OWN[k]; }).sort(function (a, b) { return b.n - a.n; });
+
+    var h = topbar('Елітмедіка');
+    // хто вибраний
+    var gb = allGroups().filter(function (g) { return g.members.some(function (k) { return MY[k]; }); });
+    h += '<section class="card emsel rise"><span class="lbl">Аналізуємо:</span>' +
+      '<button class="f' + (S.kind === 'all' ? ' on' : '') + '" data-emsel="all">Усі мої <b>' + P.my.length + '</b></button>' +
+      gb.map(function (g) { return '<button class="f' + (S.kind === 'g' && P.emG === g.id ? ' on' : '') + '" data-emsel="g:' + esc(g.id) + '">Група «' + esc(g.name) + '» <b>' + g.members.length + '</b></button>'; }).join('') +
+      (S.kind === 'pick' ? '<span class="pk">Вибрано: ' + esc(S.label) + '<button data-emsel="all" title="Прибрати вибір">✕</button></span>' : '<span class="faint sm">або позначте одного чи кількох у таблиці нижче</span>') +
+      '<span class="grow"></span><button class="f" data-emflt="1" title="Застосувати цей вибір як фільтр «Учасник» на всіх сторінках">Фільтрувати весь сайт</button></section>';
+    // показники
+    var top1 = rivals[0];
+    h += '<section class="kpis">' +
+      '<div class="card kpi main rise"><div class="k">Торгів з участю · ' + esc(S.label) + '</div><div class="v num">' + num(part.length) + '</div><div class="d">' + num(cust.length) + ' ' + plural(cust.length, 'замовник', 'замовники', 'замовників') + ' · ' + Object.keys(regs).length + ' обл.</div></div>' +
+      '<div class="card kpi rise" style="animation-delay:.04s"><div class="k">Перемог</div><div class="v num">' + num(wonT) + '</div><div class="d">' + (sumWon ? '<b>' + short(sumWon) + ' ₴</b> сума перемог' : 'сум перемог немає') + '</div></div>' +
+      '<div class="card kpi rise" style="animation-delay:.08s"><div class="k">Частка перемог</div><div class="v num">' + (fin ? pct(finW / fin) : '—') + '</div><div class="d">' + (fin ? 'виграно ' + finW + ' з ' + fin + ' завершених' : 'завершених торгів з відомими учасниками немає') + '</div></div>' +
+      '<div class="card kpi rise" style="animation-delay:.12s"><div class="k">Конкурентів</div><div class="v num">' + num(rivals.length) + '</div><div class="d">' + (top1 ? 'найчастіше — <b>' + esc(cut(orgShort(kName(top1.k)), 34)) + '</b> (' + top1.n + ')' : 'в обраних торгах суперників немає') + '</div></div></section>';
+    // таблиця моїх контрагентів, згрупована
+    var shown = {}, rowsH = '';
+    function mrow(k, inG) {
+      var s = R[k] || {}, on = P.emPick.indexOf(k) >= 0, g = grpOf(k), inBase = !!NAMES[k];
+      return '<tr class="' + (inG ? 'gi' : '') + (on ? ' on' : '') + '"><td class="ckc"><button class="ck2' + (on ? ' on' : '') + '" data-empick="' + esc(k) + '" title="Додати до аналізу">' + (on ? '✓' : '') + '</button></td>' +
+        '<td class="w">' + (inBase ? '<button class="lnk2" data-open-sup="' + esc(k) + '">' + esc(cut(orgShort(kName(k)), 70)) + '</button>' : '<span>' + esc(cut(orgShort(kName(k)), 70)) + '</span>') + (g && g.main === k ? ' <span class="gtag main">★ основний</span>' : '') +
+        '<span class="sm">' + (edr(k) ? 'ЄДРПОУ ' + esc(edr(k)) : '') + (inBase ? '' : ' · у базі ще не трапляється') + '</span></td>' +
+        '<td class="n num">' + (s.part || '<span class="faint">0</span>') + '</td><td class="n num">' + (s.wins || '') + '</td><td class="n num">' + (s.sum ? money(s.sum) : '') + '</td>' +
+        '<td class="n num">' + (s.partK ? pct(s.winK / s.partK) : '') + '</td><td class="n num">' + (s.orgs ? Object.keys(s.orgs).length || '' : '') + '</td>' +
+        '<td class="n sm">' + (last[k] ? dshort(last[k]) : '') + '</td><td class="ckc"><button class="rmx" data-myrem="' + esc(k) + '" title="Прибрати зі списку моїх">✕</button></td></tr>';
+    }
+    gb.forEach(function (g) {
+      var gs = groupStat(g, L), ms = g.members.filter(function (k) { return MY[k]; }).sort(function (a, b) { return (a === g.main ? -1 : b === g.main ? 1 : 0) || ((R[b] || {}).part || 0) - ((R[a] || {}).part || 0); });
+      rowsH += '<tr class="gh"><td class="ckc"><button class="ck2' + (S.kind === 'g' && P.emG === g.id ? ' on' : '') + '" data-emsel="g:' + esc(g.id) + '" title="Аналізувати всю групу">' + (S.kind === 'g' && P.emG === g.id ? '✓' : '') + '</button></td><td class="w"><b>Група «' + esc(g.name) + '»</b><span class="sm">' + g.members.length + ' ' + plural(g.members.length, 'учасник', 'учасники', 'учасників') + ' · основний — ' + esc(orgShort(kName(g.main))) + '</span></td>' +
+        '<td class="n num">' + (gs.part || '') + '</td><td class="n num">' + (gs.wins || '') + '</td><td class="n num">' + (gs.sum ? money(gs.sum) : '') + '</td><td class="n num">' + (gs.partK ? pct(gs.winK / gs.partK) : '') + '</td><td class="n num">' + (Object.keys(gs.orgs).length || '') + '</td><td></td><td></td></tr>';
+      ms.forEach(function (k) { shown[k] = 1; rowsH += mrow(k, true); });
+    });
+    var rest = P.my.map(function (m) { return m.k; }).filter(function (k) { return !shown[k]; }).sort(function (a, b) { return ((R[b] || {}).part || 0) - ((R[a] || {}).part || 0) || ((R[b] || {}).sum || 0) - ((R[a] || {}).sum || 0); });
+    if (gb.length && rest.length) rowsH += '<tr class="gh"><td></td><td class="w" colspan="8"><b>Без групи</b></td></tr>';
+    rest.forEach(function (k) { rowsH += mrow(k, false); });
+    var myq = UI.myq || '', found = myq ? findK(myq, 8).filter(function (k) { return !MY[k]; }) : [];
+    h += '<section class="card tbl emt rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Мої контрагенти</b> · ' + P.my.length + ' · позначте ☐, щоб аналізувати одного чи кількох; клік по назві — досьє</span>' +
+      '<label class="search sm2">' + ICON.find + '<input id="myq" placeholder="Додати контрагента: назва або ЄДРПОУ" value="' + esc(myq) + '" autocomplete="off"></label></div>' +
+      (myq ? '<div class="addres">' + (found.length ? found.map(function (k) { return '<button class="f" data-myadd="' + esc(k) + '">+ ' + esc(cut(orgShort(kName(k)), 50)) + (edr(k) ? ' <span class="faint">' + esc(edr(k)) + '</span>' : '') + '</button>'; }).join('') : '<span class="faint sm">У базі не знайдено' + (myq.length < 2 ? ' — введіть щонайменше 2 символи' : '') + '</span>') + '</div>' : '') +
+      '<div style="overflow:auto"><table><thead><tr><th></th><th>Контрагент</th><th style="text-align:right">Участей</th><th style="text-align:right">Перемог</th><th style="text-align:right">Сума перемог</th><th style="text-align:right" title="Виграно із завершених торгів з відомими учасниками">Частка перемог</th><th style="text-align:right">Замовників</th><th style="text-align:right">Остання участь</th><th></th></tr></thead><tbody>' + rowsH + '</tbody></table></div></section>';
+    if (!part.length) return h + '<section class="card nodata rise" style="height:200px;margin-top:12px">За поточними фільтрами торгів з участю «' + esc(S.label) + '» немає. Спробуйте період «Увесь час».</section>' + groupsCard();
+    // з ким заходили в торги / до кого ходили
+    var mx = comp.length ? comp[0].n : 1;
+    h += '<section class="grid g2"><div class="card ch rise"><h3>З ким заходили в одні торги<span class="r">клік по числу — ці торги</span></h3><div class="hint">Рахунок — у скількох із цих торгів виграли ми : виграв він · <span class="gtag my">свій</span> — ваш контрагент</div>' + (comp.length ? '' : '<div class="nodata">Інших учасників у цих торгах немає</div>') + '<div class="emr">' +
+      comp.slice(0, 25).map(function (c) {
+        return '<div class="er"><button class="nm" data-open-sup="' + esc(c.k) + '">' + esc(cut(orgShort(kName(c.k)), 44)) + '</button>' + (MY[c.k] ? '<span class="gtag my">свій</span>' : gtag(c.k)) +
+          '<span class="bar"><i style="width:' + (c.n / mx * 100).toFixed(1) + '%"></i></span><button class="cnt num" data-tlc="' + esc(c.k) + '" title="Спільні торги">' + c.n + '</button>' +
+          '<span class="sc num"><b class="' + (c.us > c.them ? 'good' : '') + '">' + c.us + '</b>:<b class="' + (c.them > c.us ? 'bad' : '') + '">' + c.them + '</b></span></div>';
+      }).join('') + (comp.length > 25 ? '<div class="faint sm" style="padding:6px 2px">Ще ' + (comp.length - 25) + ' учасників</div>' : '') + '</div></div>' +
+      '<div class="card ch rise"><h3>До кого ходили<span class="r">замовники · клік по числу — ці торги</span></h3><div class="hint">Участей · перемог · сума перемог</div><div class="emr">' +
+      cust.slice(0, 25).map(function (o) {
+        return '<div class="er cu"><button class="nm" data-open-org="' + esc(o.k) + '">' + esc(cut(orgShort(o.name), 52)) + '<small>' + esc(o.reg || '') + '</small></button><button class="cnt num" data-tlo="' + esc(o.k) + '" title="Торги цього замовника з нашою участю">' + o.n + '</button>' +
+          '<span class="num w2">' + (o.won ? '<b class="good">' + o.won + '</b>' : '<span class="faint">0</span>') + '</span><span class="num s2">' + (o.sum ? short(o.sum) + ' ₴' : '') + '</span></div>';
+      }).join('') + (cust.length > 25 ? '<div class="faint sm" style="padding:6px 2px">Ще ' + (cust.length - 25) + ' замовників</div>' : '') + '</div></div></section>';
+    // хто обходить / свої разом
+    h += '<section class="grid g2"><div class="card ch rise"><h3>Хто виграє, коли ми програємо<span class="r">клік по числу — ці торги</span></h3><div class="hint">Переможці торгів, де ми брали участь і не виграли</div>' +
+      (beat.length ? '<div class="emr">' + beat.slice(0, 15).map(function (b) {
+        return '<div class="er"><button class="nm" data-open-sup="' + esc(b.k) + '">' + esc(cut(orgShort(kName(b.k)), 44)) + '</button>' + gtag(b.k) + '<button class="cnt num" data-tlb="' + esc(b.k) + '">' + b.n + '</button><span class="num s2">' + (b.sum ? short(b.sum) + ' ₴' : '') + '</span></div>';
+      }).join('') + '</div>' : '<div class="nodata">Програшів у вибірці немає</div>') + '</div>' +
+      '<div class="card ch rise"><h3>Свої разом в одних торгах<span class="r">клік — ці торги</span></h3><div class="hint">Пари ваших контрагентів, що брали участь в одних і тих самих торгах</div>' +
+      (own.length ? '<div class="emr">' + own.slice(0, 15).map(function (p, i) {
+        return '<div class="er"><span class="nm2">' + esc(cut(orgShort(kName(p.a)), 30)) + ' <i>+</i> ' + esc(cut(orgShort(kName(p.b)), 30)) + '</span><button class="cnt num" data-tlp="' + i + '">' + p.n + '</button></div>';
+      }).join('') + '</div>' : '<div class="nodata">Ваші контрагенти разом в одних торгах не траплялися</div>') + '</div></section>';
+    UI.emOwn = own; UI.emC = C; UI.emCU = CU; UI.emB = BEAT; UI.emSelKeys = sel; UI.emLabel = S.label;
+    // категорії й помісячно
+    var cts = Object.keys(CT).map(function (c) { return CT[c]; }).sort(function (a, b) { return b.n - a.n; }), cmx = cts.length ? cts[0].n : 1;
+    var now = new Date(), months = [], mk = {};
+    for (var i = 11; i >= 0; i--) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1), key = d.getFullYear() + '-' + d.getMonth(); mk[key] = months.length; months.push({ l: MON[d.getMonth()], y: d.getFullYear(), p: 0, w: 0 }); }
+    list({ period: 1 }).forEach(function (x) { if (!x.pk.some(function (k) { return sel[k]; })) return; var d = new Date(x.pub), j = mk[d.getFullYear() + '-' + d.getMonth()]; if (j == null) return; months[j].p++; if (x.wins.some(function (w) { return sel[w.k]; })) months[j].w++; });
+    var mmx = Math.max.apply(null, months.map(function (m) { return m.p; }).concat([1]));
+    h += '<section class="grid g2"><div class="card ch rise"><h3>Категорії<span class="r">участей · перемог</span></h3><div class="hint">Кожен тендер — за основною категорією</div><div class="emc">' +
+      cts.map(function (c) {
+        return '<div class="ec"><span class="dot" style="--c:' + catColor(c.c) + '"></span><span class="cn">' + esc(CAT[c.c] ? CAT[c.c].name : c.c) + '</span><span class="bar"><i style="width:' + (c.n / cmx * 100).toFixed(1) + '%;background:color-mix(in srgb,' + catColor(c.c) + ' 30%,transparent)"><u style="width:' + (c.n ? c.won / c.n * 100 : 0).toFixed(1) + '%;background:' + catColor(c.c) + '"></u></i></span><span class="num">' + c.n + ' · <b>' + c.won + '</b></span><span class="num s2">' + (c.sum ? short(c.sum) + ' ₴' : '') + '</span></div>';
+      }).join('') + '</div></div>' +
+      '<div class="card ch rise"><h3>Помісячно<span class="r">останні 12 місяців · усі фільтри, крім періоду</span></h3><div class="hint"><span class="lg p"></span>участей <span class="lg w"></span>перемог</div><div class="emm">' +
+      months.map(function (m) { return '<div class="mc" title="' + m.l + ' ' + m.y + ': участей ' + m.p + ', перемог ' + m.w + '"><div class="bs"><i class="p" style="height:' + (m.p / mmx * 100).toFixed(1) + '%"><u style="height:' + (m.p ? m.w / m.p * 100 : 0).toFixed(1) + '%"></u></i></div><b class="num">' + (m.p || '') + '</b><span>' + m.l + '</span></div>'; }).join('') + '</div></div></section>';
+    // останні торги
+    var rec = part.slice().sort(function (a, b) { return b.pub - a.pub; }).slice(0, 40);
+    h += '<section class="card ch rise" style="margin-top:12px"><h3>Останні торги з участю<span class="r">' + tn(part.length) + ' · показано ' + rec.length + '</span></h3>' + mrows(rec, function (o) {
+      var our = o.wins.filter(function (w) { return sel[w.k]; })[0];
+      if (our) return '<span class="tag win">' + esc(cut(orgShort(our.n), 22)) + '</span>';
+      if (o.wins.length) return '<span class="tag">→ ' + esc(cut(orgShort(o.wins[0].n), 22)) + '</span>';
+      return '<span class="tag">' + esc(F.statusName(o.st)) + '</span>';
+    }) + '</section>';
+    return h + groupsCard();
+  }
+  // редагування груп: основний + пов’язані
+  function groupsCard() {
+    var G = allGroups();
+    var h = '<section class="card ch rise grc" style="margin-top:12px"><h3>Групи контрагентів<span class="r"><button class="f" data-gnew="1">+ Нова група</button></span></h3>' +
+      '<div class="hint">На ринку контрагенти працюють групами: основний і пов’язані з ним. Групи можна складати з будь-яких учасників — ваших і конкурентів. Вони доступні у фільтрі «Учасник», у таблиці «Постачальники» (режим «Групами») і в досьє.</div>';
+    if (!G.length) return h + '<div class="nodata" style="height:90px">Груп ще немає — натисніть «+ Нова група»</div></section>';
+    return h + G.map(function (g) {
+      var q = (UI.gq && UI.gq.id === g.id) ? UI.gq.q : '', found = q ? findK(q, 6).filter(function (k) { return g.members.indexOf(k) < 0; }) : [];
+      return '<div class="grp"><div class="gh2"><b>' + esc(g.name) + '</b><span class="faint sm">' + g.members.length + ' ' + plural(g.members.length, 'учасник', 'учасники', 'учасників') + '</span><span class="grow"></span>' +
+        '<button class="f" data-gflt="' + esc(g.id) + '" title="Фільтр «Учасник» за цією групою на всіх сторінках">Фільтр</button><button class="f" data-gren="' + esc(g.id) + '">Перейменувати</button><button class="f danger" data-gdel="' + esc(g.id) + '">Видалити</button></div>' +
+        '<div class="gms">' + (g.members.length ? g.members.slice().sort(function (a, b) { return a === g.main ? -1 : b === g.main ? 1 : 0; }).map(function (k) {
+          var m = k === g.main;
+          return '<span class="gc' + (m ? ' main' : '') + '">' + (m ? '<span class="st" title="Основний">★</span>' : '<button class="st" data-gmain="' + esc(g.id + '|' + k) + '" title="Зробити основним">☆</button>') +
+            '<button class="lnk2" data-open-sup="' + esc(k) + '">' + esc(cut(orgShort(kName(k)), 40)) + '</button>' + (isMy(k) ? '<span class="gtag my">свій</span>' : '') + '<button class="rm" data-grem="' + esc(g.id + '|' + k) + '" title="Прибрати з групи">✕</button></span>';
+        }).join('') : '<span class="faint sm">Порожня — додайте учасників через пошук</span>') + '</div>' +
+        '<label class="search sm2">' + ICON.find + '<input id="gq-' + esc(g.id) + '" data-gq="' + esc(g.id) + '" placeholder="Додати учасника: назва або ЄДРПОУ" value="' + esc(q) + '" autocomplete="off"></label>' +
+        (q ? '<div class="addres">' + (found.length ? found.map(function (k) { var o = grpOf(k); return '<button class="f" data-gadd="' + esc(g.id + '|' + k) + '">+ ' + esc(cut(orgShort(kName(k)), 50)) + (edr(k) ? ' <span class="faint">' + esc(edr(k)) + '</span>' : '') + (o ? ' <span class="faint">(зараз у «' + esc(o.name) + '»)</span>' : '') + '</button>'; }).join('') : '<span class="faint sm">У базі не знайдено</span>') + '</div>' : '') + '</div>';
+    }).join('') + '</section>';
+  }
+
   function compView() {
     var L = list(), R = supStats(L), W = R.filter(function (s) { return s.wins; }).sort(function (a, b) { return b.sum - a.sum; });
     var tot = W.reduce(function (s, r) { return s + r.sum; }, 0), A = agg(L);
@@ -1209,7 +1475,7 @@
     return '<button class="mrow" data-open-t="' + esc(o.id) + '"><span class="dot" style="--c:' + catColor(o.main) + '"></span><span class="w"><span>' + esc(o.what) + '</span><small>' + dfull(o.pub) + ' · ' + esc(F.statusName(o.st)) + ' · ' + esc(cut(orgShort(o.org), 60)) + '</small></span>' + (tag || '') + '<b class="num">' + short(o.val) + ' ₴</b></button>';
   }
   function backup() {
-    var data = { app: 'medtenders-pc', v: 1, at: new Date().toISOString(), fav: P.fav || {}, notes: P.notes || {}, watch: P.watch || [], sets: P.sets || [] };
+    var data = { app: 'medtenders-pc', v: 1, at: new Date().toISOString(), fav: P.fav || {}, notes: P.notes || {}, watch: P.watch || [], sets: P.sets || [], my: P.my || [], groups: P.groups || [] };
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' })); a.download = 'medtenders-moie-' + isoDay(Date.now()) + '.json';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
   }
@@ -1222,6 +1488,9 @@
         P.fav = Object.assign({}, d.fav || {}, P.fav || {}); P.notes = Object.assign({}, d.notes || {}, P.notes || {});
         var have = {}; (P.watch || []).forEach(function (w) { have[w.k + '|' + w.key] = 1; }); P.watch = (P.watch || []).concat((d.watch || []).filter(function (w) { return !have[w.k + '|' + w.key]; }));
         var hs = {}; P.sets.forEach(function (s) { hs[s.name] = 1; }); P.sets = P.sets.concat((d.sets || []).filter(function (s) { return !hs[s.name]; }));
+        (d.my || []).forEach(function (m) { if (m && m.k && !isMy(m.k)) P.my.push(m); });
+        (d.groups || []).forEach(function (g) { if (!g || !g.id || grpById(g.id)) return; var ng = { id: g.id, name: g.name, main: '', members: [] }; P.groups.push(ng); (g.members || []).forEach(function (k) { if (!grpOf(k)) { ng.members.push(k); } }); ng.main = ng.members.indexOf(g.main) >= 0 ? g.main : ng.members[0] || ''; });
+        groupsChanged(); rebuild();
         saveP(); render(); toast('Копію відновлено');
       } catch (e) { toast('Це не файл копії «Державних закупівель»'); }
     };
@@ -2016,6 +2285,37 @@
       else if (md.onote) openNoteTarget(md.onote);
       return;
     }
+    var em = e.target.closest('[data-emsel],[data-empick],[data-emflt],[data-myadd],[data-myrem],[data-gnew],[data-gren],[data-gdel],[data-gflt],[data-gmain],[data-grem],[data-gadd],[data-tlc],[data-tlo],[data-tlb],[data-tlp],[data-pt],[data-ptm],[data-supgrp],[data-mytog]');
+    if (em) {
+      var ed = em.dataset;
+      if (ed.emsel != null) { if (ed.emsel === 'all') { P.emPick = []; P.emG = ''; } else { P.emPick = []; P.emG = P.emG === ed.emsel.slice(2) ? '' : ed.emsel.slice(2); } saveP(); render(); }
+      else if (ed.empick != null) { var pi = P.emPick.indexOf(ed.empick); if (pi >= 0) P.emPick.splice(pi, 1); else P.emPick.push(ed.empick); P.emG = ''; saveP(); render(); }
+      else if (ed.emflt) {
+        var es = emSel();
+        if (es.kind === 'all') FL.pt = 'my'; else if (es.kind === 'g') FL.pt = 'g:' + P.emG;
+        else if (Object.keys(es.keys).length === 1) FL.pt = Object.keys(es.keys)[0];
+        else { var gid = newGid(); P.groups.push({ id: gid, name: 'Вибрані ' + new Date().toLocaleDateString('uk-UA'), main: Object.keys(es.keys)[0], members: [] }); Object.keys(es.keys).forEach(function (k) { addToGroup(gid, k); }); FL.pt = 'g:' + gid; toast('Створено групу з вибраних — її можна перейменувати нижче'); }
+        FL.ptm = 'part'; changed(); toast('Фільтр «Учасник»: ' + ptName(FL.pt));
+      }
+      else if (ed.myadd) { if (!isMy(ed.myadd)) P.my.push({ k: ed.myadd, n: kName(ed.myadd) }); UI.myq = ''; groupsChanged(); rebuild(); render(); toast('Додано до моїх: ' + orgShort(kName(ed.myadd))); }
+      else if (ed.myrem) { if (confirm('Прибрати «' + orgShort(kName(ed.myrem)) + '» зі списку ваших контрагентів?')) { P.my = P.my.filter(function (m) { return m.k !== ed.myrem; }); P.emPick = P.emPick.filter(function (k) { return k !== ed.myrem; }); groupsChanged(); rebuild(); render(); } }
+      else if (ed.mytog) { if (isMy(ed.mytog)) P.my = P.my.filter(function (m) { return m.k !== ed.mytog; }); else P.my.push({ k: ed.mytog, n: kName(ed.mytog) }); groupsChanged(); rebuild(); render(); renderDrawer(); }
+      else if (ed.gnew) { var nm = prompt('Назва нової групи (наприклад, за назвою основного контрагента):', ''); if (nm && nm.trim()) { var ng = { id: newGid(), name: nm.trim(), main: '', members: [] }; P.groups.push(ng); UI.gq = { id: ng.id, q: '' }; groupsChanged(); render(); setTimeout(function () { var gi = document.getElementById('gq-' + ng.id); if (gi) { gi.focus(); gi.scrollIntoView({ block: 'center' }); } }, 60); } }
+      else if (ed.gren) { var g1 = grpById(ed.gren), nn = g1 && prompt('Нова назва групи:', g1.name); if (nn && nn.trim()) { g1.name = nn.trim(); groupsChanged(); render(); } }
+      else if (ed.gdel) { var g2 = grpById(ed.gdel); if (g2 && confirm('Видалити групу «' + g2.name + '»? Самі контрагенти лишаться в базі.')) { P.groups = P.groups.filter(function (g) { return g !== g2; }); if (P.emG === g2.id) P.emG = ''; if (FL.pt === 'g:' + g2.id) FL.pt = ''; groupsChanged(); changed(); } }
+      else if (ed.gflt) { FL.pt = 'g:' + ed.gflt; FL.ptm = 'part'; changed(); toast('Фільтр «Учасник»: ' + ptName(FL.pt)); }
+      else if (ed.gmain) { var gm = ed.gmain.split('|'), g3 = grpById(gm[0]); if (g3) { g3.main = gm[1]; groupsChanged(); render(); } }
+      else if (ed.grem) { var gr = ed.grem.split('|'); removeFromGroup(gr[0], gr[1]); render(); }
+      else if (ed.gadd) { var ga = ed.gadd.split('|'); addToGroup(ga[0], ga[1]); UI.gq = { id: ga[0], q: '' }; render(); var gi2 = document.getElementById('gq-' + ga[0]); if (gi2) gi2.focus(); }
+      else if (ed.tlc) { var c1 = UI.emC[ed.tlc]; if (c1) openTL('Спільні торги: ' + UI.emLabel + ' і ' + orgShort(kName(ed.tlc)), c1.ids, UI.emSelKeys); }
+      else if (ed.tlo) { var o1 = UI.emCU[ed.tlo]; if (o1) openTL(orgShort(o1.name) + ' · торги з участю: ' + UI.emLabel, o1.ids, UI.emSelKeys); }
+      else if (ed.tlb) { var b1 = UI.emB[ed.tlb]; if (b1) openTL('Виграв ' + orgShort(kName(ed.tlb)) + ', коли ми програли', b1.ids, UI.emSelKeys); }
+      else if (ed.tlp != null) { var p1 = UI.emOwn[+ed.tlp]; if (p1) { var pk2 = {}; pk2[p1.a] = 1; pk2[p1.b] = 1; openTL('Разом: ' + orgShort(kName(p1.a)) + ' і ' + orgShort(kName(p1.b)), p1.ids, pk2); } }
+      else if (ed.pt != null) { FL.pt = ed.pt; UI.pop = ''; UI.ptq = ''; changed(); }
+      else if (ed.ptm) { FL.ptm = ed.ptm; changed(); }
+      else if (ed.supgrp) { P.supGroups = !P.supGroups; UI.page = 0; saveP(); render(); }
+      return;
+    }
     var o = e.target.closest('[data-open-t],[data-open-org],[data-open-sup],[data-open-pair],[data-dw],[data-copy],[data-dscope],[data-filter-org],[data-filter-sup]');
     if (o) {
       var od = o.dataset;
@@ -2108,10 +2408,22 @@
   });
   document.addEventListener('mouseout', function (e) { if (e.target.closest && e.target.closest('[data-tip],[data-tip2]')) hideTip(); });
   var qT;
-  document.addEventListener('change', function (e) { if (e.target.id === 'restoref' && e.target.files[0]) restore(e.target.files[0]); });
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'restoref' && e.target.files[0]) restore(e.target.files[0]);
+    if (e.target.dataset && e.target.dataset.gsel != null) {
+      var k = e.target.dataset.gsel, v = e.target.value, old = grpOf(k);
+      if (v === '+') { var nm = prompt('Назва нової групи:', orgShort(kName(k))); if (nm && nm.trim()) { var g = { id: newGid(), name: nm.trim(), main: k, members: [] }; P.groups.push(g); addToGroup(g.id, k); } }
+      else if (v) addToGroup(v, k); else if (old) removeFromGroup(old.id, k);
+      render(); renderDrawer();
+    }
+  });
   document.addEventListener('input', function (e) {
     if (e.target.id === 'palq' && PAL) { PAL.q = e.target.value; PAL.sel = 0; palDraw(); return; }
     if (e.target.dataset && e.target.dataset.note != null) { saveNote(e.target); return; }
+    if (e.target.id === 'myq' || e.target.id === 'ptq' || (e.target.dataset && e.target.dataset.gq != null)) {
+      clearTimeout(qT); var tv = e.target.value, tg = e.target;
+      qT = setTimeout(function () { if (tg.id === 'myq') UI.myq = tv.trim(); else if (tg.id === 'ptq') UI.ptq = tv.trim(); else UI.gq = { id: tg.dataset.gq, q: tv.trim() }; render(); }, 220); return;
+    }
     if (e.target.id === 'pq') { clearTimeout(qT); var pv = e.target.value; qT = setTimeout(function () { UI.pq = pv.trim(); UI.page = 0; render(); }, 260); return; }
     if (e.target.id !== 'q') return; clearTimeout(qT); var v = e.target.value; qT = setTimeout(function () { FL.q = v; render(); }, 220); });
   document.addEventListener('submit', function (e) { if (e.target.id !== 'cf') return; e.preventDefault(); var u = document.getElementById('url').value; if (!F.validUrl(u)) { UI.err = 'Потрібна адреса, що починається з https://script.google.com/'; render(); return; } sync(u); });
