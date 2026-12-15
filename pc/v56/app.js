@@ -183,7 +183,7 @@
     if (FL.org && x.okey !== FL.org) return false;
     if (!skip.sup && FL.sup && !x.wins.some(function (w) { return supKey(w) === FL.sup; })) return false;
     if (!skip.pt && FL.pt) { var ptk = ptCached(FL.pt); if (FL.ptm === 'win' ? !x.wins.some(function (w) { return ptk[w.k]; }) : !x.pk.some(function (k) { return ptk[k]; })) return false; }
-    if (FL.q) { var q = F.norm(FL.q).trim().split(' '); for (var i = 0; i < q.length; i++) if (q[i] && x.hay.indexOf(q[i]) < 0) return false; }
+    if (FL.q) { var q = F.norm(FL.q).trim().split(' '); for (var i = 0; i < q.length; i++) if (q[i] && x.hay.indexOf(q[i]) < 0 && !F.byCode(x.t, q[i])) return false; }
     return true;
   }
   function list(skip) { return D.filter(function (x) { return pass(x, skip); }); }
@@ -685,6 +685,21 @@
       '<button class="f ib" data-act="calm" title=""' + (P.calm ? 'Увімкнути анімації' : 'Вимкнути анімації') + '">' + (P.calm ? ICON.line : ICON.wave) + '</button>' +
       '<button class="f ib" data-act="theme" title="' + (P.theme === 'dark' ? 'Світла тема' : 'Темна тема') + '">' + (P.theme === 'dark' ? ICON.sun : ICON.moon) + '</button></div>' + picks();
   }
+  // Пошук за кодом ЄДРПОУ/ІПН: хто це (постачальник чи замовник), щоб не гортати до таблиць
+  var qWhoC = { q: '', n: -1, r: null };
+  function qWho(q) {
+    var code = String(q).trim();
+    if (!/^\d{8,10}$/.test(code)) return null;
+    if (qWhoC.q === code && qWhoC.n === D.length) return qWhoC.r;
+    var r = null;
+    for (var i = 0; i < D.length && !r; i++) {
+      var w = D[i].wins.filter(function (w) { return String(w.e).replace(/\D/g, '') === code; })[0];
+      if (w) r = { role: 'постачальник', name: w.n, attr: 'data-open-sup="' + esc(w.k) + '"' };
+    }
+    for (var j = 0; j < D.length && !r; j++) if (String(D[j].t.edr || '').replace(/\D/g, '') === code) r = { role: 'замовник', name: D[j].org, attr: 'data-open-org="' + esc(D[j].okey) + '"' };
+    qWhoC = { q: code, n: D.length, r: r };
+    return r;
+  }
   function picks() {
     var p = [];
     if (FL.org) p.push(['org', 'Замовник: ' + cut(orgShort(FL.orgName), 40), 'data-open-org="' + esc(FL.org) + '"']);
@@ -693,7 +708,7 @@
     if (FL.region) p.push(['region', FL.region]);
     FL.cats.forEach(function (c) { p.push(['cat:' + c, CAT[c].name]); });
     if (FL.status) p.push(['status', GROUPS.filter(function (g) { return g[0] === FL.status; })[0][1]]);
-    if (FL.q) p.push(['q', '«' + cut(FL.q, 30) + '»']);
+    if (FL.q) { var qw = qWho(FL.q); p.push(['q', '«' + cut(FL.q, 30) + '»' + (qw ? ' · ' + qw.role + ' ' + cut(orgShort(qw.name), 44) : ''), qw ? qw.attr : '']); }
     if (!p.length) return '<div class="picks"></div>';
     return '<div class="picks">' + p.map(function (x) { return '<span class="pk">' + (x[2] ? '<button class="pkl" ' + x[2] + ' title="Відкрити досьє">' + esc(x[1]) + '</button>' : esc(x[1])) + '<button data-unpick="' + esc(x[0]) + '" title="Прибрати">✕</button></span>'; }).join('') +
       (p.length > 1 ? '<button class="pk clear" data-unpick="all">Скинути все</button>' : '') + '</div>';
