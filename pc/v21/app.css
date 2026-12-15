@@ -9,10 +9,11 @@
   color-scheme:light;
   --page:#f4f5f7; --surface:#ffffff; --surface2:#f8f9fb; --glass:rgba(255,255,255,.78);
   --ink:#0e1116; --ink2:#575d69; --ink3:#8c929d; --line:rgba(14,17,22,.08); --line2:rgba(14,17,22,.14);
-  --accent:#2563eb; --accent-ink:#1d4ed8; --accent-soft:rgba(37,99,235,.08);
-  --s0:#b4b9c2; --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
-  --q0:#eceff3; --q1:#cce3fd; --q2:#9dc8f7; --q3:#6aabf1; --q4:#338ced; --q5:#2370cd; --q6:#0f4a96;
-  --good:#0aac23; --warn:#c98a00; --warn-bg:rgba(251,179,21,.16); --crit:#dc3c3d; --crit-bg:rgba(220,60,61,.12);
+  --accent:#0086BF; --accent-ink:#00709F; --accent-soft:rgba(0,134,191,.09);
+  --brand:#0086BF; --lime:#C4D600; --magenta:#CE0F69; --cgray:#B1B3B3;   /* Elite Medica: Pantone 7460 C, 382 C, 214 C, Cool Gray 5 C */
+  --s0:#B1B3B3; --s1:#0086BF; --s2:#A8BC00; --s3:#CE0F69; --s4:#F08A24; --s5:#7A5AD6; --s6:#00A39A; --s7:#D4A000; --s8:#3D5DA8;
+  --q0:#eef1f2; --q1:#D3EBF6; --q2:#A6D6EC; --q3:#6DBBDF; --q4:#2E9CCF; --q5:#0079AD; --q6:#00557A;
+  --good:#6B8E00; --warn:#c98a00; --warn-bg:rgba(251,179,21,.16); --crit:#CE0F69; --crit-bg:rgba(206,15,105,.10);
   --sh1:0 1px 2px rgba(14,17,22,.04);
   --sh2:0 1px 2px rgba(14,17,22,.04),0 6px 20px -8px rgba(14,17,22,.08);
   --sh3:0 2px 4px rgba(14,17,22,.05),0 22px 48px -12px rgba(14,17,22,.20);
@@ -22,10 +23,10 @@
   color-scheme:dark;
   --page:#0a0b0e; --surface:#121418; --surface2:#171a1f; --glass:rgba(24,27,33,.82);
   --ink:#f1f2f4; --ink2:#a2a8b3; --ink3:#6f7580; --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.13);
-  --accent:#6a9bff; --accent-ink:#9dbbff; --accent-soft:rgba(106,155,255,.13);
-  --s0:#555b66; --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263;
-  --q0:#1a1d23; --q1:#14284a; --q2:#183c6f; --q3:#1c549d; --q4:#2a71d0; --q5:#519ced; --q6:#9dc8f7;
-  --warn:#fbb315; --warn-bg:rgba(251,179,21,.14); --crit:#ff7a7a; --crit-bg:rgba(220,60,61,.18);
+  --accent:#2DA6DC; --accent-ink:#6CC4EA; --accent-soft:rgba(45,166,220,.14);
+  --s0:#5F6262; --s1:#1A9AD6; --s2:#94A600; --s3:#E0347F; --s4:#DC7614; --s5:#8C70E0; --s6:#00A39A; --s7:#BE8E00; --s8:#5A7CC8;
+  --q0:#1a1d21; --q1:#0F2E3D; --q2:#0D4560; --q3:#0A5F86; --q4:#0B7DB0; --q5:#3AA6D8; --q6:#8FD0EE;
+  --good:#B5C800; --warn:#fbb315; --warn-bg:rgba(251,179,21,.14); --crit:#F0559A; --crit-bg:rgba(224,52,127,.18);
   --sh1:0 1px 0 rgba(255,255,255,.03) inset;
   --sh2:0 1px 0 rgba(255,255,255,.04) inset,0 10px 30px -12px rgba(0,0,0,.6);
   --sh3:0 1px 0 rgba(255,255,255,.05) inset,0 24px 50px -12px rgba(0,0,0,.7);
@@ -48,7 +49,7 @@ a{color:inherit;text-decoration:none}
 .side{border-right:1px solid var(--line);padding:18px 14px 14px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto;background:linear-gradient(180deg,var(--surface),var(--page))}
 .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;letter-spacing:-.01em;padding:4px 8px 18px}
 .brand small{display:block;font-size:11.5px;font-weight:500;color:var(--ink3);letter-spacing:0}
-.mark{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#22d3ee,#3b82f6 60%,#6366f1);display:grid;place-items:center;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 6px 16px -4px rgba(59,130,246,.55)}
+.mark{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#1497DA,#0080C0 55%,#006AA3);display:grid;place-items:center;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 6px 16px -4px rgba(0,128,192,.5)}
 .mark svg{width:16px;height:16px}
 .nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:var(--ink2);font-size:13.5px;font-weight:500;text-align:left;width:100%;transition:background .15s,color .15s}
 .nav:hover{background:var(--line);color:var(--ink)} .nav.on{background:var(--line2);color:var(--ink)}
@@ -270,8 +271,8 @@ body.dw-open{overflow:hidden}
 
 /* досьє */
 .ds-h{display:flex;align-items:center;gap:14px;margin-bottom:14px}
-.ava{width:48px;height:48px;border-radius:15px;flex:none;display:grid;place-items:center;font-weight:700;font-size:16px;color:#fff;background:linear-gradient(135deg,#22d3ee,#3b82f6 60%,#6366f1);box-shadow:0 8px 20px -8px rgba(59,130,246,.6)}
-.ava.sup{background:linear-gradient(135deg,#fbbf24,#f47230 60%,#ec4647);box-shadow:0 8px 20px -8px rgba(244,114,48,.6)}
+.ava{width:48px;height:48px;border-radius:15px;flex:none;display:grid;place-items:center;font-weight:700;font-size:16px;color:#fff;background:linear-gradient(135deg,#1497DA,#0080C0 55%,#006AA3);box-shadow:0 8px 20px -8px rgba(59,130,246,.6)}
+.ava.sup{background:linear-gradient(135deg,#E8478F,#CE0F69 55%,#A00B52);box-shadow:0 8px 20px -8px rgba(206,15,105,.55)}
 .ds-h h2{font-size:21px;font-weight:650;letter-spacing:-.02em;line-height:1.25} .ds-h .m{font-size:12.5px;color:var(--ink2);margin-top:2px}
 .ds-tools{display:flex;align-items:center;gap:12px;font-size:12px;margin-bottom:14px}
 .seg{display:inline-flex;padding:2px;border-radius:10px;background:var(--line)}
@@ -578,3 +579,7 @@ td .hi,span.hi{color:var(--crit)}
 .tip .csw{display:flex;flex-direction:column;gap:3px;margin:6px 0 2px;padding-top:6px;border-top:1px solid var(--line)}
 .tip .cs{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink2)} .tip .cs i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--s0));flex:none}
 .tip .cs b{margin-left:auto;padding-left:14px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* фірмові акценти Elite Medica */
+.mark svg{width:17px;height:17px}
+.nav.on{box-shadow:inset 3px 0 0 var(--lime)}

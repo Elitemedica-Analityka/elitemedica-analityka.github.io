@@ -417,7 +417,7 @@
     var S = F.S;
     var foot = (S.lastSync ? 'Оновлено ' + esc(ago(S.lastSync)) : 'Ще не оновлювалося') + ' · у базі ' + num(D.length) + ' ' + plural(D.length, 'тендер', 'тендери', 'тендерів') +
       (UI.err ? '<span style="color:var(--crit)">' + esc(UI.err) + '</span>' : '');
-    return '<div class="brand"><div class="mark"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 9h3l2-5 2 8 2-3h3"/></svg></div><div>Медтендери<small>Аналітика ProZorro</small></div></div>' +
+    return '<div class="brand"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Медтендери<small>Аналітика ProZorro</small></div></div>' +
       nav + '<div class="sect">Збережені набори<button data-act="saveset" title="Зберегти поточні фільтри">+</button></div>' + sets +
       '<div class="foot"><span>' + foot + '</span><button data-act="sync"' + (UI.busy ? ' disabled' : '') + '><span class="' + (UI.busy ? 'spin' : '') + '" style="display:inline-flex">' + ICON.sync + '</span>' + (UI.busy ? 'Оновлюю…' : 'Оновити') + '</button>' +
       '<span>Дані: ProZorro, коди ДК 3314 і 3316, понад 30 000 ₴. Карта: @svg-maps/ukraine (CC BY 4.0).</span></div>';
@@ -575,7 +575,7 @@
   }
 
   function connect() {
-    return '<div class="connect card rise"><div class="brand" style="padding:0 0 18px"><div class="mark"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 9h3l2-5 2 8 2-3h3"/></svg></div><div>Медтендери<small>Аналітика ProZorro</small></div></div>' +
+    return '<div class="connect card rise"><div class="brand" style="padding:0 0 18px"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Медтендери<small>Аналітика ProZorro</small></div></div>' +
       '<h2>Підключіть ваш Google-скрипт</h2><p>Та сама адреса веб-додатка, що вказана в «Медтендерах» на телефоні (починається з https://script.google.com/ і закінчується на /exec).</p>' +
       '<form id="cf"><input id="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"><button type="submit"' + (UI.busy ? ' disabled' : '') + '>' + (UI.busy ? 'Підключаю…' : 'Підключити') + '</button></form>' +
       (UI.err ? '<div class="err">' + esc(UI.err) + '</div>' : '') + '</div>';
@@ -1583,7 +1583,7 @@
     var orgs = customers(L).slice(0, 10), sups = suppliers(L).filter(function (s) { return s.sum > 0; }).slice(0, 10);
     var sig = signalsOf(L), sc = {}; sig.forEach(function (s) { sc[s.k] = (sc[s.k] || 0) + 1; });
     var big = L.slice().sort(function (a, b) { return b.val - a.val; }).slice(0, 30);
-    var h = '<div class="rh"><div class="brand"><div class="mark"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 9h3l2-5 2 8 2-3h3"/></svg></div><div>Медичні тендери ProZorro<small>Аналітичний звіт · Медтендери</small></div></div><div class="rd">Сформовано<br><b>' + esc(new Date().toLocaleString('uk-UA', { dateStyle: 'long', timeStyle: 'short' })) + '</b></div></div>' +
+    var h = '<div class="rh"><div class="brand"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Медичні тендери ProZorro<small>Аналітичний звіт · Медтендери</small></div></div><div class="rd">Сформовано<br><b>' + esc(new Date().toLocaleString('uk-UA', { dateStyle: 'long', timeStyle: 'short' })) + '</b></div></div>' +
       '<div class="rf">' + filterText().map(esc).join(' · ') + '</div>' +
       '<div class="rk">' + [['Сума тендерів', short(A.sum) + ' ₴'], ['Тендерів', num(A.count)], ['Приймають пропозиції', num(A.open)], ['Учасників на тендер', A.npN ? A.avg.toFixed(1).replace('.', ',') : '—'], ['Сума перемог', wonSum ? short(wonSum) + ' ₴' : '—'], ['Зниження ціни', sv == null ? '—' : savingTxt(sv)]].map(function (k) { return '<div><span>' + k[0] + '</span><b class="num">' + k[1] + '</b></div>'; }).join('') + '</div>' +
       '<section class="rs"><h2>Категорії</h2><p class="rn">Сума тендерів, що містять категорію (тендер може містити кілька категорій)</p>' +
@@ -1672,7 +1672,7 @@
     var s = PRES.S[PRES.i], n = PRES.S.length; hideTip();
     presRoot.innerHTML = '<div class="ps ' + (s.cls || '') + (PRES.dir < 0 ? ' back' : '') + '"><div class="pkk">' + esc(s.k) + '</div><h1>' + esc(s.t) + '</h1><p class="plead">' + s.lead + '</p>' +
       '<div class="pst" id="pst">' + (s.body || '') + '</div></div>' +
-      '<div class="pft"><div class="brand"><div class="mark"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 9h3l2-5 2 8 2-3h3"/></svg></div><div>Медтендери</div></div>' +
+      '<div class="pft"><div class="brand"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Медтендери</div></div>' +
       '<div class="pdots">' + PRES.S.map(function (x, i) { return '<button data-pres="' + i + '" class="' + (i === PRES.i ? 'on' : '') + '" title="' + esc(x.t) + '"></button>'; }).join('') + '</div>' +
       '<div class="pctl"><span class="num">' + (PRES.i + 1) + ' / ' + n + '</span><button data-pres="prev" title="Назад (←)"' + (PRES.i ? '' : ' disabled') + '>‹</button><button data-pres="next" title="Далі (→, пробіл)"' + (PRES.i < n - 1 ? '' : ' disabled') + '>›</button><button data-pres="close" title="Вийти (Esc)">✕</button></div></div>' +
       '<div class="pbar"><i style="width:' + ((PRES.i + 1) / n * 100).toFixed(1) + '%"></i></div>';
