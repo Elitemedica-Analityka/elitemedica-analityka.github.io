@@ -1369,7 +1369,7 @@
       '<button class="f' + (S.kind === 'all' ? ' on' : '') + '" data-emsel="all">Усі мої <b>' + P.my.length + '</b></button>' +
       gb.map(function (g) { return '<button class="f' + (S.kind === 'g' && P.emG === g.id ? ' on' : '') + '" data-emsel="g:' + esc(g.id) + '">Група «' + esc(g.name) + '» <b>' + g.members.length + '</b></button>'; }).join('') +
       (S.kind === 'pick' ? '<span class="pk">Вибрано: ' + esc(S.label) + '<button data-emsel="all" title="Прибрати вибір">✕</button></span>' : '<span class="faint sm">або позначте одного чи кількох у списку</span>') +
-      '<button class="f myl" data-act="emlist" title="Відкрити список моїх контрагентів поверх сторінки">' + ICON.list + 'Мої контрагенти <b>' + P.my.length + '</b></button>' +
+      '<button class="f myl" data-act="emlist" title="Відкрити список моїх контрагентів («' + MYL + '») поверх сторінки">' + ICON.list + MYL + ' <b>' + P.my.length + '</b></button>' +
       '<span class="grow"></span><button class="f" data-emflt="1" title="Застосувати цей вибір як фільтр «Учасник» на всіх сторінках">Фільтрувати весь сайт</button></section>';
     // показники
     var top1 = rivals[0];
