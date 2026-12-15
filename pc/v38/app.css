@@ -718,20 +718,12 @@ html.noscroll{overflow:hidden}
 .piew{display:flex;align-items:center;gap:20px;height:100%;min-height:0;padding-top:4px}
 .pbox{position:relative;flex:none}
 .pie{display:block;overflow:visible}
-.pie .sg{cursor:pointer;transition:opacity .25s var(--ease),transform .3s var(--ease)}
-.pie .sg.dim{opacity:.28}
-.pie .ps{stroke:var(--surface);stroke-width:1.5}
-.pie .sg.hot .ps{filter:drop-shadow(0 4px 10px rgba(0,0,0,.18))}
-.pie .tr{fill:var(--line)} .pie .wn{opacity:.9}
 .pctr{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;text-align:center;pointer-events:none;line-height:1.2}
 .pctr b{font-size:24px;font-weight:750;letter-spacing:-.02em;color:var(--ink)}
 .pctr span{font-size:12px;color:var(--ink2);margin-top:1px} .pctr small{font-size:11px;color:var(--ink3);margin-top:4px}
 .pctr em{font-style:normal;font-size:12px;font-weight:650;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px}
 .pctr .cdot{width:22px;height:4px;border-radius:2px;background:var(--c);margin-bottom:6px}
 .pctr.on b{font-size:22px} .pctr>*{animation:fadein .25s var(--ease)}
-.pkey{position:absolute;left:0;bottom:-2px;display:flex;gap:10px;font-size:10.5px;color:var(--ink3)}
-.pkey i{display:inline-block;width:12px;height:6px;border-radius:3px;margin-right:4px;vertical-align:1px}
-.pkey .k1{background:var(--s1)} .pkey .k2{height:3px;background:color-mix(in srgb,var(--s1) 85%,transparent)}
 .cleg{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;max-height:100%;overflow:auto;padding-right:2px}
 .clr{display:grid;grid-template-columns:10px minmax(0,1fr) auto;grid-template-rows:auto 3px;column-gap:9px;row-gap:4px;align-items:center;padding:6px 8px 7px;border-radius:9px;text-align:left;color:var(--ink2);transition:background .15s,opacity .2s}
 .clr.hot{background:var(--surface2);color:var(--ink)} .clr.dim{opacity:.45}
@@ -742,3 +734,11 @@ html.noscroll{overflow:hidden}
 .clr .pb{grid-column:2/4;height:3px;border-radius:2px;background:var(--line);overflow:hidden} .clr .pb i{display:block;height:100%;border-radius:2px;background:var(--c)}
 .clr.rest .pb i{background:repeating-linear-gradient(45deg,var(--s0) 0 3px,transparent 3px 6px)}
 .clr.rest .dot{background:repeating-linear-gradient(45deg,var(--s0) 0 2px,color-mix(in srgb,var(--s0) 30%,transparent) 2px 4px)}
+
+/* «Замовники за областями» (sunburst) */
+.pie.sb .sbp{cursor:pointer;stroke:var(--surface);stroke-width:1;transition:opacity .2s var(--ease)}
+.pie.sb .sbp.dim{opacity:.22}
+.pie.sb .sbp:hover{filter:brightness(1.06) saturate(1.1)}
+.pie.sb .hole{fill:transparent;cursor:pointer}
+.pie.sb ~ .pctr em{font-size:11.5px}
+.clb{align-self:flex-start;font-size:12px;font-weight:600;color:var(--accent-ink);padding:3px 8px;border-radius:7px;margin-bottom:2px} .clb:hover{background:var(--accent-soft)}
