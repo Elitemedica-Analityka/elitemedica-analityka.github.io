@@ -717,7 +717,7 @@
     h += '<section class="grid"><div class="card ch rise" style="animation-delay:.14s"><h3>Регіони<span class="r">' + (FL.region ? 'клік по області — назад до всієї України' : 'клік по області фільтрує все') + '</span></h3><div class="hint">Насиченість кольору = сума тендерів</div><div class="mapw" id="map"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
       '<div class="card ch rise" style="animation-delay:.18s"><h3>Топ співпраць<span class="r">за сумами перемог</span></h3><div class="hint">Найбільші пари замовник → переможець у вибірці · клік по назві — досьє</div><div id="sankey" style="height:318px"></div></div></section>';
     h += '<section class="row2s">' + supCard(list({ sup: 1 })) +
-      '<div class="card ch rise" style="animation-delay:.28s"><h3>Сигнали<span class="r"><button class="lnk" data-view="sigs">усі ' + num(UI.sigN || 0) + ' →</button></span></h3><div class="hint">Найсвіжіші події, на які варто звернути увагу</div><div class="sigs" data-navset>' + signals() + '</div></div></section>';
+      topCard(L) + '</section>';
     h += '<section class="grid g2"><div class="card ch rise" style="animation-delay:.2s"><h3>Структура: категорія → найбільші замовники<span class="r">клік — фільтр · Shift+клік — досьє</span></h3><div class="hint">Площа = сума тендерів; кожен тендер — за основною категорією</div><div id="tree" style="height:300px"></div></div>' +
       '<div class="card ch rise" style="animation-delay:.22s"><h3>Рух категорій за місяцями<span class="r seg"><button data-flow="0" class="' + (P.flowShare ? '' : 'on') + '">Суми</button><button data-flow="1" class="' + (P.flowShare ? 'on' : '') + '">Частки</button></span></h3><div class="hint">Останні 12 місяців · усі фільтри, крім періоду · кожен тендер — за основною категорією</div><div id="flow" style="height:300px"></div></div></section>';
     return h;
@@ -738,6 +738,15 @@
           '<div class="s"><span class="dot" style="--c:' + catColor(s.main) + '"></span><span class="cn">' + esc(CAT[s.main].name) + '</span><span class="wcn">· ' + s.wins + ' ' + plural(s.wins, 'перемога', 'перемоги', 'перемог') + '</span></div></div>' +
           '<div class="v"><b>' + short(s.sum) + ' ₴</b><span>' + pct(s.sum / tot) + '</span></div></button>';
       }).join('') + '</div></div></div>';
+  }
+  // «Найбільші тендери» на огляді: усі фільтри, від найбільшої суми; назва → картка тендера, ↗ → ProZorro
+  function topCard(L) {
+    var T = L.slice().sort(function (a, b) { return b.val - a.val; }), N = 60;
+    return '<div class="card ch rise" style="animation-delay:.28s"><h3>Найбільші тендери<span class="r"><button class="lnk" data-view="list" data-vsort="val">усі ' + num(T.length) + ' →</button></span></h3><div class="hint">За вибраними фільтрами · від найбільшої суми · клік по назві — деталі, ↗ — ProZorro</div>' +
+      (T.length ? '<div class="sigs tops" data-navset>' + T.slice(0, N).map(function (x, i) {
+        return '<div class="top"><span class="tn num">' + (i + 1) + '</span><button class="tw" data-open-t="' + esc(x.id) + '" title="' + esc(x.what) + '">' + esc(x.what) + '</button>' +
+          '<span class="tv num">' + short(x.val) + ' ₴</span><a class="tl" href="' + esc(F.prozorroUrl(x.t)) + '" target="_blank" rel="noopener" title="Відкрити на ProZorro: ' + esc(x.t.tid || '') + '">↗</a></div>';
+      }).join('') + (T.length > N ? '<button class="lnk more" data-view="list" data-vsort="val">Ще ' + num(T.length - N) + ' — у розділі «Тендери» →</button>' : '') + '</div>' : '<div class="nodata">За цими фільтрами тендерів немає</div>') + '</div>';
   }
   function signals() {
     var S = signalsOf(list()).filter(function (x) { return !(P.sigOff || {})[x.k]; }).slice(0, 20);
@@ -2675,7 +2684,7 @@
     if (d.region != null) { FL.region = d.region; UI.pop = ''; return changed(); }
     if (d.status != null) { FL.status = d.status; UI.pop = ''; return changed(); }
     if (d.min != null) { FL.min = Number(d.min); UI.pop = ''; return changed(); }
-    if (d.view) { UI.view = d.view; UI.page = 0; UI.pop = ''; render(); window.scrollTo(0, 0); if (d.view === 'em') gsMaybe(); return; }
+    if (d.view) { if (d.vsort) UI.sorts.list = d.vsort; UI.view = d.view; UI.page = 0; UI.pop = ''; render(); window.scrollTo(0, 0); if (d.view === 'em') gsMaybe(); return; }
     if (d.sort) { UI.sorts[UI.view] = d.sort; UI.page = 0; render(); return; }
     if (d.page) { UI.page = Math.max(0, UI.page + Number(d.page)); render(); window.scrollTo(0, 0); return; }
     if (d.unpick) {
