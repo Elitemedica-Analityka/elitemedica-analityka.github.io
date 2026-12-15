@@ -214,6 +214,12 @@
     L.forEach(function (x) { x.wins.forEach(function (w) { var k = supKey(w), s = m[k] || (m[k] = { key: k, name: w.n, sum: 0, wins: 0, cats: {}, cs: {}, regs: {} }); s.sum += w.a || 0; s.wins++; s.cats[x.main] = (s.cats[x.main] || 0) + 1; s.cs[x.main] = (s.cs[x.main] || 0) + (w.a || 0); if (x.rid) s.regs[x.rid] = 1; }); });
     return Object.keys(m).map(function (k) { var s = m[k]; s.main = Object.keys(s.cats).sort(function (a, b) { return (s.cs[b] - s.cs[a]) || (s.cats[b] - s.cats[a]); })[0]; return s; }).sort(function (a, b) { return b.sum - a.sum; });
   }
+  // Код ЄДРПОУ постачальника в пошуку → у блоках постачальників показуємо лише його (а не всіх переможців знайдених тендерів)
+  function qSup() {
+    if (!FL.q) return null;
+    var o = null; FL.q.split(/\s+/).forEach(function (t) { t = t.replace(/\D/g, ''); if (/^\d{8,10}$/.test(t) && NAMES['e:' + t]) (o = o || {})['e:' + t] = 1; });
+    return o;
+  }
   function customers(L) {
     var m = {};
     L.forEach(function (x) { var s = m[x.okey] || (m[x.okey] = { key: x.okey, name: x.org, sum: 0, count: 0 }); s.sum += x.val; s.count++; });
@@ -562,8 +568,8 @@
 
   // Топ співпраць: найбільші пари замовник → переможець (замість діаграми потоків)
   function sankey(host, L, w, h) {
-    var m = {}, tot = 0;
-    L.forEach(function (x) { x.wins.forEach(function (wn) { if (!wn.a) return; tot += wn.a;
+    var m = {}, tot = 0, QS = !FL.sup && qSup();
+    L.forEach(function (x) { x.wins.forEach(function (wn) { if (!wn.a) return; tot += wn.a; if (QS && !QS[supKey(wn)]) return;
       var k = x.okey + '|' + supKey(wn), p = m[k] || (m[k] = { org: x.org, okey: x.okey, sup: wn.n, skey: supKey(wn), sum: 0, ids: {}, cats: {} });
       p.sum += wn.a; p.ids[x.id] = 1; p.cats[x.main] = (p.cats[x.main] || 0) + wn.a; }); });
     var P2 = Object.keys(m).map(function (k) { var p = m[k]; p.n = Object.keys(p.ids).length; p.cat = Object.keys(p.cats).sort(function (a, b) { return p.cats[b] - p.cats[a]; })[0]; return p; }).sort(function (a, b) { return b.sum - a.sum; });
@@ -608,8 +614,8 @@
   }
   function bubbles(host, L, w, h) {
     d3.select(host).selectAll('svg,.nodata').remove();
-    var sup = suppliers(L).filter(function (s) { return s.sum > 0; }).slice(0, host.id === 'bub2' ? 110 : w > 500 ? 36 : 24);
-    if (!sup.length) { host.insertAdjacentHTML('beforeend', '<div class="nodata">Переможців у вибірці ще немає</div>'); return; }
+    var QS = !FL.sup && qSup(), sup = suppliers(L).filter(function (s) { return s.sum > 0 && (!QS || QS[s.key]); }).slice(0, host.id === 'bub2' ? 110 : w > 500 ? 36 : 24);
+    if (!sup.length) { host.insertAdjacentHTML('beforeend', '<div class="nodata">' + (QS ? 'У знайдених тендерах цей постачальник не перемагав' : 'Переможців у вибірці ще немає') + '</div>'); return; }
     var pres = !!host.closest('.pres-root'), grouped = !pres && !!P.bubGroup, tot = d3.sum(sup, function (s) { return s.sum; });
     var root = grouped
       ? d3.hierarchy({ children: d3.groups(sup, function (s) { return s.main; }).map(function (g) { return { c: g[0], children: g[1].map(function (s) { return { s: s }; }) }; }) })
@@ -617,6 +623,10 @@
     root.sum(function (d) { return d.s ? d.s.sum : 0; }).sort(function (a, b) { return b.value - a.value; });
     d3.pack().size([w, h]).padding(function (d) { return grouped && d.depth === 1 ? 16 : grouped ? 12 : 6; })(root);
     if (host.id === 'bub2' && !grouped) spreadFill(root.leaves(), w, h);
+    if (QS) {   // лише постачальник із пошуку: коло за його часткою, а не на весь блок
+      var allS = d3.sum(suppliers(L), function (s) { return s.sum; }) || tot, f = Math.min(.42, Math.max(.2, Math.sqrt(tot / allS) * .42));
+      root.descendants().forEach(function (d) { d.x = w / 2 + (d.x - w / 2) * f; d.y = h / 2 + (d.y - h / 2) * f; d.r *= f; });
+    }
     var svg = d3.select(host).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).attr('class', 'bub st-drop' + (FL.sup && !pres ? ' has-sel' : ''));
     if (!calm()) svg.style('opacity', 0).transition().duration(350).style('opacity', 1);
     // краплі: прозоріша середина, насичений край, відблиск і м'яка тінь
@@ -823,11 +833,14 @@
     var sp = suppliers(L).filter(function (s) { return s.sum > 0; }), tot = sp.reduce(function (a, s) { return a + s.sum; }, 0);
     var selS = FL.sup ? sp.filter(function (s) { return s.key === FL.sup; })[0] : null;
     var tn = big ? 60 : 8, top = sp.slice(0, tn); if (selS && top.indexOf(selS) < 0) top = sp.slice(0, tn - 1).concat([selS]);
+    var QS = !FL.sup && qSup(); if (QS) top = sp.filter(function (s) { return QS[s.key]; });
     var mx = top.length ? top[0].sum : 1, t5 = sp.slice(0, 5).reduce(function (a, s) { return a + s.sum; }, 0);
     var lead = selS ? 'Вибрано: <b>' + esc(cut(orgShort(selS.name), 50)) + '</b> — ' + short(selS.sum) + ' ₴, ' + pct(selS.sum / tot) + ' суми перемог, місце ' + (sp.indexOf(selS) + 1) + ' з ' + sp.length + ' · фільтр діє на весь сайт' : sp.length ? num(sp.length) + ' ' + plural(sp.length, 'переможець', 'переможці', 'переможців') + ' · п’ять найбільших взяли <b>' + pct(t5 / tot) + '</b> суми перемог' : 'Переможців у вибірці ще немає';
+    if (QS) lead = top.length ? top.map(function (s) { return 'За кодом із пошуку: <b>' + esc(cut(orgShort(s.name), 50)) + '</b> — ' + short(s.sum) + ' ₴, ' + pct(s.sum / tot) + ' суми перемог у знайдених тендерах, місце ' + (sp.indexOf(s) + 1) + ' з ' + sp.length; }).join(' · ') :
+      'За кодом із пошуку: <b>' + esc(cut(orgShort(kName(Object.keys(QS)[0])), 50)) + '</b> — у знайдених тендерах лише брав участь, перемог немає';
     var XB = big ? '<button class="bigx" data-act="supclose" title="Закрити (Esc)" aria-label="Закрити">' + ICON.x + '</button>' : '<button class="xpb" data-act="supbig" title="Розгорнути ширше" aria-label="Розгорнути">' + ICON.expand + '</button>';
     return '<div class="card ch sup2' + (big ? ' supm" role="dialog" aria-modal="true" aria-label="Постачальники-переможці">' : ' rise" style="animation-delay:.22s">') + '<h3>Постачальники-переможці<span class="r"><span class="seg"><button data-bg="0" class="' + (P.bubGroup ? '' : 'on') + '">Разом</button><button data-bg="1" class="' + (P.bubGroup ? 'on' : '') + '">За категоріями</button></span>' + (FL.sup ? '<button class="allb" data-unpick="sup">✕ Показати всіх</button>' : '') + (big ? '' : '<button class="lnk" data-view="sup">усі →</button>') + XB + '</span></h3>' +
-      '<div class="hint">' + lead + (selS ? ' · щоб повернутися до всіх — «Показати всіх» або ще раз клік по колу' : ' · розмір кола = сума перемог, колір = основна категорія · клік — фільтр, Shift+клік — досьє') + '</div>' +
+      '<div class="hint">' + lead + (QS ? ' · щоб побачити всіх переможців, очистіть пошук' : selS ? ' · щоб повернутися до всіх — «Показати всіх» або ще раз клік по колу' : ' · розмір кола = сума перемог, колір = основна категорія · клік — фільтр, Shift+клік — досьє') + '</div>' +
       '<div class="supw"><div id="' + (big ? 'bub2' : 'bub') + '"></div><div class="stop">' + top.map(function (s) { var i = sp.indexOf(s);
         return '<button class="sr' + (FL.sup === s.key ? ' on' : '') + '" data-open-sup="' + esc(s.key) + '" title="' + esc(s.name) + ' — відкрити досьє"><span class="n">' + (i + 1) + '</span><div class="m"><b>' + esc(cut(orgShort(s.name), 48)) + '</b>' +
           '<div class="b"><i style="width:' + (s.sum / mx * 100).toFixed(1) + '%;--c:' + catColor(s.main) + '"></i></div>' +
@@ -1041,7 +1054,8 @@
         : '<div class="nodata" style="height:240px">За цими умовами замовників немає</div>') + '</section>';
   }
   function supTable() {
-    var LL = list(), R = supStats(LL), by = UI.sorts.sup;
+    var LL = list(), R = supStats(LL), by = UI.sorts.sup, QS = qSup();
+    if (QS) R = R.filter(function (s) { return QS[s.key]; });
     if (P.supGroups && P.groups.length) { var inG = {}; P.groups.forEach(function (g) { g.members.forEach(function (k) { inG[k] = 1; }); }); R = R.filter(function (s) { return !inG[s.key]; }).concat(P.groups.map(function (g) { return groupStat(g, LL); }).filter(function (s) { return s.part; })); }
     R.sort(function (a, b) { return (by === 'wins' ? b.wins - a.wins : by === 'part' ? b.part - a.part : by === 'rate' ? (b.partK ? b.winK / b.partK : -1) - (a.partK ? a.winK / a.partK : -1) : 0) || b.sum - a.sum || b.part - a.part; });
     var size = 50, pages = Math.max(1, Math.ceil(R.length / size)); UI.page = Math.min(UI.page, pages - 1);
@@ -1051,7 +1065,7 @@
         '<td>' + (s.wins ? cbar(s.cats) : '') + '</td><td class="n num">' + (s.sum ? money(s.sum) : '') + '</td><td class="n num">' + (s.wins || '') + '</td><td class="n num">' + s.part + '</td>' +
         '<td class="n num">' + (s.partK ? pct(s.winK / s.partK) : '') + '</td><td class="n num">' + savingTxt(saving(s.w)) + '</td><td class="n num">' + (Object.keys(s.regs).length || '') + '</td></tr>';
     }).join('');
-    return topbar('Постачальники') + '<section class="card tbl rise"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>' + num(R.length) + '</b> ' + plural(R.length, 'постачальник', 'постачальники', 'постачальників') + ' (переможці й учасники) · клік по рядку відкриває досьє</span>' + (P.groups.length ? '<button class="f' + (P.supGroups ? ' on' : '') + '" data-supgrp="1" title="Учасників груп показати одним рядком на групу">' + (P.supGroups ? '✓ ' : '') + 'Групами</button>' : '') + '</div>' +
+    return topbar('Постачальники') + '<section class="card tbl rise"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>' + num(R.length) + '</b> ' + plural(R.length, 'постачальник', 'постачальники', 'постачальників') + (QS ? ' · лише за кодом із пошуку' : ' (переможці й учасники)') + ' · клік по рядку відкриває досьє</span>' + (P.groups.length ? '<button class="f' + (P.supGroups ? ' on' : '') + '" data-supgrp="1" title="Учасників груп показати одним рядком на групу">' + (P.supGroups ? '✓ ' : '') + 'Групами</button>' : '') + '</div>' +
       (R.length ? '<div style="overflow:auto"><table><thead><tr><th>#</th><th>Постачальник</th><th>Категорії перемог</th>' + thS('sum', 'Сума перемог', 1) + thS('wins', 'Перемог', 1) + thS('part', 'Участей', 1) +
         thS('rate', 'Частка перемог', 1) + '<th style="text-align:right" title="Ціна переможця проти очікуваної вартості">Зниження</th><th style="text-align:right">Регіонів</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + pagerHtml(R.length, pages)
         : '<div class="nodata" style="height:240px">За цими умовами постачальників немає</div>') + '</section>';
