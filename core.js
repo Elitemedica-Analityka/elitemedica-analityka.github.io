@@ -2,7 +2,7 @@
    додаток лише завантажує готовий список, зберігає його в телефоні й фільтрує. */
 (function (root) {
   'use strict';
-  var VERSION = 'v33';
+  var VERSION = 'v34';
   var KEY = 'mt_state_v1';
   var PAGE = 1500;
 
@@ -352,11 +352,12 @@
   function validUrl(u) { return /^https:\/\/script\.google(usercontent)?\.com\/.+/.test(normUrl(u)); }
   function err(code, detail) { var e = new Error(code); e.code = code; e.detail = detail; return e; }
   function getPage(url, since) {
-    var u = url.trim() + (url.indexOf('?') >= 0 ? '&' : '?') + 'limit=' + PAGE + (since ? '&since=' + encodeURIComponent(since) : '');
+    var u = url.trim() + (url.indexOf('?') >= 0 ? '&' : '?') + 'limit=' + PAGE + (since ? '&since=' + encodeURIComponent(since) : '') + authQ();
     return api.fetch(u, { redirect: 'follow', cache: 'no-store' }).then(function (r) {
       if (!r.ok) throw err('HTTP', r.status);
       return r.json().catch(function () { throw err('NOT_JSON'); });
     }, function () { throw err('NETWORK'); }).then(function (j) {
+      authFail(j, url);
       if (!j || j.ok !== true || j.app !== 'medtender') throw err(j && j.error ? 'SERVER' : 'NOT_OURS', j && (j.message || j.error));
       return j;
     });
@@ -372,7 +373,7 @@
     // Поки скрипт не v2, щоразу забираємо весь список; після переходу на v2 — один повний раз.
     if (S.apiV !== 2) since = '';
     var tot = { added: 0, updated: 0, pages: 0 };
-    syncing = (function step(guard) {
+    syncing = authEnsure().then(function () { return (function step(guard) {
       return getPage(url, since).then(function (j) {
         tot.pages++;
         return merge(j.tenders || []).then(function (r) {
@@ -382,7 +383,7 @@
           return tot;
         });
       });
-    })(0).then(function (r) { syncing = null; return r; }, function (e) { syncing = null; throw e; });
+    })(0); }).then(function (r) { syncing = null; return r; }, function (e) { syncing = null; throw e; });
     return syncing;
   }
   // Вивантаження в Google-таблицю: скрипт сам виконує роботу, додаток лише просить запустити її зараз
@@ -395,10 +396,11 @@
     var u = url + '?action=export&key=' + encodeURIComponent(S.key || '');
     var tries = 0;
     function once() {
-      return api.fetch(u, { redirect: 'follow', cache: 'no-store' }).then(function (r) {
+      return authEnsure().then(function () { return api.fetch(u + authQ(), { redirect: 'follow', cache: 'no-store' }); }).then(function (r) {
         if (!r.ok) throw err('HTTP', r.status);
         return r.json().catch(function () { throw err('NOT_JSON'); });
       }, function () { throw err('NETWORK'); }).then(function (j) {
+        authFail(j, url);
         if (!j || j.app !== 'medtender') throw err('NOT_OURS');
         if (j.tenders) throw err('OLD_SCRIPT');
         if (!j.ok && j.error === 'BUSY') {
@@ -416,8 +418,88 @@
     }, function (e) { exporting = null; throw e; });
     return exporting;
   }
+  // ---------- Вхід через Google ----------
+  // Якщо скрипт захищено (auth.gs), він без підтвердження входу відповідає {error:'AUTH_REQUIRED', auth:{clientId}}.
+  // Тоді додаток показує кнопку «Увійти через Google», отримує від Google підписаний токен (діє 1 годину)
+  // і додає його до кожного запиту (&idt=…). Скрипт сам перевіряє підпис і пошту за своїм списком.
+  // Незахищений скрипт про вхід нічого не каже — тоді все працює як раніше.
+  var GSI_SRC = 'https://accounts.google.com/gsi/client', gsiP = null, gsiFor = '', tokWait = [], prompted = false;
+  function jwtBody(t) { try { var b = String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(root.atob(b + '==='.slice((b.length + 3) % 4))))); } catch (e) { return {}; } }
+  function tokOk() { return !!S.idt && (jwtBody(S.idt).exp || 0) * 1000 > Date.now() + 90e3; }
+  function authQ() { return tokOk() ? '&idt=' + encodeURIComponent(S.idt) : ''; }
+  function authFail(j, url) {
+    if (!j || j.app !== 'medtender' || !j.auth || !/^AUTH_/.test(j.error || '')) return;
+    S.authCid = String(j.auth.clientId || ''); S.authUrl = url;
+    if (j.error === 'AUTH_DENIED') { S.authDenied = j.email || S.authEmail || ''; S.idt = ''; save(); wipeData(); throw err('AUTH_DENIED', S.authDenied); }
+    // AUTH_INVALID: свіжий токен, а скрипт його не прийняв — це налаштування (CLIENT_ID), а не людина; без автоповторів
+    S.authBad = j.error === 'AUTH_INVALID'; S.idt = ''; save(); throw err(S.authBad ? 'AUTH_INVALID' : 'AUTH', j.message || j.error);
+  }
+  // Учасник, якого прибрали зі списку, втрачає і збережені на пристрої тендери
+  function wipeData() { ALL = []; BY = {}; S.since = ''; S.lastSync = 0; save(); dbClear(); if (api.onWipe) api.onWipe(); }
+  function loadGsi() {
+    if (gsiP) return gsiP;
+    gsiP = new Promise(function (res, rej) {
+      if (root.google && root.google.accounts && root.google.accounts.id) return res();
+      var sc = root.document.createElement('script'); sc.src = GSI_SRC; sc.async = true;
+      sc.onload = function () { res(); }; sc.onerror = function () { gsiP = null; rej(err('NETWORK')); };
+      root.document.head.appendChild(sc);
+    });
+    return gsiP;
+  }
+  function gsi() {
+    if (!S.authCid) return Promise.reject(err('AUTH'));
+    return loadGsi().then(function () {
+      var id = root.google.accounts.id;
+      if (gsiFor !== S.authCid) {
+        id.initialize({ client_id: S.authCid, callback: function (r) { if (r && r.credential) setTok(r.credential); }, auto_select: true, itp_support: true, use_fedcm_for_prompt: true, cancel_on_tap_outside: false });
+        gsiFor = S.authCid;
+      }
+      return id;
+    });
+  }
+  function setTok(t) {
+    var b = jwtBody(t);
+    S.idt = t; S.authEmail = b.email || ''; S.authDenied = ''; S.authBad = false; save();
+    var w = tokWait; tokWait = []; w.forEach(function (f) { f(t); });
+    if (api.onAuth) api.onAuth(S.authEmail);
+  }
+  // Тихий вхід: якщо людина вже входила на цьому пристрої, Google підтверджує без кліків
+  function authSilent(ms) {
+    return gsi().then(function (id) {
+      return new Promise(function (res, rej) {
+        var done = false, to = setTimeout(function () { fin(false); }, ms || 6000);
+        function fin(t) { if (done) return; done = true; clearTimeout(to); var i = tokWait.indexOf(ok); if (i >= 0) tokWait.splice(i, 1); if (t) res(t); else rej(err('AUTH')); }
+        function ok(t) { fin(t); }
+        tokWait.push(ok);
+        try { id.prompt(function (n) { if (n && ((n.isNotDisplayed && n.isNotDisplayed()) || (n.isSkippedMoment && n.isSkippedMoment()))) fin(false); }); } catch (e) { fin(false); }
+      });
+    });
+  }
+  // Перед запитом: якщо скрипт вимагає входу, а токен застарів — пробуємо оновити тихо; не вийшло — йдемо без нього
+  function authEnsure() {
+    if (!S.authCid || tokOk() || S.authDenied || S.authBad || !root.document) return Promise.resolve();
+    return authSilent(6000).then(function () {}, function () {});
+  }
+  // Кнопка «Увійти через Google» у вказаному елементі; після входу спрацьовує api.onAuth
+  function authButton(el, wide) {
+    if (!el) return;
+    gsi().then(function (id) {
+      el.innerHTML = '';
+      id.renderButton(el, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', logo_alignment: 'left', locale: 'uk', width: wide || 280 });
+      if (!prompted && !S.authDenied && !S.authBad) { prompted = true; try { id.prompt(); } catch (e) { /* ignore */ } }
+    }, function () { el.textContent = 'Не вдалося завантажити вхід Google. Перевірте інтернет і оновіть сторінку.'; });
+  }
+  function authOut() {
+    S.idt = ''; S.authEmail = ''; prompted = true; save();
+    try { if (root.google && root.google.accounts) root.google.accounts.id.disableAutoSelect(); } catch (e) { /* ignore */ }
+  }
+  function authState() { return { need: !!S.authCid, ok: tokOk(), email: S.authEmail || '', denied: S.authDenied || '', bad: !!S.authBad, url: S.authUrl || '' }; }
+
   function errText(e) {
     var c = e && e.code;
+    if (c === 'AUTH') return 'Скрипт захищено: увійдіть через Google, щоб отримати дані.';
+    if (c === 'AUTH_INVALID') return 'Скрипт не прийняв вхід Google: ' + String(e.detail || '').slice(0, 200) + ' Перевірте CLIENT_ID у властивостях скрипта — він має збігатися з ідентифікатором клієнта з Google Cloud.';
+    if (c === 'AUTH_DENIED') return 'Пошта ' + (e.detail || 'цього акаунта') + ' не має доступу. Попросіть власника додати її до списку або увійдіть іншим акаунтом.';
     if (c === 'NO_URL') return 'Вставте URL веб-додатка з Google Apps Script. Він починається з https://script.google.com/';
     if (c === 'NETWORK') return 'Немає зв’язку з Google. Перевірте інтернет і спробуйте ще раз.';
     if (c === 'HTTP' && e.detail === 404) return 'Google не знайшов скрипт за цим URL (помилка 404). Потрібен «URL веб-додатка» з вікна «Керування розгортаннями», що закінчується на /exec, а не /dev і не адреса редактора. Якщо розгортання видалено чи архівовано, створіть нове.';
@@ -575,13 +657,13 @@
   }
   function prozorroUrl(t) { return 'https://prozorro.gov.ua/tender/' + encodeURIComponent(t.tid || t.id); }
 
-  function wipe() { ALL = []; BY = {}; var url = S.url, key = S.key, starred = S.starred; S = defaults(); S.url = url; S.key = key; S.starred = starred; save(); return dbClear(); }
+  function wipe() { ALL = []; BY = {}; var url = S.url, key = S.key, starred = S.starred, cid = S.authCid, au = S.authUrl; S = defaults(); S.url = url; S.key = key; S.starred = starred; if (cid) { S.authCid = cid; S.authUrl = au; } save(); return dbClear(); }
 
   var api = {
     VERSION: VERSION, MIN_OPTS: MIN_OPTS, DEF_MIN: DEF_F.min, CATS: CATS, CAT_BY: CAT_BY, OTHER: OTHER, GROUPS: GROUPS, TYPES: TYPES,
     fetch: function (u, o) { return root.fetch(u, o); },
     get S() { return S; }, all: function () { return ALL; }, byId: function (id) { return BY[id]; },
-    init: init, save: save, sync: sync, exportNow: exportNow, normUrl: normUrl, errText: errText, validUrl: validUrl, merge: merge, wipe: wipe,
+    init: init, save: save, sync: sync, authButton: authButton, authOut: authOut, authQ: authQ, authTok: function () { return tokOk() ? S.idt : ''; }, authState: authState, onAuth: null, onWipe: null, exportNow: exportNow, normUrl: normUrl, errText: errText, validUrl: validUrl, merge: merge, wipe: wipe,
     catsOfItem: catsOfItem, info: info, statusName: statusName, statusGroup: statusGroup, typeName: typeName, regionName: regionName, regionList: regionList, typeList: typeList,
     query: query, ofWinner: ofWinner, ofOrg: ofOrg, totals: totals, fmtTotal: fmtTotal, winnerKey: winnerKey, orgKey: orgKey, sorter: sorter, facets: facets, setF: setF, resetF: resetF, activeCount: activeCount, periodRange: periodRange,
     toggleStar: toggleStar, isNew: isNew, deadline: deadline, prozorroUrl: prozorroUrl,

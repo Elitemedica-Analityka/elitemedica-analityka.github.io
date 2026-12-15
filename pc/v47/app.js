@@ -302,9 +302,10 @@
   function gsPull() {
     var u = gsUrl(); if (!u || GS.busy || GS.st === 'old') return;
     GS.busy = true;
-    F.fetch(u + '?action=groups', { redirect: 'follow', cache: 'no-store' }).then(gsJson).then(function (j) {
+    F.fetch(u + '?action=groups' + F.authQ(), { redirect: 'follow', cache: 'no-store' }).then(gsJson).then(function (j) {
       GS.busy = false;
       if (!j || j.app !== 'medtender') throw new Error('x');
+      if (/^AUTH_/.test(j.error || '')) { GS.st = 'err'; gsShow(); return; }   // вхід покаже основне оновлення
       if (j.action !== 'groups') { GS.st = 'old'; gsShow(); return; }   // скрипт ще без спільних груп
       GS.st = 'ok'; GS.t = Date.now();
       if (P.gsv == null) {                       // цей комп’ютер підключається вперше: його групи додаються до спільних
@@ -324,7 +325,7 @@
     if (GS.busy) { clearTimeout(gsT); gsT = setTimeout(gsPush, 1500); return; }
     if (P.gsv == null) { gsPull(); return; }    // спершу дізнатися, що вже є в таблиці
     GS.busy = true; GS.saving = true; gsShow();
-    F.fetch(u, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saveGroups', base: P.gsv || 0, data: gsData() }) })
+    F.fetch(u, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saveGroups', base: P.gsv || 0, data: gsData(), idt: F.authTok() }) })
       .then(gsJson).then(function (j) {
         GS.busy = false; GS.saving = false;
         if (j && j.ok && j.v) { P.gsv = j.v; P.gdirty = 0; GS.st = 'ok'; GS.t = Date.now(); saveP(); gsShow(); return; }
@@ -624,7 +625,8 @@
     }).join('') : '<div class="empty-sets">Налаштуйте фільтри й натисніть «+», щоб зберегти набір</div>';
     var S = F.S;
     var foot = (S.lastSync ? 'Оновлено ' + esc(ago(S.lastSync)) : 'Ще не оновлювалося') + ' · у базі ' + num(D.length) + ' ' + plural(D.length, 'тендер', 'тендери', 'тендерів') +
-      (UI.err ? '<span style="color:var(--crit)">' + esc(UI.err) + '</span>' : '');
+      (UI.err && !UI.auth ? '<span style="color:var(--crit)">' + esc(UI.err) + '</span>' : '') +
+      (F.authState().need && F.authState().email && !UI.auth ? '<span class="who">Ви увійшли як <b>' + esc(F.authState().email) + '</b> · <button class="lnk" data-act="authout">Вийти</button></span>' : '');
     return '<div class="brand"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div><span class="tb">TenderBase</span></div>' +
       nav + '<div class="sect">Збережені набори<button data-act="saveset" title="Зберегти поточні фільтри">+</button></div>' + sets +
       '<div class="foot"><span>' + foot + '</span><button data-act="sync"' + (UI.busy ? ' disabled' : '') + '><span class="' + (UI.busy ? 'spin' : '') + '" style="display:inline-flex">' + ICON.sync + '</span>' + (UI.busy ? 'Оновлюю…' : 'Оновити') + '</button>' +
@@ -804,6 +806,7 @@
   var mainEl, sideEl;
   function render() {
     hideTip();
+    if (UI.auth && !D.length) { app.className = ''; app.innerHTML = authView(); MAP = null; mainEl = null; gbtns(); return; }
     if (!F.S.url && !D.length) { app.className = ''; app.innerHTML = connect(); MAP = null; return; }
     if (!mainEl || !app.contains(mainEl)) {
       app.className = 'app'; app.innerHTML = '<aside class="side" id="side"></aside><main id="main"></main>';
@@ -829,6 +832,7 @@
       if (UI.view === 'fc') { var fv = document.getElementById('fcv'); if (fv) fcChart(fv, UI.fcV, fv.clientWidth, 280); }
       if (UI.view === 'em') { var em = document.getElementById('emmap'); if (em) mountMap(em, EMMAP).update(UI.emRG || {}, FL.region); var ep = document.getElementById('empie'); if (ep) emPie(ep, ep.clientWidth, ep.clientHeight); } }
     addExpand(); reCBig();
+    if (UI.auth) { mainEl.insertAdjacentHTML('afterbegin', authBar()); gbtns(); }
     if (BIG) { if (UI.view === 'over') drawBig(); else closeBig(); }
     UI.lastRender = Date.now();
     if (focus >= 0) { var q = document.getElementById(fid); if (q) { q.focus(); q.setSelectionRange(focus, focus); } }
@@ -842,7 +846,22 @@
       UI.busy = false; rebuild(); visitStore(); render(); if (UI.stack.length) renderDrawer(); gsMaybe();
       if (F.S.lastSync && before >= 0) notifyWatch(before);
       if (r && r.added) toast('Нових або змінених тендерів: ' + r.added);
-    }, function (e) { UI.busy = false; UI.err = F.errText(e); render(); });
+    }, function (e) { UI.busy = false; UI.auth = /^AUTH/.test(e && e.code || '') ? e.code : ''; UI.err = F.errText(e); render(); });
+  }
+  // ---------- вхід через Google (коли скрипт захищено) ----------
+  F.onAuth = function () { UI.auth = ''; UI.err = ''; var a = F.authState(); sync(!F.S.url && a.url ? a.url : ''); };
+  F.onWipe = function () { rebuild(); render(); };
+  function gbtns() { document.querySelectorAll('.gbtn').forEach(function (el) { if (!el.dataset.on) { el.dataset.on = '1'; F.authButton(el, +el.dataset.w || 260); } }); }
+  function authView() {
+    var a = F.authState();
+    return '<div class="connect card rise"><div class="brand" style="padding:0 0 18px"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div><span class="tb">TenderBase</span></div>' +
+      '<h2>Увійдіть, щоб побачити дані</h2><p>Доступ мають лише працівники зі списку. Увійдіть своїм Google-акаунтом — пошту перевірить ваш скрипт.</p>' +
+      '<div class="gbtn" data-w="300"></div>' + (UI.busy ? '<p class="faint" style="margin-top:12px">Завантажую дані…</p>' : '') +
+      (UI.err && UI.auth !== 'AUTH' ? '<div class="err">' + esc(UI.err) + '</div>' : '') +
+      (a.url && !F.S.url ? '<p style="margin-top:14px"><button class="lnk" data-act="authurl">Інша адреса скрипта</button></p>' : '') + '</div>';
+  }
+  function authBar() {
+    return '<div class="authbar"><span class="ab-ic">' + ICON.sig + '</span><div><b>' + (UI.auth === 'AUTH_DENIED' ? 'Немає доступу' : UI.auth === 'AUTH_INVALID' ? 'Вхід не пройшов перевірку' : 'Потрібно увійти, щоб оновити дані') + '</b><span>' + esc(UI.auth === 'AUTH' ? 'Скрипт захищено. Увійдіть своїм Google-акаунтом.' : UI.err) + '</span></div><div class="gbtn" data-w="240"></div></div>';
   }
 
   // ---------- таблиці «Замовники» й «Постачальники» (з урахуванням усіх фільтрів) ----------
@@ -2638,6 +2657,8 @@
     if (act === 'theme') { P.theme = P.theme === 'dark' ? 'light' : 'dark'; saveP(); applyTheme(); render(); }
     else if (act === 'calm') { P.calm = !P.calm; saveP(); applyTheme(); render(); toast(P.calm ? 'Анімації вимкнено' : 'Анімації увімкнено'); }
     else if (act === 'sync') sync();
+    else if (act === 'authout') { if (confirm('Вийти? Збережені на цьому комп’ютері тендери буде стерто, після входу вони завантажаться знову.')) { F.authOut(); F.wipe().then(function () { rebuild(); UI.auth = 'AUTH'; UI.err = ''; render(); }); } }
+    else if (act === 'authurl') { F.S.authCid = ''; F.S.authUrl = ''; F.save(); UI.auth = ''; UI.err = ''; render(); }
     else if (act === 'pal') openPal();
     else if (act === 'supbig') openBig();
     else if (act === 'supclose') closeBig();
@@ -2719,6 +2740,7 @@
   new ResizeObserver(function () { var w = innerWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; clearTimeout(rT); rT = setTimeout(function () { if (UI.view === 'over' && mainEl) { MAP = null; render(); } else if (CBIG) redrawIn(CBIG.card); }, 160); }).observe(document.body);
 
   F.init().then(function () {
+    var a0 = F.authState(); if (a0.need && !a0.ok && !F.S.url && a0.url) UI.auth = 'AUTH';
     rebuild(); visitStart(); if (D.length) visitStore();
     render();
     if (F.S.url) { sync(); gsPull(); }

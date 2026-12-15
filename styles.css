@@ -290,3 +290,6 @@ button[aria-current="page"] .cnt{background:#fff;color:#006AA3}
 .tag{background:var(--accent-soft)}
 .new{background:var(--lime);color:#0E1116}
 .sh-top{background:color-mix(in srgb,var(--accent) 7%,var(--bg))}
+/* вхід через Google */
+.gbtn{min-height:44px;display:flex;align-items:center}
+.authp{box-shadow:inset 0 0 0 1px color-mix(in srgb,#D4A000 45%,transparent);background:color-mix(in srgb,#D4A000 9%,var(--surface))}

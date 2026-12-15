@@ -98,19 +98,47 @@
     return true;
   }
 
+  // ---------- Вхід через Google (коли скрипт захищено) ----------
+  function isAuthErr(e) { return /^AUTH/.test(e && e.code || ''); }
+  function authMsg() {
+    if (ui.auth === 'AUTH') return 'Скрипт захищено. Увійдіть своїм Google-акаунтом — пошту перевірить ваш скрипт.';
+    return ui.authErr || '';
+  }
+  function authPage() {
+    return '<header class="top"><div><h1>Вхід</h1><p class="sync">Доступ мають лише працівники зі списку.</p></div></header><div class="narrow">' +
+      '<section class="panel"><p class="sub">' + esc(authMsg()) + '</p><div class="gbtn"></div>' + (ui.busy ? '<p class="sub" style="margin-top:12px">Завантажую тендери…</p>' : '') + '</section>' +
+      (!F.S.url ? '<div class="btns"><button class="btn ghost sm" data-act="auth-url">Інша адреса скрипта</button></div>' : '') + '</div>';
+  }
+  function authPanel() { return '<section class="panel authp"><h2>' + (ui.auth === 'AUTH_DENIED' ? 'Немає доступу' : 'Увійдіть, щоб оновити') + '</h2><p class="sub">' + esc(authMsg()) + '</p><div class="gbtn"></div></section>'; }
+  function gbtns() { app.querySelectorAll('.gbtn').forEach(function (el) { if (!el.dataset.on) { el.dataset.on = '1'; F.authButton(el, Math.min(320, (el.clientWidth || 300))); } }); }
+  function authFail(e) { ui.auth = e.code; ui.authErr = F.errText(e); }
+  F.onAuth = function () {
+    ui.auth = ''; ui.authErr = ''; ui.syncErr = '';
+    var a = F.authState();
+    if (!F.S.url && a.url) {
+      ui.busy = true; render();
+      F.sync({ url: a.url }).then(function (r) { ui.busy = false; render(); toast('Підключено. Отримано тендерів: ' + (r.added + r.updated)); },
+        function (e) { ui.busy = false; if (isAuthErr(e)) authFail(e); else ui.urlMsg = { ok: false, text: F.errText(e) }; render(); });
+    } else doSync(false);
+  };
+  F.onWipe = function () { render(); };
+
   function render() {
-    var h = '', onb = onboarding();
-    if (onb) h = onboardPage();
+    var h = '', au = !!ui.auth && !F.all().length, onb = !au && onboarding();
+    if (au) h = authPage();
+    else if (onb) h = onboardPage();
     else if (ui.tab === 'settings') h = settingsPage();
     else if (ui.views.length) h = viewPage();
     else h = listPage(ui.tab === 'star');
     // Колонка фільтрів зліва (на широкому екрані) малюється заново разом зі списком: не даємо їй стрибати вгору
     var side = app.querySelector('.side'), sideTop = side ? side.scrollTop : 0;
     if (!(ui.keepSearch && keepSearchBar(h))) app.innerHTML = h;
-    app.className = onb || ui.tab === 'settings' ? 'is-settings' : 'is-list';
-    tabsEl.style.display = onb ? 'none' : '';
+    app.className = onb || au || ui.tab === 'settings' ? 'is-settings' : 'is-list';
+    tabsEl.style.display = onb || au ? 'none' : '';
     if (sideTop) { var side2 = app.querySelector('.side'); if (side2) side2.scrollTop = sideTop; }
-    if (!onb) renderTabs();
+    if (ui.auth && !au && !app.querySelector('.authp')) { var hd = app.querySelector('header.top'); if (hd) hd.insertAdjacentHTML('afterend', '<div class="narrow">' + authPanel() + '</div>'); }
+    if (ui.auth) gbtns();
+    if (!onb && !au) renderTabs();
   }
   function renderTabs() {
     var n = Object.keys(F.S.starred).length;
@@ -340,6 +368,8 @@
     var h = '<header class="top"><div><h1>Налаштування</h1></div></header><div class="narrow">';
     h += '<section class="panel"><h2>Google-скрипт</h2><p class="sub">Вставте «URL веб-додатка», який Google показав після розгортання скрипта (або який надав адміністратор).</p>' +
       urlForm(S.url ? 'Зберегти' : 'Підключити');
+    var au = F.authState();
+    if (au.need && au.email) h += '<p class="sub" style="margin-top:12px">Ви увійшли як <b>' + esc(au.email) + '</b>.</p><div class="btns"><button class="btn ghost sm" data-act="auth-out">Вийти</button></div>';
     if (S.url) {
       h += '<dl class="stat">' +
         '<div><dt>У додатку</dt><dd>' + F.all().length + ' ' + F.plural(F.all().length, 'тендер', 'тендери', 'тендерів') + '</dd></div>' +
@@ -393,7 +423,7 @@
       ui.busy = false;
       if (!silent || r.added) toast(r.added ? 'Нових тендерів: ' + r.added : r.updated ? 'Оновлено тендерів: ' + r.updated : 'Нових тендерів немає');
       render(); if (ui.sheet) renderSheet();
-    }, function (e) { ui.busy = false; ui.syncErr = (silent && e && e.code === 'NETWORK') ? '' : F.errText(e); render(); });
+    }, function (e) { ui.busy = false; if (isAuthErr(e)) { authFail(e); ui.syncErr = ''; } else ui.syncErr = (silent && e && e.code === 'NETWORK') ? '' : F.errText(e); render(); });
   }
   function refreshHead() {
     var s = document.getElementById('syncline'); if (s) s.innerHTML = syncLine();
@@ -407,6 +437,8 @@
     switch (a) {
       case 'tab': ui.tab = el.getAttribute('data-tab'); ui.views = []; ui.shown = STEP; ui.urlMsg = null; ui.urlDraft = null; ui.sheet = null; renderSheet(); render(); window.scrollTo(0, 0); break;
       case 'sync': doSync(false); break;
+      case 'auth-url': F.S.authCid = ''; F.S.authUrl = ''; F.save(); ui.auth = ''; ui.authErr = ''; render(); break;
+      case 'auth-out': if (confirm('Вийти? Збережені на телефоні тендери буде стерто, після входу вони завантажаться знову.')) { F.authOut(); F.wipe().then(function () { ui.auth = 'AUTH'; ui.tab = 'list'; render(); }); } break;
       case 'skip-install': ui.skipInstall = true; try { window.localStorage.setItem(ONB_KEY, '1'); } catch (e) { /* ignore */ } render(); window.scrollTo(0, 0); break;
       case 'show-install': ui.skipInstall = false; try { window.localStorage.removeItem(ONB_KEY); } catch (e) { /* ignore */ } render(); window.scrollTo(0, 0); break;
       case 'cat': {
@@ -502,7 +534,7 @@
       ui.urlMsg = { ok: true, text: 'Підключено. Отримано тендерів: ' + (r.added + r.updated) + '.' + (r.added + r.updated ? '' : ' Скрипт ще збирає перші дані, загляньте за пів години.') };
       render();
       if (wasOnb) toast('Підключено. Отримано тендерів: ' + (r.added + r.updated));
-    }, function (e) { ui.busy = false; ui.urlMsg = { ok: false, text: F.errText(e) }; render(); });
+    }, function (e) { ui.busy = false; if (isAuthErr(e)) { authFail(e); ui.urlMsg = null; } else ui.urlMsg = { ok: false, text: F.errText(e) }; render(); });
   });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && ui.sheet) { ui.sheet = null; renderSheet(); } });
   window.addEventListener('popstate', function () { if (ui.sheet) { ui.sheet = null; renderSheet(); } });
@@ -519,6 +551,7 @@
   setInterval(function () { if (document.visibilityState === 'visible') doSync(true); }, 10 * 60e3);
 
   F.init().then(function () {
+    var a0 = F.authState(); if (a0.need && !a0.ok && !F.S.url && a0.url) ui.auth = 'AUTH';
     render();
     if (F.S.url) doSync(true);
   });
