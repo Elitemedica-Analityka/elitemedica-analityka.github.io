@@ -865,3 +865,10 @@ main{background:radial-gradient(1100px 300px at 78% -120px,color-mix(in oklab,va
 @media (prefers-reduced-motion:reduce){.gh *,.gw{animation:none!important}.gw-sp .ln{stroke-dashoffset:0}}
 @media (max-width:1180px){.gh-cards{transform:scale(.82);transform-origin:left top;margin-bottom:-50px}}
 @media (max-width:980px){.gate{grid-template-columns:1fr}.gh{padding:28px 28px 24px;min-height:auto}.gh-cards,.gh-foot{display:none}.gh-copy{margin-top:56px}.gs{padding:36px 24px}}
+/* v50: «Аналізуємо» — випадний список груп */
+.card.emsel{overflow:visible;position:relative;z-index:6}
+.emsel .emdd{font-weight:550;color:var(--accent-ink)} .emsel .emdd b{color:var(--accent-ink);font-weight:700}
+.emsel .emdd svg{margin-left:2px}
+.pop.emgp{min-width:250px;padding:6px}
+.pop.emgp .pt{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3);padding:6px 10px 4px}
+.pop.emgp .opt.on{background:var(--accent-soft);color:var(--accent-ink)}
