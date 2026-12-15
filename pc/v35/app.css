@@ -709,3 +709,16 @@ html.noscroll{overflow:hidden}
 .card.bigm>[id]:last-child,.card.bigm>.mapw:last-child{overflow:hidden}
 .bigm .emm{align-items:end}
 .gtag+.sm{margin-left:5px}
+
+/* Контрагенти: діаграма «участі й перемоги в замовників» */
+.cbs{display:flex;flex-direction:column;margin-top:6px}
+.cb{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(60px,1fr) 52px 70px;align-items:center;gap:10px;padding:4px 2px;border-bottom:1px solid var(--line);font-size:12.5px}
+.cb:last-child{border-bottom:0}
+.cb .nm{display:flex;flex-direction:column;min-width:0;text-align:left;font-weight:550;color:var(--ink)} .cb .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb .nm small{font-size:11px;color:var(--ink3);font-weight:400} .cb .nm:hover span{color:var(--accent-ink);text-decoration:underline}
+.cbt{display:block;height:16px;border-radius:5px;background:var(--line);overflow:hidden;width:100%}
+.cbt i{display:block;height:100%;background:color-mix(in srgb,var(--accent) 30%,transparent);border-radius:5px;overflow:hidden;transition:filter .15s}
+.cbt u{display:block;height:100%;background:var(--accent)}
+.cbt:hover i{filter:brightness(.92) saturate(1.2)}
+.cb .cn2{text-align:right;color:var(--ink3)} .cb .cn2 b{color:var(--ink2);font-weight:650} .cb .cn2 b.good{color:var(--good)}
+.cb .s2{text-align:right;font-weight:600;color:var(--ink2)}

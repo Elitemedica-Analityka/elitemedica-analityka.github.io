@@ -436,13 +436,17 @@
   }
 
   var MAP = null;
-  function mountMap(host) {
+  // opt (необов’язково): val(v) — число для кольору, lab(v) — підпис на карті, tip(v) — рядки підказки
+  function mountMap(host, opt) {
+    opt = opt || {};
+    var VAL = opt.val || function (v) { return v.sum; }, LAB = opt.lab || function (v) { return short(v.sum); };
+    var TIP = opt.tip || function (v) { return '<span>' + money(v.sum) + '</span><span class="m">' + tn(v.count) + '</span>'; };
     var M = window.UA_MAP, vb = M.viewBox.split(' ').map(Number);
     var svg = d3.select(host).append('svg').attr('viewBox', M.viewBox).attr('class', 'uamap').attr('role', 'img').attr('aria-label', 'Карта України: сума тендерів за областями');
     function zk(b) { return Math.min(5, 0.55 / Math.max(b.width / vb[2], b.height / vb[3])); }
     var g = svg.append('g'), lab = g.append('g').attr('class', 'labels'), values = {}, cur = null;
     var paths = g.insert('g', '.labels').selectAll('path').data(M.locations).enter().append('path').attr('class', 'reg').attr('d', function (d) { return d.path; })
-      .on('mousemove', function (ev, d) { var v = values[d.id]; showTip('<b>' + esc(REG_NAME[d.id]) + '</b>' + (v ? '<span>' + money(v.sum) + '</span><span class="m">' + tn(v.count) + '</span>' : '<span class="m">Тендерів немає</span>') + '<span class="h">' + (cur === d.id ? 'Клік — показати всю Україну' : 'Клік — показати лише цю область') + '</span>', ev); })
+      .on('mousemove', function (ev, d) { var v = values[d.id]; showTip('<b>' + esc(REG_NAME[d.id]) + '</b>' + (v && VAL(v) ? TIP(v) : '<span class="m">Тендерів немає</span>') + '<span class="h">' + (cur === d.id ? 'Клік — показати всю Україну' : 'Клік — показати лише цю область') + '</span>', ev); })
       .on('mouseleave', hideTip)
       .on('click', function (ev, d) { hideTip(); var name = REG_NAME[d.id]; FL.region = FL.region === name ? '' : (d.id === 'crimea' ? 'АР Крим' : name); changed(); });
     function zoom(id) {
@@ -454,16 +458,16 @@
     }
     function update(vals, selName) {
       values = vals;
-      var max = 0; Object.keys(vals).forEach(function (k) { if (vals[k].sum > max) max = vals[k].sum; });
-      paths.style('fill', function (d) { var v = vals[d.id]; if (!v || !v.sum) return 'var(--q0)'; return 'var(--q' + Math.min(6, 1 + Math.floor(Math.sqrt(v.sum / max) * 6)) + ')'; });
+      var max = 0; Object.keys(vals).forEach(function (k) { if (VAL(vals[k]) > max) max = VAL(vals[k]); });
+      paths.style('fill', function (d) { var v = vals[d.id]; if (!v || !VAL(v)) return 'var(--q0)'; return 'var(--q' + Math.min(6, 1 + Math.floor(Math.sqrt(VAL(v) / max) * 6)) + ')'; });
       var id = selName ? REG_ID[selName] : null;
       lab.selectAll('*').remove();
-      var top = id ? [id] : Object.keys(vals).filter(function (k) { return k !== 'crimea'; }).sort(function (a, b) { return vals[b].sum - vals[a].sum; }).slice(0, 4);
+      var top = id ? [id] : Object.keys(vals).filter(function (k) { return k !== 'crimea'; }).sort(function (a, b) { return VAL(vals[b]) - VAL(vals[a]); }).slice(0, 4);
       top.forEach(function (rid) {
         var p = paths.filter(function (d) { return d.id === rid; }).node(); if (!p || !vals[rid]) return; var b = p.getBBox();
         var cx = b.x + b.width / 2, cy = b.y + b.height / 2; if (rid === 'kyiv-city' && !id) { cx += 40; cy -= 26; }
         var t = lab.append('g').attr('transform', 'translate(' + cx + ',' + cy + ')' + (id ? ' scale(' + (1.5 / zk(b)) + ')' : ''));
-        t.append('text').attr('class', 'l1').attr('text-anchor', 'middle').attr('dy', -6).text(short(vals[rid].sum));
+        t.append('text').attr('class', 'l1').attr('text-anchor', 'middle').attr('dy', -6).text(LAB(vals[rid]));
         t.append('text').attr('class', 'l2').attr('text-anchor', 'middle').attr('dy', 18).text(REG_NAME[rid].replace(' обл.', '').replace('м. ', ''));
       });
       zoom(id);
@@ -818,7 +822,8 @@
     } else { MAP = null; dropCBig(); mainEl.innerHTML = UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'my' ? myView() : UI.view === 'em' ? emView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
       if (UI.view === 'comp') { var sc = document.getElementById('scat'); if (sc) scatter(sc, list(), sc.clientWidth, 330); }
       if (UI.view === 'price') { var ps = document.getElementById('pstrip'); if (ps) strip(ps, UI.pR || [], UI.pM, ps.clientWidth, 300); }
-      if (UI.view === 'fc') { var fv = document.getElementById('fcv'); if (fv) fcChart(fv, UI.fcV, fv.clientWidth, 280); } }
+      if (UI.view === 'fc') { var fv = document.getElementById('fcv'); if (fv) fcChart(fv, UI.fcV, fv.clientWidth, 280); }
+      if (UI.view === 'em') { var em = document.getElementById('emmap'); if (em) mountMap(em, EMMAP).update(UI.emRG || {}, FL.region); } }
     addExpand(); reCBig();
     if (BIG) { if (UI.view === 'over') drawBig(); else closeBig(); }
     UI.lastRender = Date.now();
@@ -1224,6 +1229,12 @@
 
   // ---------- конкуренти ----------
 
+  // карта на вкладці «Контрагенти»: колір — кількість участей вибраних, у підказці — участі, перемоги, сума перемог, замовники
+  var EMMAP = {
+    val: function (v) { return v.n; },
+    lab: function (v) { return v.n + ' ' + plural(v.n, 'участь', 'участі', 'участей'); },
+    tip: function (v) { var o = Object.keys(v.orgs).length; return '<span>' + v.n + ' ' + plural(v.n, 'участь', 'участі', 'участей') + ' · ' + v.won + ' ' + plural(v.won, 'перемога', 'перемоги', 'перемог') + '</span>' + (v.sum ? '<span>' + money(v.sum) + ' — сума перемог</span>' : '') + '<span class="m">' + o + ' ' + plural(o, 'замовник', 'замовники', 'замовників') + '</span>'; }
+  };
   // ---------- вкладка «Контрагенти» (мої контрагенти, список «ЕМ») ----------
   function allGroups() { return P.groups; }
   // кого аналізуємо: окремо вибрані → група → усі мої
@@ -1237,13 +1248,14 @@
     var MY = myKeys(), S = emSel(), sel = S.keys, L = list(), R = {};
     supStats(L).forEach(function (s) { R[s.key] = s; });
     var part = L.filter(function (x) { return x.pk.some(function (k) { return sel[k]; }); });
-    var C = {}, OWN = {}, CU = {}, BEAT = {}, CT = {}, last = {}, wonT = 0, sumWon = 0, fin = 0, finW = 0, regs = {};
+    var C = {}, OWN = {}, CU = {}, BEAT = {}, CT = {}, RG = {}, last = {}, wonT = 0, sumWon = 0, fin = 0, finW = 0, regs = {};
     L.forEach(function (x) { x.pk.forEach(function (k) { if (MY[k] && (!last[k] || x.pub > last[k])) last[k] = x.pub; }); });
     part.forEach(function (x) {
       var ours = x.wins.filter(function (w) { return sel[w.k]; }), won = ours.length > 0, os = ours.reduce(function (a, w) { return a + w.a; }, 0);
       if (won) { wonT++; sumWon += os; }
       if (x.g === 'done' && x.ppl.length) { fin++; if (won) finW++; }
       if (x.rid) regs[x.rid] = 1;
+      if (x.rid) { var rg = RG[x.rid] || (RG[x.rid] = { n: 0, won: 0, sum: 0, orgs: {} }); rg.n++; rg.orgs[x.okey] = 1; if (won) { rg.won++; rg.sum += os; } }
       var wk = {}; x.wins.forEach(function (w) { wk[w.k] = (wk[w.k] || 0) + w.a; });
       x.pk.forEach(function (k) {
         if (sel[k]) return;
@@ -1307,6 +1319,16 @@
       (myq ? '<div class="addres">' + (found.length ? found.map(function (k) { return '<button class="f" data-myadd="' + esc(k) + '">+ ' + esc(cut(orgShort(kName(k)), 50)) + (edr(k) ? ' <span class="faint">' + esc(edr(k)) + '</span>' : '') + '</button>'; }).join('') : '<span class="faint sm">У базі не знайдено' + (myq.length < 2 ? ' — введіть щонайменше 2 символи' : '') + '</span>') + '</div>' : '') +
       '<div style="overflow:auto"><table><thead><tr><th></th><th>Контрагент</th><th style="text-align:right">Участей</th><th style="text-align:right">Перемог</th><th style="text-align:right">Сума перемог</th><th style="text-align:right" title="Виграно із завершених торгів з відомими учасниками">Частка перемог</th><th style="text-align:right">Замовників</th><th style="text-align:right">Остання участь</th><th></th></tr></thead><tbody>' + rowsH + '</tbody></table></div></section>';
     if (!part.length) return h + '<section class="card nodata rise" style="height:200px;margin-top:12px">За поточними фільтрами торгів з участю «' + esc(S.label) + '» немає. Спробуйте період «Увесь час».</section>' + groupsCard();
+    // карта й діаграма по вибірці: де й у кого брали участь
+    var cmx2 = cust.length ? cust[0].n : 1;
+    h += '<section class="grid"><div class="card ch rise"><h3>Карта<span class="r">' + (FL.region ? 'клік по області — назад до всієї України' : Object.keys(RG).length + ' обл. · клік по області фільтрує все') + '</span></h3><div class="hint">Торги з участю «' + esc(S.label) + '» за областями · насиченість кольору = кількість участей</div>' +
+      '<div class="mapw" id="emmap"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
+      '<div class="card ch rise"><h3>Діаграма: участі й перемоги в замовників<span class="r">клік по смузі — ці торги</span></h3><div class="hint"><span class="lg p"></span>участей <span class="lg w"></span>перемог · праворуч — сума перемог</div><div class="cbs">' +
+      cust.slice(0, 25).map(function (o) {
+        return '<div class="cb"><button class="nm" data-open-org="' + esc(o.k) + '" title="' + esc(o.name) + ' — досьє замовника"><span>' + esc(cut(orgShort(o.name), 60)) + '</span><small>' + esc(o.reg || '') + '</small></button>' +
+          '<button class="cbt" data-tlo="' + esc(o.k) + '" title="Торги цього замовника з нашою участю: участей ' + o.n + ', перемог ' + o.won + '"><i style="width:' + Math.max(2, o.n / cmx2 * 100).toFixed(1) + '%"><u style="width:' + (o.won / o.n * 100).toFixed(1) + '%"></u></i></button>' +
+          '<span class="num cn2"><b>' + o.n + '</b> · <b class="' + (o.won ? 'good' : 'faint') + '">' + o.won + '</b></span><span class="num s2">' + (o.sum ? short(o.sum) + ' ₴' : '') + '</span></div>';
+      }).join('') + (cust.length > 25 ? '<div class="faint sm" style="padding:6px 2px">Ще ' + (cust.length - 25) + ' замовників</div>' : '') + '</div></div></section>';
     // з ким заходили в торги / до кого ходили
     var mx = comp.length ? comp[0].n : 1;
     h += '<section class="grid g2"><div class="card ch rise"><h3>З ким заходили в одні торги<span class="r">клік по числу — ці торги</span></h3><div class="hint">Рахунок — у скількох із цих торгів виграли ми : виграв він · <span class="gtag my">' + MYL + '</span> — ваш контрагент</div>' + (comp.length ? '' : '<div class="nodata">Інших учасників у цих торгах немає</div>') + '<div class="emr">' +
@@ -1315,7 +1337,7 @@
           '<span class="bar"><i style="width:' + (c.n / mx * 100).toFixed(1) + '%"></i></span><button class="cnt num" data-tlc="' + esc(c.k) + '" title="Спільні торги">' + c.n + '</button>' +
           '<span class="sc num"><b class="' + (c.us > c.them ? 'good' : '') + '">' + c.us + '</b>:<b class="' + (c.them > c.us ? 'bad' : '') + '">' + c.them + '</b></span></div>';
       }).join('') + (comp.length > 25 ? '<div class="faint sm" style="padding:6px 2px">Ще ' + (comp.length - 25) + ' учасників</div>' : '') + '</div></div>' +
-      '<div class="card ch rise"><h3>До кого ходили<span class="r">замовники · клік по числу — ці торги</span></h3><div class="hint">Участей · перемог · сума перемог</div><div class="emr">' +
+      '<div class="card ch rise"><h3>Постачальники<span class="r">замовники, до яких ходили · клік по числу — ці торги</span></h3><div class="hint">Участей · перемог · сума перемог</div><div class="emr">' +
       cust.slice(0, 25).map(function (o) {
         return '<div class="er cu"><button class="nm" data-open-org="' + esc(o.k) + '">' + esc(cut(orgShort(o.name), 52)) + '<small>' + esc(o.reg || '') + '</small></button><button class="cnt num" data-tlo="' + esc(o.k) + '" title="Торги цього замовника з нашою участю">' + o.n + '</button>' +
           '<span class="num w2">' + (o.won ? '<b class="good">' + o.won + '</b>' : '<span class="faint">0</span>') + '</span><span class="num s2">' + (o.sum ? short(o.sum) + ' ₴' : '') + '</span></div>';
@@ -1329,7 +1351,7 @@
       (own.length ? '<div class="emr">' + own.slice(0, 15).map(function (p, i) {
         return '<div class="er"><span class="nm2">' + esc(cut(orgShort(kName(p.a)), 30)) + ' <i>+</i> ' + esc(cut(orgShort(kName(p.b)), 30)) + '</span><button class="cnt num" data-tlp="' + i + '">' + p.n + '</button></div>';
       }).join('') + '</div>' : '<div class="nodata">Ваші контрагенти разом в одних торгах не траплялися</div>') + '</div></section>';
-    UI.emOwn = own; UI.emC = C; UI.emCU = CU; UI.emB = BEAT; UI.emSelKeys = sel; UI.emLabel = S.label;
+    UI.emRG = RG; UI.emOwn = own; UI.emC = C; UI.emCU = CU; UI.emB = BEAT; UI.emSelKeys = sel; UI.emLabel = S.label;
     // категорії й помісячно
     var cts = Object.keys(CT).map(function (c) { return CT[c]; }).sort(function (a, b) { return b.n - a.n; }), cmx = cts.length ? cts[0].n : 1;
     var now = new Date(), months = [], mk = {};
