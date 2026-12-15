@@ -386,11 +386,26 @@
     var was = TEAM.assign[key];
     if (email) TEAM.assign[key] = { m: email, n: name, at: Date.now(), by: F.authState().email || '' }; else delete TEAM.assign[key];
     teamShow();
-    F.fetch(u, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saveTeam', org: key, name: name, m: email, idt: F.authTok() }) })
-      .then(gsJson).then(function (j) {
-        if (!j || !j.ok || j.action !== 'team') throw new Error(j && j.message || '');
-        teamAdopt(j); toast(email ? 'Закріплено за: ' + mgrName(email) : 'Менеджера знято');
-      }).catch(function (e) { if (was) TEAM.assign[key] = was; else delete TEAM.assign[key]; teamShow(); toast('Не вдалося зберегти менеджера' + (e && e.message ? ': ' + e.message : '. Перевірте зв’язок і спробуйте ще раз.')); });
+    function undo() { if (was) TEAM.assign[key] = was; else delete TEAM.assign[key]; teamShow(); }
+    function post() {   // для скрипта, який ще не вміє зберігати через GET
+      return F.fetch(u + '?action=saveTeam' + F.authQ(), { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saveTeam', org: key, name: name, m: email, idt: F.authTok() }) }).then(gsJson)
+        .then(function (j) { if (j && /^AUTH/.test(j.error || '') && F.authTok()) throw new Error('у Google-скрипті старий файл auth — оновіть його з репозиторію (server/auth.gs) і розгорніть нову версію'); return j; });
+    }
+    // спершу оновлюємо вхід (годинний токен Google міг минути), потім зберігаємо звичайним GET-запитом:
+    // POST до Google-скрипта може загубити вміст, коли в браузері кілька Google-акаунтів
+    (F.authReady ? F.authReady() : Promise.resolve()).then(function () {
+      if (F.authState().need && !F.authTok()) { var er = new Error('AUTH'); er.auth = 'AUTH'; throw er; }
+      return F.fetch(u + '?action=saveTeam&limit=1&org=' + encodeURIComponent(key) + '&name=' + encodeURIComponent(String(name || '').slice(0, 200)) + '&m=' + encodeURIComponent(email || '') + F.authQ(), { redirect: 'follow', cache: 'no-store' }).then(gsJson)
+        .then(function (j) { return j && j.app === 'medtender' && !j.error && j.action !== 'team' ? post() : j; });
+    }).then(function (j) {
+      if (j && /^AUTH/.test(j.error || '')) { var er = new Error(j.message || ''); er.auth = j.error; throw er; }
+      if (!j || !j.ok || j.action !== 'team') throw new Error(j && j.message || '');
+      teamAdopt(j); toast(email ? 'Закріплено за: ' + mgrName(email) : 'Менеджера знято');
+    }).catch(function (e) {
+      undo();
+      if (e && e.auth) { UI.auth = e.auth === 'AUTH_DENIED' ? 'AUTH_DENIED' : 'AUTH'; UI.err = e.message && e.message !== 'AUTH' ? e.message : 'Вхід застарів — увійдіть через Google ще раз, і зміна збережеться наступного разу.'; render(); return; }
+      toast('Не вдалося зберегти менеджера' + (e && e.message ? ': ' + e.message : '. Перевірте зв’язок і спробуйте ще раз.'));
+    });
   }
   function mgrName(email) { var m = TEAM.managers.filter(function (x) { return x.email === email; })[0]; return m ? m.name : email; }
   function meMgr() { var e = String(F.authState().email || '').toLowerCase(); return e ? TEAM.managers.filter(function (m) { return m.email === e; })[0] || null : null; }

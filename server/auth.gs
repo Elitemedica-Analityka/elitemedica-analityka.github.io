@@ -36,6 +36,7 @@ function doGet(e) {
   if (!who.ok) return authOut_(who);
   if (p.action === 'login') return authLogin_(who, p.idt);
   if (p.action === 'team') return authJson_(teamGet_(who));
+  if (p.action === 'saveTeam') return authJson_(teamSave_(who, p));   // через GET: POST може загубити вміст при кількох акаунтах Google
   return doGetMain_(e);
 }
 
@@ -52,6 +53,7 @@ function authLogin_(who, idt) {
 function doPost(e) {
   var idt = '', body = {};
   try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}') || {}; idt = body.idt || ''; } catch (err) { /* не JSON */ }
+  if (!idt && e && e.parameter && e.parameter.idt) idt = e.parameter.idt;   // запасний шлях: пропуск в адресі
   var who = authCheck_(idt);
   if (!who.ok) return authOut_(who);
   if (body.action === 'saveTeam') return authJson_(teamSave_(who, body));
