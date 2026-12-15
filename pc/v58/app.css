@@ -883,3 +883,13 @@ main{background:radial-gradient(1100px 300px at 78% -120px,color-mix(in oklab,va
 .tops .tl{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--accent-ink);background:var(--accent-soft);font-size:13px;font-weight:700;transition:background .15s}
 .tops .tl:hover{background:color-mix(in oklab,var(--accent) 22%,transparent)}
 .tops .lnk.more{margin:8px 4px 4px}
+
+/* v58: менеджери клінік */
+.ds-mgr select.mgrsel{min-width:240px} .ds-mgr select.mgrsel.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+details.mgrg{border-top:1px solid var(--line)} details.mgrg:first-of-type{border-top:0}
+details.mgrg>summary{display:flex;align-items:baseline;gap:10px;padding:11px 6px;cursor:pointer;list-style:none;font-size:13.5px}
+details.mgrg>summary::-webkit-details-marker{display:none}
+details.mgrg>summary::before{content:'›';display:inline-block;width:10px;color:var(--ink3);transition:transform .15s}
+details.mgrg[open]>summary::before{transform:rotate(90deg)}
+details.mgrg>summary .faint{font-size:12px}
+details.mgrg .mrows{padding:0 0 8px 16px}

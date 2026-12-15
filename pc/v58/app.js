@@ -333,7 +333,7 @@
         throw new Error('x');
       }).catch(function () { GS.busy = false; GS.saving = false; GS.st = 'err'; gsShow(); });
   }
-  function gsMaybe() { if (Date.now() - GS.t > 60000) gsPull(); }
+  function gsMaybe() { if (Date.now() - GS.t > 60000) gsPull(); teamPull(); }
   function gsBadge() {
     var t, c;
     if (!gsUrl()) { t = 'Лише на цьому комп’ютері: сайт не підключено до Google-скрипта'; c = 'loc'; }
@@ -345,6 +345,86 @@
     return '<span class="gsb ' + c + '" id="gsb" title="Групи й список «' + MYL + '» зберігаються в Google-таблиці (аркуш «Групи»), тож у всіх співробітників однакові">' + esc(t) + '</span>';
   }
   function gsShow() { var el = document.getElementById('gsb'); if (el) el.outerHTML = gsBadge(); }
+
+  // ---------- менеджери клінік: хто відповідальний за замовника (спільне, аркуші «Менеджери» й «Закріплення клінік») ----------
+  var TEAM = { st: '', managers: [], assign: {}, t: 0, busy: false };   // st: '' — ще не питали, ok, old — скрипт без цієї функції, err
+  function teamPull(force) {
+    var u = gsUrl(); if (!u || TEAM.busy || TEAM.st === 'old') return;
+    if (!force && Date.now() - TEAM.t < 60000) return;
+    TEAM.busy = true;
+    F.fetch(u + '?action=team&limit=1' + F.authQ(), { redirect: 'follow', cache: 'no-store' }).then(gsJson).then(function (j) {
+      TEAM.busy = false;
+      if (!j || j.app !== 'medtender') throw new Error('x');
+      if (/^AUTH_/.test(j.error || '')) { TEAM.st = 'err'; return; }
+      if (j.action !== 'team') { TEAM.st = 'old'; teamShow(); return; }
+      teamAdopt(j);
+    }).catch(function () { TEAM.busy = false; if (TEAM.st !== 'ok') TEAM.st = 'err'; teamShow(); });
+  }
+  function teamAdopt(j) { TEAM.st = 'ok'; TEAM.t = Date.now(); TEAM.managers = j.managers || []; TEAM.assign = j.assign || {}; teamShow(); }
+  function teamShow() {
+    if (UI.view === 'my' && mainEl && !document.querySelector('.mgrsel:focus')) render();
+    var top = UI.stack[UI.stack.length - 1]; if (top && (top.k === 'org' || top.k === 't')) renderDrawer();
+  }
+  function teamSet(key, name, email) {
+    var u = gsUrl(); if (!u) return;
+    var was = TEAM.assign[key];
+    if (email) TEAM.assign[key] = { m: email, n: name, at: Date.now(), by: F.authState().email || '' }; else delete TEAM.assign[key];
+    teamShow();
+    F.fetch(u, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saveTeam', org: key, name: name, m: email, idt: F.authTok() }) })
+      .then(gsJson).then(function (j) {
+        if (!j || !j.ok || j.action !== 'team') throw new Error(j && j.message || '');
+        teamAdopt(j); toast(email ? 'Закріплено за: ' + mgrName(email) : 'Менеджера знято');
+      }).catch(function (e) { if (was) TEAM.assign[key] = was; else delete TEAM.assign[key]; teamShow(); toast('Не вдалося зберегти менеджера' + (e && e.message ? ': ' + e.message : '. Перевірте зв’язок і спробуйте ще раз.')); });
+  }
+  function mgrName(email) { var m = TEAM.managers.filter(function (x) { return x.email === email; })[0]; return m ? m.name : email; }
+  function meMgr() { var e = String(F.authState().email || '').toLowerCase(); return e ? TEAM.managers.filter(function (m) { return m.email === e; })[0] || null : null; }
+  // Поле «Менеджер» у досьє замовника
+  function teamRow(key, name) {
+    if (!gsUrl()) return '';
+    var lab = '<span class="faint">Менеджер:</span>';
+    if (TEAM.st === 'old') return '<div class="ds-grp ds-mgr">' + lab + '<span class="faint sm">щоб призначати менеджерів, оновіть файл auth у Google-скрипті</span></div>';
+    if (TEAM.st !== 'ok') return '<div class="ds-grp ds-mgr">' + lab + '<span class="faint sm">' + (TEAM.st === 'err' ? 'немає зв’язку з Google-таблицею' : 'завантажую…') + '</span></div>';
+    var a = TEAM.assign[key], cur = a ? a.m : '', opts = TEAM.managers.slice();
+    if (!opts.length) return '<div class="ds-grp ds-mgr">' + lab + '<span class="faint sm">список порожній — впишіть менеджерів в аркуш «Менеджери» таблиці «Медтендери»</span></div>';
+    if (cur && !opts.some(function (m) { return m.email === cur; })) opts.push({ email: cur, name: cur });
+    return '<div class="ds-grp ds-mgr">' + lab + '<select class="f mgrsel' + (cur ? ' on' : '') + '" data-mgr="' + esc(key) + '" data-mgrn="' + esc(name) + '"><option value="">— не призначено —</option>' +
+      opts.map(function (m) { return '<option value="' + esc(m.email) + '"' + (m.email === cur ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('') + '</select>' +
+      (a && a.by ? '<span class="faint sm">призначено ' + (a.at ? dfull(a.at) + ' · ' : '') + esc(a.by) + '</span>' : '') + '</div>';
+  }
+  // Клініки менеджера: відкриті тендери (з найближчим строком) — першими, далі за датою останнього тендеру
+  function clinicRows(keys) {
+    var by = {}; D.forEach(function (x) { if (keys[x.okey]) (by[x.okey] = by[x.okey] || []).push(x); });
+    var y0 = Date.now() - 365 * 864e5;
+    var rows = Object.keys(keys).map(function (k) {
+      var L = by[k] || [], open = L.filter(function (x) { return x.g === 'open'; }), ends = open.map(function (x) { return x.end; }).filter(function (v) { return v > 0; }).sort(function (a, b) { return a - b; });
+      var last = L.reduce(function (m, x) { return Math.max(m, x.pub || 0); }, 0), sum = L.filter(function (x) { return x.pub >= y0; }).reduce(function (s, x) { return s + (x.val || 0); }, 0);
+      return { k: k, name: L[0] ? L[0].org : TEAM.assign[k] && TEAM.assign[k].n || k, reg: L[0] ? L[0].reg : '', n: L.length, open: open.length, end: ends[0] || 0, last: last, sum: sum };
+    });
+    rows.sort(function (a, b) { return (b.open ? 1 : 0) - (a.open ? 1 : 0) || (a.open ? (a.end || 9e15) - (b.end || 9e15) : 0) || b.last - a.last; });
+    return '<div class="mrows">' + rows.map(function (r) {
+      return '<button class="mrow" data-open-org="' + esc(r.k) + '"><span class="dot" style="--c:' + (r.open ? 'var(--s2)' : 'var(--line2,#ccd)') + '"></span><span class="w"><span>' + esc(cut(orgShort(r.name), 110)) + '</span><small>' +
+        (r.n ? [r.reg, tn(r.n), 'останній ' + dfull(r.last), r.sum ? short(r.sum) + ' ₴ за рік' : ''].filter(Boolean).map(esc).join(' · ') : 'тендерів у базі ще немає') + '</small></span>' +
+        (r.open ? '<span class="tag win">' + r.open + ' ' + plural(r.open, 'відкритий', 'відкриті', 'відкритих') + (r.end ? ' · до ' + dshort(r.end) : '') + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function teamSection() {
+    if (!gsUrl() || TEAM.st !== 'ok') return '';
+    var me = meMgr(), keys = Object.keys(TEAM.assign);
+    if (me) {
+      var mine = {}; keys.forEach(function (k) { if (TEAM.assign[k].m === me.email) mine[k] = 1; });
+      var n = Object.keys(mine).length;
+      return '<section class="card my rise"><h2>Мої клініки<span>' + n + '</span></h2>' +
+        (n ? clinicRows(mine) : '<p class="empty">Поки за вами не закріплено жодної клініки. Відкрийте досьє замовника й виберіть себе в полі «Менеджер».</p>') +
+        '<p class="note">' + esc(me.name) + ' · спільне для всіх співробітників, зберігається в Google-таблиці</p></section>';
+    }
+    if (!keys.length) return '';
+    var per = {}; keys.forEach(function (k) { var m = TEAM.assign[k].m; (per[m] = per[m] || {})[k] = 1; });
+    var order = TEAM.managers.map(function (m) { return m.email; }).filter(function (e) { return per[e]; }).concat(Object.keys(per).filter(function (e) { return !TEAM.managers.some(function (m) { return m.email === e; }); }));
+    return '<section class="card my rise"><h2>Клініки менеджерів<span>' + keys.length + '</span></h2>' + order.map(function (e) {
+      var ks = per[e], n = Object.keys(ks).length, op = D.filter(function (x) { return ks[x.okey] && x.g === 'open'; }).length;
+      return '<details class="mgrg"><summary><b>' + esc(mgrName(e)) + '</b><span class="faint">' + n + ' ' + plural(n, 'клініка', 'клініки', 'клінік') + (op ? ' · ' + op + ' ' + plural(op, 'відкритий тендер', 'відкриті тендери', 'відкритих тендерів') : '') + '</span></summary>' + clinicRows(ks) + '</details>';
+    }).join('') + '<p class="note">Спільне для всіх співробітників. Менеджер, який увійшов своєю поштою, бачить тут лише свої клініки.</p></section>';
+  }
   function newGid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   function addToGroup(id, k) {
     var g = grpById(id); if (!g || !k) return;
@@ -1042,7 +1122,7 @@
       (won ? '<div><div class="k">Ціна ' + (x.wins.length > 1 ? 'переможців' : 'переможця') + '</div><div class="v num">' + money(won) + '</div><div class="m' + (sv > 0 ? ' good' : '') + '">' + (sv != null ? savingTxt(sv) + ' від очікуваної' : '&nbsp;') + '</div></div>'
         : '<div class="ghost"><div class="k">Переможець</div><div class="m">' + (x.g === 'open' || x.g === 'review' ? 'ще не визначений' : 'немає') + '</div></div>') + '</div>';
     h += '<dl class="facts">' +
-      fact('Замовник', '<button class="lnk" data-open-org="' + esc(x.okey) + '">' + esc(orgShort(x.org)) + ' →</button>' + (t.edr ? '<small>ЄДРПОУ ' + esc(t.edr) + '</small>' : '')) +
+      fact('Замовник', '<button class="lnk" data-open-org="' + esc(x.okey) + '">' + esc(orgShort(x.org)) + ' →</button>' + (t.edr ? '<small>ЄДРПОУ ' + esc(t.edr) + '</small>' : '') + (TEAM.assign[x.okey] ? '<small>Менеджер: ' + esc(mgrName(TEAM.assign[x.okey].m)) + '</small>' : '')) +
       fact('Регіон', esc(x.reg) + (t.loc ? '<small>' + esc(t.loc) + '</small>' : '')) +
       fact('Оголошено', dt(t.pub)) + fact('Питання до', dt(t.enq)) + fact('Подання пропозицій до', dt(t.end)) +
       fact('Учасників', x.ppl.length ? String(x.ppl.length) : '') + '</dl>';
@@ -1116,6 +1196,7 @@
     if (!any) return '<div class="nodata">Цього замовника немає в базі</div>';
     var all = scope(), L = all.filter(function (x) { return x.okey === key; }).sort(function (a, b) { return b.pub - a.pub; });
     var h = '<div class="ds-h">' + ava(any.org) + '<div><h2>' + esc(orgShort(any.org)) + '</h2><div class="m">' + (any.t.edr ? 'ЄДРПОУ ' + esc(any.t.edr) + ' · ' : '') + esc(any.reg) + (any.t.loc ? ', ' + esc(any.t.loc) : '') + '</div></div></div>';
+    h += teamRow(key, any.org);
     h += '<div class="ds-tools">' + scopeBar() + '<span class="grow"></span>' + watchBtn('org', key, any.org) + '<button class="f" data-filter-org="' + esc(key) + '">Показати на огляді</button></div>' + noteBox('org:' + key, any.org);
     if (!L.length) return h + '<div class="nodata" style="height:200px">За обраними умовами тендерів цього замовника немає</div>';
     var A = agg(L), S = orgStats(L)[0], sups = supStats(L).filter(function (s) { return s.wins; }).sort(function (a, b) { return b.sum - a.sum; });
@@ -1701,6 +1782,7 @@
   function myView() {
     var h = '<div class="bar"><h1>Моє</h1><span class="faint" style="font-size:12.5px">Обране, нотатки й стеження — лише на цьому комп’ютері; фільтри тут не діють</span><span class="grow"></span>' +
       '<button class="f" data-act="pal">' + ICON.find + 'Швидкий пошук <span class="kbd">Ctrl K</span></button></div>';
+    h += teamSection();
     // стеження
     var W = P.watch || [];
     h += '<section class="card my rise"><h2>Стеження<span>' + W.length + '</span></h2>';
@@ -2756,6 +2838,7 @@
   var qT;
   document.addEventListener('change', function (e) {
     if (e.target.id === 'restoref' && e.target.files[0]) restore(e.target.files[0]);
+    if (e.target.dataset && e.target.dataset.mgr != null) { teamSet(e.target.dataset.mgr, e.target.dataset.mgrn || '', e.target.value); return; }
     if (e.target.dataset && e.target.dataset.gsel != null) {
       var k = e.target.dataset.gsel, v = e.target.value, old = grpOf(k);
       if (v === '+') { var nm = prompt('Назва нової групи:', orgShort(kName(k))); if (nm && nm.trim()) { var g = { id: newGid(), name: nm.trim(), main: k, members: [] }; P.groups.push(g); addToGroup(g.id, k); } }
@@ -2802,7 +2885,7 @@
     var a0 = F.authState(); if (a0.need && !a0.ok && !F.S.url && a0.url) UI.auth = 'AUTH';
     rebuild(); visitStart(); if (D.length) visitStore();
     render();
-    if (F.S.url) { sync(); gsPull(); }
+    if (F.S.url) { sync(); gsPull(); teamPull(true); }
     window.addEventListener('focus', gsMaybe);
     setInterval(function () { if (document.visibilityState === 'visible') gsMaybe(); }, 120000);
   });

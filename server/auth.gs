@@ -24,6 +24,10 @@
  * підписаний секретом AUTH_SECRET (створюється сам у «Властивостях скрипта», нікому його не показуйте).
  * Пошта з пропуску щоразу звіряється зі списком AUTH_EMAILS: прибрана пошта втрачає доступ одразу.
  * Щоб змусити всіх увійти заново, видаліть властивість AUTH_SECRET.
+ *
+ * Менеджери клінік: аркуш «Менеджери» (ПІБ | Пошта) — список, з якого на сайті вибирають відповідального;
+ * аркуш «Закріплення клінік» — хто за яким замовником закріплений (заповнює сайт, можна правити й вручну).
+ * Обидва аркуші створюються самі при першому зверненні сайту.
  */
 
 function doGet(e) {
@@ -31,6 +35,7 @@ function doGet(e) {
   var who = authCheck_(p.idt);
   if (!who.ok) return authOut_(who);
   if (p.action === 'login') return authLogin_(who, p.idt);
+  if (p.action === 'team') return authJson_(teamGet_(who));
   return doGetMain_(e);
 }
 
@@ -45,10 +50,11 @@ function authLogin_(who, idt) {
 }
 
 function doPost(e) {
-  var idt = '';
-  try { idt = JSON.parse((e && e.postData && e.postData.contents) || '{}').idt || ''; } catch (err) { /* не JSON */ }
+  var idt = '', body = {};
+  try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}') || {}; idt = body.idt || ''; } catch (err) { /* не JSON */ }
   var who = authCheck_(idt);
   if (!who.ok) return authOut_(who);
+  if (body.action === 'saveTeam') return authJson_(teamSave_(who, body));
   if (typeof doPostMain_ !== 'function') return authOut_({ error: 'NO_POST', message: 'У скрипті немає doPost.' });
   return doPostMain_(e);
 }
@@ -140,3 +146,53 @@ function authOut_(who) {
   return authJson_(o);
 }
 function authJson_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+
+// ---------------------------------------------------------------------------
+// Менеджери клінік (замовників): хто відповідальний за кого. Спільне для всіх співробітників.
+// ---------------------------------------------------------------------------
+var TEAM_M = 'Менеджери', TEAM_M_H = ['ПІБ', 'Пошта'];
+var TEAM_A = 'Закріплення клінік', TEAM_A_H = ['ЄДРПОУ замовника', 'Замовник', 'Менеджер (пошта)', 'Менеджер', 'Змінено', 'Ким змінено'];
+
+function teamSheet_(name, head) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  return sh;
+}
+function teamRows_(sh, n) { var last = sh.getLastRow(); return last < 2 ? [] : sh.getRange(2, 1, last - 1, n).getValues(); }
+// Ключ замовника на сайті: «e:<ЄДРПОУ>» (або «n:<назва>», якщо коду немає). У таблиці — просто код, щоб було зручно читати.
+function teamKeyOut_(k) { return /^e:\d+$/.test(k) ? k.slice(2) : k; }
+function teamKeyIn_(v) { v = String(v).trim(); return /^\d+$/.test(v) ? 'e:' + v : v; }
+function teamManagers_() {
+  return teamRows_(teamSheet_(TEAM_M, TEAM_M_H), 2).map(function (r) { return { name: String(r[0]).trim(), email: String(r[1]).trim().toLowerCase() }; })
+    .filter(function (m) { return m.email && m.name; });
+}
+function teamGet_(who) {
+  var assign = {};
+  teamRows_(teamSheet_(TEAM_A, TEAM_A_H), 6).forEach(function (r) {
+    var k = teamKeyIn_(r[0]), m = String(r[2]).trim().toLowerCase();
+    if (k && m) assign[k] = { m: m, n: String(r[1]), at: r[4] instanceof Date ? r[4].getTime() : 0, by: String(r[5] || '') };
+  });
+  return { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '' };
+}
+// body: { org: ключ замовника, name: назва, m: пошта менеджера або '' (зняти) }
+function teamSave_(who, body) {
+  var k = String(body.org || '').slice(0, 220), m = String(body.m || '').trim().toLowerCase();
+  if (!/^(e:\d{5,12}|n:.+)$/.test(k)) return { ok: false, app: 'medtender', error: 'BAD_ORG', message: 'Невідомий замовник.' };
+  var ms = teamManagers_(), man = ms.filter(function (x) { return x.email === m; })[0];
+  if (m && !man) return { ok: false, app: 'medtender', error: 'BAD_MANAGER', message: 'Такого менеджера немає в аркуші «' + TEAM_M + '».' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, app: 'medtender', error: 'BUSY', message: 'Скрипт зайнятий, спробуйте за хвилину.' };
+  try {
+    var sh = teamSheet_(TEAM_A, TEAM_A_H), rows = teamRows_(sh, 1), at = -1, kv = teamKeyOut_(k);
+    for (var i = 0; i < rows.length; i++) if (teamKeyIn_(rows[i][0]) === k) { at = i + 2; break; }
+    if (!m) { if (at > 0) sh.deleteRow(at); }
+    else {
+      var row = [kv, String(body.name || '').slice(0, 300), m, man.name, new Date(), who && who.email || ''];
+      var r = at > 0 ? at : sh.getLastRow() + 1;
+      sh.getRange(r, 1).setNumberFormat('@');                       // код як текст: нулі на початку не губляться
+      sh.getRange(r, 1, 1, 6).setValues([row]);
+    }
+  } finally { lock.releaseLock(); }
+  return teamGet_(who);
+}
