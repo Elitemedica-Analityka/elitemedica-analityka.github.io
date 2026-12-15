@@ -476,7 +476,7 @@
       p.sum += wn.a; p.ids[x.id] = 1; p.cats[x.main] = (p.cats[x.main] || 0) + wn.a; }); });
     var P2 = Object.keys(m).map(function (k) { var p = m[k]; p.n = Object.keys(p.ids).length; p.cat = Object.keys(p.cats).sort(function (a, b) { return p.cats[b] - p.cats[a]; })[0]; return p; }).sort(function (a, b) { return b.sum - a.sum; });
     if (!P2.length) { host.innerHTML = '<div class="nodata">У вибірці ще немає визначених переможців</div>'; return; }
-    var big = !!host.closest('.pres-root'), top = P2.slice(0, 10), mx = top[0].sum;
+    var big = !!host.closest('.pres-root'), top = P2.slice(0, host.closest('.bigm') ? 30 : 10), mx = top[0].sum;
     host.innerHTML = '<div class="flows' + (big ? ' big' : '') + '">' + top.map(function (p) {
       var c = catColor(p.cat);
       return '<div class="fr2"><button class="o" data-open-org="' + esc(p.okey) + '" title="' + esc(p.org) + ' — досьє замовника">' + esc(orgShort(p.org)) + '</button>' +
@@ -806,15 +806,17 @@
       // карта лишається на місці, щоб наближення й зміна кольорів були плавними
       var keep = MAP && MAP.node.isConnected ? MAP.node : null;
       if (keep) keep.remove();
+      dropCBig();
       mainEl.innerHTML = overview();
       var host = document.getElementById('map');
       if (keep && host) host.insertBefore(keep, host.firstChild); else MAP = null;
       if (!calm() && Date.now() - UI.lastRender < 1500) mainEl.querySelectorAll('.rise').forEach(function (e) { e.classList.remove('rise'); });
       drawOverview();
-    } else { MAP = null; mainEl.innerHTML = UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'my' ? myView() : UI.view === 'em' ? emView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
+    } else { MAP = null; dropCBig(); mainEl.innerHTML = UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'my' ? myView() : UI.view === 'em' ? emView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
       if (UI.view === 'comp') { var sc = document.getElementById('scat'); if (sc) scatter(sc, list(), sc.clientWidth, 330); }
       if (UI.view === 'price') { var ps = document.getElementById('pstrip'); if (ps) strip(ps, UI.pR || [], UI.pM, ps.clientWidth, 300); }
       if (UI.view === 'fc') { var fv = document.getElementById('fcv'); if (fv) fcChart(fv, UI.fcV, fv.clientWidth, 280); } }
+    addExpand(); reCBig();
     if (BIG) { if (UI.view === 'over') drawBig(); else closeBig(); }
     UI.lastRender = Date.now();
     if (focus >= 0) { var q = document.getElementById(fid); if (q) { q.focus(); q.setSelectionRange(focus, focus); } }
@@ -1652,7 +1654,72 @@
     st = bigRoot.querySelector('.stop'); if (st) st.scrollTop = sy;
   }
   function openBig() { hideTip(); BIG = true; bigRoot.classList.remove('on'); drawBig(); void bigRoot.offsetWidth; bigRoot.classList.add('on'); document.documentElement.classList.add('noscroll'); }
-  function closeBig() { if (!BIG) return; hideTip(); BIG = false; bigRoot.classList.remove('on'); document.documentElement.classList.remove('noscroll'); setTimeout(function () { if (!BIG) bigRoot.innerHTML = ''; }, 250); }
+  function closeBig() { if (!BIG) return; hideTip(); BIG = false; bigRoot.classList.remove('on'); document.documentElement.classList.remove('noscroll'); setTimeout(function () { if (!BIG && !CBIG) bigRoot.innerHTML = ''; }, 250); }
+
+  // Будь-який інший блок із заголовком теж розгортається у велике вікно поверх сторінки.
+  // Сам блок переноситься у вікно (на сторінці лишається заглушка його висоти), графік у ньому малюється наново під більший розмір;
+  // після кожного render() блок із тим самим ключем знову переноситься у вікно, тож фільтри й кліки всередині працюють як звичайно.
+  var CBIG = null, CPEND = null;
+  var CHARTS = {
+    sankey: function (el) { sankey(el, list(), el.clientWidth, el.clientHeight || 318); },
+    tree: function (el) { treemap(el, list(), el.clientWidth, el.clientHeight || 300); },
+    flow: function (el) { flow(el, list({ period: 1 }), el.clientWidth, el.clientHeight || 300); },
+    scat: function (el) { scatter(el, list(), el.clientWidth, el.clientHeight || 330); },
+    pstrip: function (el) { strip(el, UI.pR || [], UI.pM, el.clientWidth, el.clientHeight || 300); },
+    fcv: function (el) { fcChart(el, UI.fcV, el.clientWidth, el.clientHeight || 280); }
+  };
+  function redrawIn(card) { Object.keys(CHARTS).forEach(function (id) { var el = card.querySelector('#' + id); if (el) { el.innerHTML = ''; CHARTS[id](el); } }); }
+  var XPB = function () { return '<button class="xpb" data-act="cbig" title="Розгорнути ширше" aria-label="Розгорнути">' + ICON.expand + '</button>'; };
+  function addExpand() {
+    var seen = {};
+    mainEl.querySelectorAll('.card.ch').forEach(function (c) {
+      if (c.classList.contains('sup2')) return;   // у «Постачальників-переможців» власне велике вікно
+      var h = c.querySelector(':scope > h3'); if (!h) return;
+      var t = (h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.nodeValue : h.textContent).trim(), k = UI.view + '|' + t;
+      seen[k] = (seen[k] || 0) + 1; c.dataset.xk = k + '|' + seen[k]; c.dataset.xt = t;
+      h.insertAdjacentHTML('beforeend', XPB());
+    });
+  }
+  function openCBig(card, anim) {
+    if (CPEND) CPEND();
+    if (BIG) closeBig();
+    hideTip();
+    var ph = document.createElement('div'); ph.className = 'xph'; ph.style.height = card.offsetHeight + 'px';
+    card.replaceWith(ph);
+    CBIG = { key: card.dataset.xk, card: card, ph: ph };
+    card.classList.add('bigm'); card.classList.remove('rise');
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', card.dataset.xt || '');
+    var b = card.querySelector(':scope > h3 > .xpb'); if (b) b.outerHTML = '<button class="bigx" data-act="cclose" title="Закрити (Esc)" aria-label="Закрити">' + ICON.x + '</button>';
+    if (anim) bigRoot.classList.remove('on');
+    bigRoot.innerHTML = '<div class="scrim" data-act="cclose"></div>'; bigRoot.appendChild(card);
+    redrawIn(card);
+    if (anim) void bigRoot.offsetWidth;
+    bigRoot.classList.add('on'); document.documentElement.classList.add('noscroll');
+  }
+  function closeCBig() {
+    if (!CBIG) return; hideTip();
+    var C = CBIG; CBIG = null;
+    bigRoot.classList.remove('on'); document.documentElement.classList.remove('noscroll');
+    CPEND = function () {   // повертаємо блок на сторінку, коли вікно згасне
+      CPEND = null; C.card.remove();
+      if (!BIG && !CBIG) bigRoot.innerHTML = '';
+      if (!C.ph.isConnected) return;
+      C.card.classList.remove('bigm'); C.card.removeAttribute('role'); C.card.removeAttribute('aria-modal'); C.card.removeAttribute('aria-label');
+      var x = C.card.querySelector(':scope > h3 > .bigx'); if (x) x.outerHTML = XPB();
+      C.ph.replaceWith(C.card); redrawIn(C.card);
+    };
+    setTimeout(function () { if (CPEND) CPEND(); }, 230);
+  }
+  // перед render(): старий блок прибираємо з вікна, щоб його графіки (з тими самими id) не плутались із новими
+  function dropCBig() { if (!CBIG || !CBIG.card.isConnected) return; var l = CBIG.card.lastElementChild; CBIG.sc = l ? l.scrollTop : 0; CBIG.card.remove(); }
+  function reCBig() {   // після render(): знайти той самий блок у новій розмітці й знову показати його у вікні
+    if (!CBIG) return;
+    var k = CBIG.key, sc = CBIG.sc || 0, c = null;
+    mainEl.querySelectorAll('.card.ch[data-xk]').forEach(function (x) { if (x.dataset.xk === k) c = x; });
+    if (!c) return closeCBig();
+    CBIG.card.remove(); CBIG = null; openCBig(c, false);
+    if (sc && c.lastElementChild) c.lastElementChild.scrollTop = sc;
+  }
   function openPal() {
     if (PAL) return closePal();
     hideTip(); UI.pop = '';
@@ -2429,7 +2496,7 @@
     var bgb = e.target.closest('[data-bg]');
     if (bgb) { P.bubGroup = bgb.dataset.bg === '1'; saveP(); bgb.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === bgb); }); ['bub', 'bub2'].forEach(function (id) { var bh = document.getElementById(id); if (bh && bh._bub) bh._bub.regroup(); }); return; }
     var fx = e.target.closest('[data-exp],[data-flow]');
-    if (fx) { if (fx.dataset.exp) { UI.pop = ''; render(); doExport(fx.dataset.exp); } else { P.flowShare = fx.dataset.flow === '1'; saveP(); var fh = document.getElementById('flow'); if (fh) { fh.innerHTML = ''; flow(fh, list({ period: 1 }), fh.clientWidth, 300); } fx.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === fx); }); } return; }
+    if (fx) { if (fx.dataset.exp) { UI.pop = ''; render(); doExport(fx.dataset.exp); } else { P.flowShare = fx.dataset.flow === '1'; saveP(); var fh = document.getElementById('flow'); if (fh) { fh.innerHTML = ''; flow(fh, list({ period: 1 }), fh.clientWidth, fh.clientHeight || 300); } fx.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === fx); }); } return; }
     var el = e.target.closest('[data-pop],[data-period],[data-cat],[data-cat1],[data-region],[data-status],[data-min],[data-act],[data-view],[data-unpick],[data-set],[data-delset],[data-sort],[data-page]');
     if (!el) { if (UI.pop && !e.target.closest('[data-stop]')) { UI.pop = ''; render(); } return; }
     var d = el.dataset;
@@ -2461,6 +2528,8 @@
     else if (act === 'pal') openPal();
     else if (act === 'supbig') openBig();
     else if (act === 'supclose') closeBig();
+    else if (act === 'cbig') { var cc = e.target.closest('.card.ch'); if (cc) openCBig(cc, true); }
+    else if (act === 'cclose') closeCBig();
     else if (act === 'pres') { UI.pop = ''; render(); openPres(); }
     else if (act === 'printdw') printDrawer();
     else if (act === 'xlsx') exportXlsx();
@@ -2528,11 +2597,12 @@
     else if (e.key === '/' && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { var q = document.getElementById('q'); if (q) { e.preventDefault(); q.focus(); q.select(); } }
     else if (e.key === 'Escape' && UI.stack.length && !UI.pop) { closeD(); }
     else if (e.key === 'Escape' && BIG) { e.preventDefault(); closeBig(); }
+    else if (e.key === 'Escape' && CBIG) { e.preventDefault(); closeCBig(); }
     else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && UI.stack.length && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { step(e.key === 'ArrowRight' ? 1 : -1); }
     else if (e.key === 'Escape') { if (UI.pop) { UI.pop = ''; render(); } else if (document.activeElement && document.activeElement.id === 'q' && FL.q) { FL.q = ''; render(); } }
   });
   var rT, lastW = 0;
-  new ResizeObserver(function () { var w = innerWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; clearTimeout(rT); rT = setTimeout(function () { if (UI.view === 'over' && mainEl) { MAP = null; render(); } }, 160); }).observe(document.body);
+  new ResizeObserver(function () { var w = innerWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; clearTimeout(rT); rT = setTimeout(function () { if (UI.view === 'over' && mainEl) { MAP = null; render(); } else if (CBIG) redrawIn(CBIG.card); }, 160); }).observe(document.body);
 
   F.init().then(function () {
     rebuild(); visitStart(); if (D.length) visitStore();

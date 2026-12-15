@@ -617,8 +617,8 @@ td .hi,span.hi{color:var(--crit)}
 .big-root.on .card.supm{opacity:1;transform:translate(-50%,-50%);pointer-events:auto}
 .supm h3{font-size:17px;padding-right:44px}
 .supm .hint{font-size:13px}
-.supm .bigx{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;background:var(--surface2);border:1px solid var(--line2)} .supm .bigx svg{width:17px;height:17px}
-.supm .bigx:hover{color:var(--ink);background:var(--crit-bg);border-color:color-mix(in srgb,var(--crit) 40%,transparent)}
+.supm .bigx,.bigm .bigx{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;background:var(--surface2);border:1px solid var(--line2)} .supm .bigx svg,.bigm .bigx svg{width:17px;height:17px}
+.supm .bigx:hover,.bigm .bigx:hover{color:var(--ink);background:var(--crit-bg);border-color:color-mix(in srgb,var(--crit) 40%,transparent)}
 .supm .supw{flex:1;min-height:0;margin-top:10px;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,380px);gap:22px;align-items:stretch}
 .supm #bub2{height:100%;min-height:0}
 .supm .stop{overflow:auto;min-height:0;padding-right:6px}
@@ -695,3 +695,16 @@ html.noscroll{overflow:hidden}
 .gsb.ok{color:var(--good);background:color-mix(in srgb,var(--good) 12%,transparent)}
 .gsb.busy{color:var(--accent-ink);background:var(--accent-soft)}
 .gsb.err,.gsb.loc{color:#8A5F00;background:var(--warn-bg)} :root[data-theme="dark"] .gsb.err,:root[data-theme="dark"] .gsb.loc{color:var(--warn)}
+
+/* Будь-який блок із заголовком: кнопка «розгорнути» і велике вікно поверх сторінки (як у «Постачальників-переможців») */
+.ch h3>.xpb{margin-left:auto;width:26px;height:26px;margin-top:-4px;margin-bottom:-4px;border-radius:8px} .ch h3>.xpb svg{width:14px;height:14px}
+.ch h3>.r~.xpb{margin-left:0}
+.xph{border-radius:16px;border:1px dashed var(--line2);background:color-mix(in srgb,var(--surface) 50%,transparent)}
+.card.bigm{position:fixed;z-index:56;left:50%;top:50%;width:min(1500px,calc(100vw - 80px));height:min(900px,calc(100vh - 64px));margin:0!important;padding:20px 24px 18px;display:flex;flex-direction:column;animation:none;
+  transform:translate(-50%,-48%) scale(.97);opacity:0;pointer-events:none;transition:opacity .25s,transform .3s var(--ease);box-shadow:var(--sh3)}
+.big-root.on .card.bigm{opacity:1;transform:translate(-50%,-50%);pointer-events:auto}
+.bigm h3{font-size:17px;padding-right:44px;flex:none}
+.bigm .hint{font-size:13px;flex:none}
+.card.bigm>:last-child{flex:1 1 0;min-height:0;max-height:none;overflow:auto;margin-top:10px}
+.card.bigm>[id]:last-child,.card.bigm>.mapw:last-child{overflow:hidden}
+.bigm .emm{align-items:end}
