@@ -748,3 +748,10 @@ html.noscroll{overflow:hidden}
 .emtop .mapw{flex:1 1 0;height:auto;min-height:260px;margin-top:6px}
 .emtop .mapw .uamap{position:absolute;inset:0;width:100%;height:100%}
 @media (max-width:1200px){.grid.emtop{grid-template-columns:minmax(0,1fr)}}
+/* «Мої контрагенти»: на сторінці схований, відкривається вікном поверх сторінки */
+.card.xhide:not(.bigm){display:none}
+.emsel .myl{display:inline-flex;align-items:center;gap:6px} .emsel .myl svg{width:14px;height:14px} .emsel .myl b{font-weight:700;color:var(--accent-ink)}
+.card.bigm.emt{padding:0}
+.card.bigm.emt>.pager{padding:16px 64px 14px 22px;font-size:13.5px}
+.card.bigm.emt>.bigx{top:12px;right:12px}
+.card.bigm.emt>:last-child{margin-top:0}

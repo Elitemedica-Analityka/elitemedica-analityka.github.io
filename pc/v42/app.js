@@ -1368,7 +1368,8 @@
     h += '<section class="card emsel rise"><span class="lbl">Аналізуємо:</span>' +
       '<button class="f' + (S.kind === 'all' ? ' on' : '') + '" data-emsel="all">Усі мої <b>' + P.my.length + '</b></button>' +
       gb.map(function (g) { return '<button class="f' + (S.kind === 'g' && P.emG === g.id ? ' on' : '') + '" data-emsel="g:' + esc(g.id) + '">Група «' + esc(g.name) + '» <b>' + g.members.length + '</b></button>'; }).join('') +
-      (S.kind === 'pick' ? '<span class="pk">Вибрано: ' + esc(S.label) + '<button data-emsel="all" title="Прибрати вибір">✕</button></span>' : '<span class="faint sm">або позначте одного чи кількох у таблиці нижче</span>') +
+      (S.kind === 'pick' ? '<span class="pk">Вибрано: ' + esc(S.label) + '<button data-emsel="all" title="Прибрати вибір">✕</button></span>' : '<span class="faint sm">або позначте одного чи кількох у списку</span>') +
+      '<button class="f myl" data-act="emlist" title="Відкрити список моїх контрагентів поверх сторінки">' + ICON.list + 'Мої контрагенти <b>' + P.my.length + '</b></button>' +
       '<span class="grow"></span><button class="f" data-emflt="1" title="Застосувати цей вибір як фільтр «Учасник» на всіх сторінках">Фільтрувати весь сайт</button></section>';
     // показники
     var top1 = rivals[0];
@@ -1398,7 +1399,7 @@
     if (gb.length && rest.length) rowsH += '<tr class="gh"><td></td><td class="w" colspan="8"><b>Без групи</b></td></tr>';
     rest.forEach(function (k) { rowsH += mrow(k, false); });
     var myq = UI.myq || '', found = myq ? findK(myq, 8).filter(function (k) { return !MY[k]; }) : [];
-    h += '<section class="card tbl emt rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Мої контрагенти</b> · ' + P.my.length + ' · позначте ☐, щоб аналізувати одного чи кількох; клік по назві — досьє</span>' +
+    h += '<section class="card tbl emt xhide" data-xk="em|my" data-xt="Мої контрагенти"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Мої контрагенти</b> · ' + P.my.length + ' · позначте ☐, щоб аналізувати одного чи кількох; клік по назві — досьє</span>' +
       '<label class="search sm2">' + ICON.find + '<input id="myq" placeholder="Додати контрагента: назва або ЄДРПОУ" value="' + esc(myq) + '" autocomplete="off"></label></div>' +
       (myq ? '<div class="addres">' + (found.length ? found.map(function (k) { return '<button class="f" data-myadd="' + esc(k) + '">+ ' + esc(cut(orgShort(kName(k)), 50)) + (edr(k) ? ' <span class="faint">' + esc(edr(k)) + '</span>' : '') + '</button>'; }).join('') : '<span class="faint sm">У базі не знайдено' + (myq.length < 2 ? ' — введіть щонайменше 2 символи' : '') + '</span>') + '</div>' : '') +
       '<div style="overflow:auto"><table><thead><tr><th></th><th>Контрагент</th><th style="text-align:right">Участей</th><th style="text-align:right">Перемог</th><th style="text-align:right">Сума перемог</th><th style="text-align:right" title="Виграно із завершених торгів з відомими учасниками">Частка перемог</th><th style="text-align:right">Замовників</th><th style="text-align:right">Остання участь</th><th></th></tr></thead><tbody>' + rowsH + '</tbody></table></div></section>';
@@ -1793,7 +1794,8 @@
     CBIG = { key: card.dataset.xk, card: card, ph: ph };
     card.classList.add('bigm'); card.classList.remove('rise');
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-label', card.dataset.xt || '');
-    var b = card.querySelector(':scope > h3 > .xpb'); if (b) b.outerHTML = '<button class="bigx" data-act="cclose" title="Закрити (Esc)" aria-label="Закрити">' + ICON.x + '</button>';
+    var BX = '<button class="bigx" data-act="cclose" title="Закрити (Esc)" aria-label="Закрити">' + ICON.x + '</button>';
+    var b = card.querySelector(':scope > h3 > .xpb'); if (b) b.outerHTML = BX; else card.insertAdjacentHTML('afterbegin', BX);
     if (anim) bigRoot.classList.remove('on');
     bigRoot.innerHTML = '<div class="scrim" data-act="cclose"></div>'; bigRoot.appendChild(card);
     redrawIn(card);
@@ -1809,7 +1811,7 @@
       if (!BIG && !CBIG) bigRoot.innerHTML = '';
       if (!C.ph.isConnected) return;
       C.card.classList.remove('bigm'); C.card.removeAttribute('role'); C.card.removeAttribute('aria-modal'); C.card.removeAttribute('aria-label');
-      var x = C.card.querySelector(':scope > h3 > .bigx'); if (x) x.outerHTML = XPB();
+      var x = C.card.querySelector(':scope > h3 > .bigx'); if (x) x.outerHTML = XPB(); else { x = C.card.querySelector(':scope > .bigx'); if (x) x.remove(); }
       C.ph.replaceWith(C.card); redrawIn(C.card);
     };
     setTimeout(function () { if (CPEND) CPEND(); }, 230);
@@ -1819,7 +1821,7 @@
   function reCBig() {   // після render(): знайти той самий блок у новій розмітці й знову показати його у вікні
     if (!CBIG) return;
     var k = CBIG.key, sc = CBIG.sc || 0, c = null;
-    mainEl.querySelectorAll('.card.ch[data-xk]').forEach(function (x) { if (x.dataset.xk === k) c = x; });
+    mainEl.querySelectorAll('.card[data-xk]').forEach(function (x) { if (x.dataset.xk === k) c = x; });
     if (!c) return closeCBig();
     CBIG.card.remove(); CBIG = null; openCBig(c, false);
     if (sc && c.lastElementChild) c.lastElementChild.scrollTop = sc;
@@ -2636,6 +2638,7 @@
     else if (act === 'supclose') closeBig();
     else if (act === 'cbig') { var cc = e.target.closest('.card.ch'); if (cc) openCBig(cc, true); }
     else if (act === 'cclose') closeCBig();
+    else if (act === 'emlist') { var ml = mainEl.querySelector('.card[data-xk="em|my"]'); if (ml) openCBig(ml, true); }
     else if (act === 'pres') { UI.pop = ''; render(); openPres(); }
     else if (act === 'printdw') printDrawer();
     else if (act === 'xlsx') exportXlsx();
