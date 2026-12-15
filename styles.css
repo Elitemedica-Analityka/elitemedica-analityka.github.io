@@ -272,3 +272,21 @@ label.fl{display:block;font-size:14px;font-weight:650;margin:18px 0 7px}
 .steps.big li:last-child{margin-bottom:0}
 .tap{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:9px;background:var(--raised);font-weight:650;white-space:nowrap;vertical-align:middle}
 .btns.end{margin:4px 0 0}
+
+/* Більше фірмового кольору Elite Medica: знак, синій градієнт, лайм для акцентів */
+:root{--brand-grad:linear-gradient(135deg,#1497DA,#0080C0 55%,#006AA3);--brand-glow:0 8px 18px -8px rgba(0,121,173,.65);--lime:#C4D600}
+body{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 13%,var(--bg)) 0,var(--bg) 360px) no-repeat,var(--bg)}
+.top h1{display:flex;align-items:center;gap:10px}
+.top h1::before{content:'';width:34px;height:34px;border-radius:11px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.5v11M2.5 8h11' stroke='%23C4D600' stroke-width='3.2' stroke-linecap='square'/%3E%3C/svg%3E") center/20px no-repeat,var(--brand-grad);box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,var(--brand-glow)}
+.top .icon-btn{color:var(--accent)}
+.btn:not(.ghost){background:var(--brand-grad);box-shadow:var(--brand-glow)}
+.btn.ghost{background:var(--surface)}
+.cat[aria-pressed="true"]{background:var(--brand-grad);box-shadow:var(--brand-glow)}
+.cat:not([aria-pressed="true"]) b{color:var(--accent)}
+#tabs button[aria-current="page"]{background:var(--brand-grad);color:#fff;box-shadow:var(--brand-glow)}
+#tabs button[aria-current="page"]::after{content:'';position:absolute;left:50%;bottom:5px;width:18px;height:3px;border-radius:2px;background:var(--lime);transform:translateX(-50%)}
+#tabs .cnt{background:var(--lime);color:#0E1116}
+button[aria-current="page"] .cnt{background:#fff;color:#006AA3}
+.tag{background:var(--accent-soft)}
+.new{background:var(--lime);color:#0E1116}
+.sh-top{background:color-mix(in srgb,var(--accent) 7%,var(--bg))}
