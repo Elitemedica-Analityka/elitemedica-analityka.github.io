@@ -1326,7 +1326,7 @@
     var pick = P.emPick.filter(function (k) { return isMy(k) || NAMES[k]; });
     if (pick.length) { var o = {}; pick.forEach(function (k) { o[k] = 1; }); return { keys: o, label: pick.length === 1 ? orgShort(kName(pick[0])) : pick.length + ' ' + plural(pick.length, 'контрагент', 'контрагенти', 'контрагентів'), kind: 'pick' }; }
     if (P.emG) { var g = grpById(P.emG); if (g) return { keys: ptKeys('g:' + g.id), label: 'група «' + g.name + '»', kind: 'g' }; }
-    return { keys: myKeys(), label: 'усі мої контрагенти', kind: 'all' };
+    return { keys: myKeys(), label: MYL, kind: 'all' };
   }
   function emView() {
     var MY = myKeys(), S = emSel(), sel = S.keys, L = list(), R = {};
@@ -1366,7 +1366,7 @@
     // хто вибраний
     var gb = allGroups().filter(function (g) { return g.members.some(function (k) { return MY[k]; }); });
     h += '<section class="card emsel rise"><span class="lbl">Аналізуємо:</span>' +
-      '<button class="f' + (S.kind === 'all' ? ' on' : '') + '" data-emsel="all">Усі мої <b>' + P.my.length + '</b></button>' +
+      '<button class="f' + (S.kind === 'all' ? ' on' : '') + '" data-emsel="all" title="Аналізувати всіх моїх контрагентів">' + MYL + ' <b>' + P.my.length + '</b></button>' +
       gb.map(function (g) { return '<button class="f' + (S.kind === 'g' && P.emG === g.id ? ' on' : '') + '" data-emsel="g:' + esc(g.id) + '">Група «' + esc(g.name) + '» <b>' + g.members.length + '</b></button>'; }).join('') +
       (S.kind === 'pick' ? '<span class="pk">Вибрано: ' + esc(S.label) + '<button data-emsel="all" title="Прибрати вибір">✕</button></span>' : '<span class="faint sm">або позначте одного чи кількох у списку</span>') +
       '<button class="f myl" data-act="emlist" title="Відкрити список моїх контрагентів («' + MYL + '») поверх сторінки">' + ICON.list + MYL + ' <b>' + P.my.length + '</b></button>' +
@@ -1399,7 +1399,7 @@
     if (gb.length && rest.length) rowsH += '<tr class="gh"><td></td><td class="w" colspan="8"><b>Без групи</b></td></tr>';
     rest.forEach(function (k) { rowsH += mrow(k, false); });
     var myq = UI.myq || '', found = myq ? findK(myq, 8).filter(function (k) { return !MY[k]; }) : [];
-    h += '<section class="card tbl emt xhide" data-xk="em|my" data-xt="Мої контрагенти"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Мої контрагенти</b> · ' + P.my.length + ' · позначте ☐, щоб аналізувати одного чи кількох; клік по назві — досьє</span>' +
+    h += '<section class="card tbl emt xhide" data-xk="em|my" data-xt="' + MYL + '"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>' + MYL + '</b> · ' + P.my.length + ' · позначте ☐, щоб аналізувати одного чи кількох; клік по назві — досьє</span>' +
       '<label class="search sm2">' + ICON.find + '<input id="myq" placeholder="Додати контрагента: назва або ЄДРПОУ" value="' + esc(myq) + '" autocomplete="off"></label></div>' +
       (myq ? '<div class="addres">' + (found.length ? found.map(function (k) { return '<button class="f" data-myadd="' + esc(k) + '">+ ' + esc(cut(orgShort(kName(k)), 50)) + (edr(k) ? ' <span class="faint">' + esc(edr(k)) + '</span>' : '') + '</button>'; }).join('') : '<span class="faint sm">У базі не знайдено' + (myq.length < 2 ? ' — введіть щонайменше 2 символи' : '') + '</span>') + '</div>' : '') +
       '<div style="overflow:auto"><table><thead><tr><th></th><th>Контрагент</th><th style="text-align:right">Участей</th><th style="text-align:right">Перемог</th><th style="text-align:right">Сума перемог</th><th style="text-align:right" title="Виграно із завершених торгів з відомими учасниками">Частка перемог</th><th style="text-align:right">Замовників</th><th style="text-align:right">Остання участь</th><th></th></tr></thead><tbody>' + rowsH + '</tbody></table></div></section>';
