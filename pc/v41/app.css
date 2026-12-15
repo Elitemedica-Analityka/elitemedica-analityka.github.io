@@ -742,10 +742,9 @@ html.noscroll{overflow:hidden}
 .pie.sb .hole{fill:transparent;cursor:pointer}
 .pie.sb ~ .pctr em{font-size:11.5px}
 .clb{align-self:flex-start;font-size:12px;font-weight:600;color:var(--accent-ink);padding:3px 8px;border-radius:7px;margin-bottom:2px} .clb:hover{background:var(--accent-soft)}
-/* Контрагенти: блок карти такого ж розміру, як блок «Замовники за областями» (однакові ширина й висота) */
-.grid.emtop{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+/* Контрагенти: блок «Замовники за областями» лишається свого розміру, а блок карти підганяється під його висоту */
+.grid.emtop{align-items:stretch}
 .emtop>.card{display:flex;flex-direction:column}
-.emtop .mapw{flex:1 1 0;height:auto;min-height:340px;margin-top:6px}
+.emtop .mapw{flex:1 1 0;height:auto;min-height:260px;margin-top:6px}
 .emtop .mapw .uamap{position:absolute;inset:0;width:100%;height:100%}
-.emtop #empie{flex:1;min-height:340px}
 @media (max-width:1200px){.grid.emtop{grid-template-columns:minmax(0,1fr)}}
