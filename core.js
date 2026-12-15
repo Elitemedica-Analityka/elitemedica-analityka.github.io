@@ -2,7 +2,7 @@
    додаток лише завантажує готовий список, зберігає його в телефоні й фільтрує. */
 (function (root) {
   'use strict';
-  var VERSION = 'v35';
+  var VERSION = 'v36';
   var KEY = 'mt_state_v1';
   var PAGE = 1500;
 
@@ -216,7 +216,9 @@
   function info(t) {
     if (t._i && t._i.mod === t.mod) return t._i;
     var cl = classifyItems(t), cats = cl.cats, items = cl.items, allExcl = cl.allExcl;
-    var hay = norm([t.t, t.org, t.edr, t.tid, t.loc, t.reg].concat((t.items || []).map(function (i) { return i.d; })).join(' | '));
+    // Пошук: назва, замовник, позиції, а також переможці (назва й ЄДРПОУ) та всі учасники
+    var hay = norm([t.t, t.org, t.edr, t.tid, t.loc, t.reg].concat((t.items || []).map(function (i) { return i.d; }),
+      (t.win || []).map(function (w) { return (w.n || '') + ' ' + (w.e || ''); }), t.ppl || []).join(' | '));
     var i = { mod: t.mod, cats: cats, catList: Object.keys(cats), items: items, matched: items.filter(function (x) { return x.cats.length; }).length, hay: hay, region: regionName(t.reg), group: statusGroup(t.st), allExcl: allExcl };
     try { Object.defineProperty(t, '_i', { value: i, enumerable: false, configurable: true, writable: true }); } catch (e) { /* ignore */ }
     return i;
@@ -568,8 +570,19 @@
     if (skip !== 'type' && f.type && t.pmt !== f.type) return false;
     if (skip !== 'status' && f.status && i.group !== f.status) return false;
     if (skip !== 'min' && f.min && t.val != null && (t.cur || 'UAH') === 'UAH' && !(t.val > Number(f.min))) return false;
-    if (skip !== 'q' && f.q) { var words = norm(f.q).trim().split(' '); for (var k = 0; k < words.length; k++) if (words[k] && i.hay.indexOf(words[k]) < 0) return false; }
+    if (skip !== 'q' && f.q) { var words = norm(f.q).trim().split(' '); for (var k = 0; k < words.length; k++) if (words[k] && i.hay.indexOf(words[k]) < 0 && !byCode(t, words[k])) return false; }
     return true;
+  }
+  // Код ЄДРПОУ/ІПН у пошуку: у списку учасників ProZorro лише назви, тож шукаємо учасника за назвою, під якою цей код вигравав
+  var codeIx = { code: '', n: -1, names: null };
+  function byCode(t, w) {
+    if (!/^\d{8,10}$/.test(w) || !(t.ppl || []).length) return false;
+    if (codeIx.code !== w || codeIx.n !== ALL.length) {
+      var names = {};
+      ALL.forEach(function (x) { (x.win || []).forEach(function (v) { if (v && v.n && String(v.e || '').replace(/\D/g, '') === w) names[nameKey(v.n)] = true; }); });
+      codeIx = { code: w, n: ALL.length, names: names };
+    }
+    return t.ppl.some(function (n) { return codeIx.names[nameKey(n)]; });
   }
   function sorter(sort) {
     if (sort === 'deadline') return function (a, b) {
