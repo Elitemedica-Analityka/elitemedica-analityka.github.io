@@ -893,3 +893,19 @@ details.mgrg>summary::before{content:'›';display:inline-block;width:10px;color
 details.mgrg[open]>summary::before{transform:rotate(90deg)}
 details.mgrg>summary .faint{font-size:12px}
 details.mgrg .mrows{padding:0 0 8px 16px}
+
+/* v59: заставка під час завантаження */
+.boot{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(60vmax 60vmax at 50% 42%,var(--accent-soft),transparent 60%),var(--page);animation:bootIn .5s var(--ease) .12s both}
+.boot-in{display:flex;flex-direction:column;align-items:center;gap:18px;transform:translateY(-4vh)}
+.boot-mark{width:58px;height:58px;border-radius:17px;position:relative;animation:bootPulse 2.4s ease-in-out infinite}
+.boot-mark svg{width:30px;height:30px}
+.boot-mark::after{content:'';position:absolute;inset:-10px;border-radius:24px;border:1.5px solid var(--accent);opacity:0;animation:bootRing 2.4s ease-out infinite}
+.boot-t{text-align:center;font-size:19px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+.boot-t small{display:block;margin-top:3px;font-size:12px;font-weight:400;letter-spacing:.01em;color:var(--ink3)}
+.boot-bar{width:148px;height:3px;border-radius:3px;background:var(--line2);overflow:hidden;position:relative}
+.boot-bar i{position:absolute;top:0;bottom:0;left:0;width:42%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--lime));animation:bootSlide 1.3s cubic-bezier(.45,0,.25,1) infinite}
+@keyframes bootIn{from{opacity:0}to{opacity:1}}
+@keyframes bootPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+@keyframes bootRing{0%{opacity:.45;transform:scale(.86)}70%,100%{opacity:0;transform:scale(1.18)}}
+@keyframes bootSlide{0%{transform:translateX(-105%)}100%{transform:translateX(245%)}}
+@media (prefers-reduced-motion:reduce){.boot-bar i{animation:none!important;width:100%;opacity:.5}}
