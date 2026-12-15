@@ -1367,7 +1367,7 @@
     var gb = allGroups().filter(function (g) { return g.members.some(function (k) { return MY[k]; }); });
     h += '<section class="card emsel rise"><span class="lbl">Аналізуємо:</span>' +
       '<button class="f' + (S.kind === 'all' ? ' on' : '') + '" data-emsel="all" title="Аналізувати всіх моїх контрагентів">' + MYL + ' <b>' + P.my.length + '</b></button>' +
-      gb.map(function (g) { return '<button class="f' + (S.kind === 'g' && P.emG === g.id ? ' on' : '') + '" data-emsel="g:' + esc(g.id) + '">Група «' + esc(g.name) + '» <b>' + g.members.length + '</b></button>'; }).join('') +
+      allGroups().map(function (g) { return '<button class="f' + (S.kind === 'g' && P.emG === g.id ? ' on' : '') + '" data-emsel="g:' + esc(g.id) + '">Група «' + esc(g.name) + '» <b>' + g.members.length + '</b></button>'; }).join('') +
       (S.kind === 'pick' ? '<span class="pk">Вибрано: ' + esc(S.label) + '<button data-emsel="all" title="Прибрати вибір">✕</button></span>' : '<span class="faint sm">або позначте одного чи кількох у списку</span>') +
       '<button class="f myl" data-act="emlist" title="Відкрити список моїх контрагентів («' + MYL + '») поверх сторінки">' + ICON.list + MYL + ' <b>' + P.my.length + '</b></button>' +
       '<span class="grow"></span><button class="f" data-emflt="1" title="Застосувати цей вибір як фільтр «Учасник» на всіх сторінках">Фільтрувати весь сайт</button></section>';
