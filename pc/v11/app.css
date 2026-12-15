@@ -535,10 +535,9 @@ td .hi,span.hi{color:var(--crit)}
 
 @media (max-width:1250px){.supw{grid-template-columns:minmax(0,1fr)}#bub{height:340px}.row2s .sigs{flex:none;max-height:300px}}
 .sup2 h3 .r{display:flex;align-items:center;gap:12px}
-.bub.live .bn{cursor:grab} .bub.live .bn.drag{cursor:grabbing}
 .bub .bn circle{transition:fill-opacity .25s,opacity .25s,stroke-width .2s}
 .bub.dim .bn:not(.hot) circle{fill-opacity:.35} .bub.dim .bn:not(.hot) .bl{opacity:.5}
-.bub .bn.hot circle{fill-opacity:1;stroke:var(--surface);stroke-width:3;filter:drop-shadow(0 6px 14px rgba(0,0,0,.18))}
+.bub .bn{cursor:pointer} .bub .bn.hot circle{fill-opacity:1;stroke:var(--ink);stroke-width:2}
 .bub .bn.sel circle{stroke:var(--ink);stroke-width:2.5}
 .bub .bgt{font-size:11.5px;font-weight:600;fill:var(--ink2);pointer-events:none;animation:fadein .5s both}
 .sr.hl{background:var(--surface2)} .sr.hl .m b{color:var(--accent)}
@@ -549,3 +548,4 @@ td .hi,span.hi{color:var(--crit)}
 .allb:hover{filter:brightness(1.08)}
 .bub.has-sel .bn:not(.sel):not(.hot) circle{fill-opacity:.4} .bub.has-sel .bn:not(.sel):not(.hot) .bl{opacity:.6}
 .sr.on{background:color-mix(in srgb,var(--accent) 10%,transparent)} .sr.on .m b{color:var(--accent)}
+.bub{user-select:none;-webkit-user-select:none}
