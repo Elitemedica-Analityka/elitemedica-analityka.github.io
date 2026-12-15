@@ -97,7 +97,8 @@ main{padding:16px 26px 32px;min-width:0}
 .search:focus-within{border-color:color-mix(in oklab,var(--accent) 50%,transparent);box-shadow:0 0 0 3px var(--accent-soft)}
 .picks{display:flex;gap:6px;flex-wrap:wrap;min-height:0;margin-bottom:12px}
 .pk{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 6px 0 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-size:12px;font-weight:550;animation:pop .25s var(--ease)}
-.pk button{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:12px;color:inherit;opacity:.7}.pk button:hover{opacity:1;background:rgba(0,0,0,.08)}
+.pk button[data-unpick]{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:12px;color:inherit;opacity:.7;flex:none}.pk button[data-unpick]:hover{opacity:1;background:rgba(0,0,0,.08)}
+.pk .pkl{white-space:nowrap}
 .pk.clear{background:none;color:var(--ink2);padding:0 8px}
 @keyframes pop{from{opacity:0;transform:scale(.94)}}
 
