@@ -798,3 +798,21 @@ main{background:radial-gradient(1100px 300px at 78% -120px,color-mix(in oklab,va
 .authbar>div:not(.gbtn){flex:1;display:flex;flex-direction:column;font-size:12.5px;color:var(--ink2)} .authbar b{font-size:13.5px;color:var(--ink)}
 .authbar .gbtn{min-height:40px;display:flex;align-items:center}
 .side .foot .who{display:block;color:var(--ink2)} .side .foot .who b{font-weight:550;color:var(--ink);word-break:break-all} .side .foot .who .lnk{font-size:inherit;border:0;padding:0;background:none}
+/* ---------- v48: фон екранів входу й підключення ---------- */
+.gate{position:relative;min-height:100vh;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding:24px;
+  background:
+    radial-gradient(760px 560px at 8% 4%,color-mix(in oklab,var(--s1) 20%,transparent),transparent 70%),
+    radial-gradient(620px 520px at 92% 8%,color-mix(in oklab,var(--lime) 22%,transparent),transparent 70%),
+    radial-gradient(700px 560px at 88% 96%,color-mix(in oklab,var(--s3) 13%,transparent),transparent 70%),
+    radial-gradient(620px 480px at 4% 96%,color-mix(in oklab,var(--s6) 14%,transparent),transparent 70%),
+    var(--page)}
+.gate::before{content:'';position:absolute;inset:0;background-image:radial-gradient(color-mix(in oklab,var(--ink) 12%,transparent) 1px,transparent 1.2px);background-size:22px 22px;-webkit-mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%);mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%);pointer-events:none}
+.gbg{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:4vh 3vw 0}
+.gbg svg{width:min(1180px,92vw);max-height:92vh;height:auto;opacity:.42}
+:root[data-theme="dark"] .gbg svg{opacity:.5}
+.gbg path{stroke:var(--page);stroke-width:2;stroke-linejoin:round;fill-opacity:.75;animation:gfade .9s var(--ease) both}
+@keyframes gfade{from{fill-opacity:0;transform:translateY(6px)}}
+.gate .connect{position:relative;z-index:1;margin:auto;width:100%;background:color-mix(in oklab,var(--surface) 80%,transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid color-mix(in oklab,var(--surface) 60%,var(--line2));box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 30px 80px -24px rgba(0,60,100,.35),0 8px 24px -12px rgba(14,17,22,.18)}
+.gate .connect::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--s1),var(--s6),var(--s2),var(--s7),var(--s4),var(--s3),var(--s5))}
+.gate .connect h2{font-size:24px}
+.gate .connect input{background:var(--surface)}

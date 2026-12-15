@@ -806,8 +806,8 @@
   var mainEl, sideEl;
   function render() {
     hideTip();
-    if (UI.auth && !D.length) { app.className = ''; app.innerHTML = authView(); MAP = null; mainEl = null; gbtns(); return; }
-    if (!F.S.url && !D.length) { app.className = ''; app.innerHTML = connect(); MAP = null; return; }
+    if (UI.auth && !D.length) { app.className = 'gate'; app.innerHTML = gateBg() + authView(); MAP = null; mainEl = null; gbtns(); return; }
+    if (!F.S.url && !D.length) { app.className = 'gate'; app.innerHTML = gateBg() + connect(); MAP = null; return; }
     if (!mainEl || !app.contains(mainEl)) {
       app.className = 'app'; app.innerHTML = '<aside class="side" id="side"></aside><main id="main"></main>';
       sideEl = document.getElementById('side'); mainEl = document.getElementById('main'); MAP = null;
@@ -852,6 +852,16 @@
   F.onAuth = function () { UI.auth = ''; UI.err = ''; var a = F.authState(); sync(!F.S.url && a.url ? a.url : ''); };
   F.onWipe = function () { rebuild(); render(); };
   function gbtns() { document.querySelectorAll('.gbtn').forEach(function (el) { if (!el.dataset.on) { el.dataset.on = '1'; F.authButton(el, +el.dataset.w || 260); } }); }
+  // Фон екранів входу й підключення: плями фірмових кольорів і карта України з областями в кольорах сайту
+  function gateBg() {
+    var M = window.UA_MAP; if (!M) return '<div class="gbg"></div>';
+    // переважно відтінки фірмового синього, кілька акцентних областей — як на картах сайту
+    var acc = { 'kyiv-city': 'var(--s3)', lviv: 'var(--lime)', dnipropetrovsk: 'var(--lime)', odessa: 'var(--s6)', kharkiv: 'var(--s6)', vinnytsia: 'var(--s4)' };
+    var blue = ['var(--q2)', 'var(--q3)', 'var(--q4)', 'var(--q3)', 'var(--q5)', 'var(--q2)', 'var(--q4)'];
+    return '<div class="gbg"><svg viewBox="' + M.viewBox + '" aria-hidden="true">' + M.locations.map(function (l, i) {
+      return '<path d="' + l.path + '" style="fill:' + (acc[l.id] || blue[i % blue.length]) + ';animation-delay:' + (i * 0.035).toFixed(2) + 's"/>';
+    }).join('') + '</svg></div>';
+  }
   function authView() {
     var a = F.authState();
     return '<div class="connect card rise"><div class="brand" style="padding:0 0 18px"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div><span class="tb">TenderBase</span></div>' +
