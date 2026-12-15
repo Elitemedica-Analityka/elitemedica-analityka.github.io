@@ -176,7 +176,7 @@
   function passF(x, FL, skip) {
     skip = skip || {};
     if (!skip.period) { var r = range(FL); if (!(x.pub >= r[0] && x.pub < r[1])) return false; }
-    if (x.val < FL.min) return false;
+    if ((x.zcp ? x.zv : x.val) < FL.min) return false;
     if (!skip.cats && FL.cats.length && !x.cats.some(function (c) { return FL.cats.indexOf(c) >= 0; })) return false;
     if (FL.region && x.reg !== FL.region) return false;
     if (FL.status && x.g !== FL.status) return false;
@@ -186,7 +186,16 @@
     if (FL.q) { var q = F.norm(FL.q).trim().split(' '); for (var i = 0; i < q.length; i++) if (q[i] && x.hay.indexOf(q[i]) < 0 && !F.byCode(x.t, q[i])) return false; }
     return true;
   }
-  function list(skip) { return D.filter(function (x) { return pass(x, skip); }); }
+  function list(skip) {
+    if (!zOn()) return D.filter(function (x) { return pass(x, skip); });
+    var L = zcpD().filter(function (x) { return pass(x, skip); });
+    if (!FL.cats.length || (skip && skip.cats)) return L;
+    // вибрані категорії: сума — лише їхні позиції
+    return L.map(function (x) {
+      var v = FL.cats.reduce(function (a, c) { return a + (x.cs[c] || 0); }, 0), k = x.val ? v / x.val : 0;
+      return v === x.val ? x : Object.assign({}, x, { val: v, wins: x.wins.map(function (w) { return Object.assign({}, w, { a: w.a * k }); }) });
+    });
+  }
   function changed() { P.f = Object.assign({}, FL, { q: '' }); saveP(); render(); }
 
   // ---------- агрегати ----------
@@ -196,7 +205,7 @@
     L.forEach(function (x) {
       a.sum += x.val;
       if (x.rid) { var r = a.reg[x.rid] || (a.reg[x.rid] = { sum: 0, count: 0 }); r.sum += x.val; r.count++; }
-      x.cats.forEach(function (c) { var k = a.cat[c] || (a.cat[c] = { sum: 0, count: 0 }); k.sum += x.val; k.count++; });
+      x.cats.forEach(function (c) { var k = a.cat[c] || (a.cat[c] = { sum: 0, count: 0 }); k.sum += x.cs ? x.cs[c] || 0 : x.val; k.count++; });
       if (x.g === 'open') a.open++;
       if ((x.g === 'done' || x.g === 'review') && x.np > 0) { a.np += x.np; a.npN++; }
       if (x.np === 1 && x.st === 'complete') a.single.push(x);
@@ -706,7 +715,7 @@
   var UI = { view: 'over', pop: '', busy: false, err: '', sorts: { list: 'pub', org: 'sum', sup: 'sum' }, page: 0, lastRender: 0, stack: [], dscope: 'all' };
 
   function sidebar() {
-    var a = agg(list());
+    NOZ = true; var a = agg(list()); NOZ = false;
     var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['em', 'Контрагенти', ICON.em, P.my.length], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : ''], ['price', 'Ціни', ICON.price], ['fc', 'Прогноз', ICON.fc]].map(function (n) {
       return '<button class="nav' + (UI.view === n[0] ? ' on' : '') + '" data-view="' + n[0] + '" style="--nc:var(--v-' + n[0] + ')">' + n[2] + n[1] + (n[3] ? '<span class="n">' + n[3] + '</span>' : '') + '</button>';
     }).join('');
@@ -806,64 +815,41 @@
       (p.length > 1 ? '<button class="pk clear" data-unpick="all">Скинути все</button>' : '') + '</div>';
   }
 
-  // ---------- ЗЦП по категоріях: «Запит ціни пропозицій» (priceQuotation) — сума = ціна за одиницю з пропозиції переможця × кількість, лише позиції ваших категорій ----------
-  function zcpData(L) {
-    var Z = L.filter(function (x) { return x.t.pmt === 'priceQuotation'; });
-    var C = {}, R = { n: Z.length, val: 0, priced: 0, sum: 0, noP: 0, noPT: {}, vat: 0, novat: 0, C: C };
-    Z.forEach(function (x) {
-      var got = false; R.val += x.val || 0;
+  // ---------- Режим «ЗЦП по категоріях» на огляді: уся сторінка — лише «Запит ціни пропозицій» (priceQuotation),
+  // сума кожної закупівлі = ціна за одиницю з пропозиції переможця × кількість, лише позиції ваших категорій ----------
+  var NOZ = false, ZC = { src: null, arr: [] };
+  function zOn() { return !!P.zcp && UI.view === 'over' && !NOZ; }
+  function zcpD() {
+    if (ZC.src === D) return ZC.arr;
+    ZC.src = D; ZC.arr = D.filter(function (x) { return x.t.pmt === 'priceQuotation'; }).map(function (x) {
+      var cs = {}, wa = {}, sum = 0, pn = 0, un = 0;
       x.items.forEach(function (r) {
-        var cat = r.cats.filter(function (c) { return !FL.cats.length || FL.cats.indexOf(c) >= 0; })[0];
-        if (!cat) return;
+        var c = r.cats[0]; if (!c) return;
         var it = r.it, q = Number(it.q), up = Number(it.up);
-        if (!(up > 0) || !(q > 0)) { R.noP++; R.noPT[x.id] = 1; return; }
-        var s = up * q, w = x.wins.filter(function (w) { return !w.lot || !it.lot || w.lot === it.lot; })[0];
-        var c = C[cat] || (C[cat] = { c: cat, n: 0, ids: {}, sum: 0, items: [], sup: {} });
-        c.n++; c.ids[x.id] = 1; c.sum += s; c.items.push({ x: x, it: it, s: s, w: w });
-        if (w) { var sp = c.sup[w.k] || (c.sup[w.k] = { k: w.k, n: w.n, sum: 0 }); sp.sum += s; }
-        if (it.upv) R.vat++; else R.novat++;
-        R.sum += s; got = true;
+        if (cs[c] == null) cs[c] = 0;
+        if (!(up > 0) || !(q > 0)) { un++; return; }
+        var v = up * q, w = x.wins.filter(function (w) { return !w.lot || !it.lot || w.lot === it.lot; })[0];
+        sum += v; cs[c] += v; pn++;
+        if (w) { var k = w.k + '|' + (w.lot || ''); wa[k] = (wa[k] || 0) + v; }
       });
-      if (got) R.priced++;
-    });
-    R.cats = Object.keys(C).map(function (k) { var c = C[k]; c.tn = Object.keys(c.ids).length; c.top = Object.keys(c.sup).map(function (s) { return c.sup[s]; }).sort(function (a, b) { return b.sum - a.sum; })[0]; c.items.sort(function (a, b) { return b.s - a.s; }); return c; })
-      .sort(function (a, b) { return b.sum - a.sum; });
-    return R;
+      var cl = Object.keys(cs); if (!cl.length) return null;
+      return Object.assign({}, x, { zcp: true, zv: x.val, val: sum, cs: cs, pn: pn, un: un, cats: cl,
+        main: cl.slice().sort(function (a, b) { return cs[b] - cs[a]; })[0],
+        wins: x.wins.map(function (w) { return Object.assign({}, w, { a: wa[w.k + '|' + (w.lot || '')] || 0, base: 0 }); }) });
+    }).filter(Boolean);
+    return ZC.arr;
   }
-  function zcpCard(L) {
-    var R = zcpData(L), nf2 = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 });
-    var h = '<section class="card zcp rise"><div class="zh"><h3>ЗЦП по категоріях<span class="faint">запит ціни пропозицій · ' + esc(periodName().toLowerCase()) + '</span></h3><button class="bigx" data-act="zcp" title="Сховати" aria-label="Сховати">' + ICON.x + '</button></div>' +
-      '<div class="hint">Сума = ціна за одиницю з пропозиції переможця × кількість, лише позиції ваших категорій' + (FL.cats.length ? ' (вибраних у фільтрі)' : '') + '. Діють усі фільтри сторінки. Клік по категорії — позиції, по кількості тендерів — список.</div>';
-    if (!R.n) return h + '<div class="nodata" style="height:120px">За поточними фільтрами закупівель типу «Запит ціни пропозицій» немає</div></section>';
-    h += '<div class="zs"><div><b class="num">' + num(R.n) + '</b><span>' + plural(R.n, 'закупівля', 'закупівлі', 'закупівель') + ' ЗЦП</span></div>' +
-      '<div><b class="num">' + num(R.priced) + '</b><span>з цінами переможця</span></div>' +
-      '<div class="big"><b class="num">' + (R.sum ? short(R.sum) + ' ₴' : '—') + '</b><span>по ваших категоріях за цінами переможців</span></div>' +
-      '<div><b class="num">' + short(R.val) + ' ₴</b><span>оголошена сума цих ЗЦП (усі товари)</span></div></div>';
-    if (!R.cats.length) return h + '<div class="nodata" style="height:110px">Цін переможців ще немає — у цих закупівлях переможця не визначено або пропозиції без цін за одиницю</div></section>';
-    var mx = R.cats[0].sum;
-    h += '<div class="zl"><div class="zr zhd"><span>Категорія</span><span>Тендерів</span><span>Позицій</span><span>Сума</span><span>Частка</span><span>Найбільше в</span></div>' +
-      R.cats.map(function (c) {
-        return '<details class="zc"><summary class="zr"><span class="zn"><span class="dot" style="--c:' + catColor(c.c) + '"></span>' + esc(CAT[c.c] ? CAT[c.c].name : c.c) + '<i class="zb"><u style="width:' + (c.sum / mx * 100).toFixed(1) + '%;background:' + catColor(c.c) + '"></u></i></span>' +
-          '<span><button class="lnk num" data-zcpt="' + esc(c.c) + '" title="Список цих закупівель">' + c.tn + '</button></span><span class="num">' + c.n + '</span><span class="num"><b>' + short(c.sum) + ' ₴</b></span><span class="num">' + pct(c.sum / R.sum) + '</span>' +
-          '<span class="zt">' + (c.top ? esc(cut(orgShort(c.top.n), 34)) + ' <em class="num">' + short(c.top.sum) + ' ₴</em>' : '<span class="faint">—</span>') + '</span></summary>' +
-          '<div class="zi">' + c.items.slice(0, 25).map(function (r) {
-            return '<button class="zir" data-open-t="' + esc(r.x.id) + '"><span class="d">' + esc(cut(String(r.it.d || '').replace(/\s+/g, ' '), 110)) + '<small>' + esc(cut(orgShort(r.x.org), 60)) + (r.w ? ' → ' + esc(cut(orgShort(r.w.n), 40)) : '') + ' · ' + dfull(r.x.pub) + '</small></span>' +
-              '<span class="q num">' + nf2.format(Number(r.it.q)) + ' ' + esc(r.it.u || '') + ' × ' + nf2.format(Number(r.it.up)) + ' ₴' + (r.it.upv ? '' : '<sup title="Ціна без ПДВ">без ПДВ</sup>') + '</span><b class="num">' + short(r.s) + ' ₴</b></button>';
-          }).join('') + (c.items.length > 25 ? '<div class="faint sm" style="padding:6px 10px">Ще ' + (c.items.length - 25) + ' позицій — у списку закупівель категорії</div>' : '') + '</div></details>';
-      }).join('') + '</div>';
-    var notes = [];
-    if (R.noP) notes.push('без ціни переможця: ' + R.noP + ' ' + plural(R.noP, 'позиція', 'позиції', 'позицій') + ' у ' + Object.keys(R.noPT).length + ' ' + plural(Object.keys(R.noPT).length, 'закупівлі', 'закупівлях', 'закупівлях') + ' (переможця ще немає) — до суми не входять');
-    if (R.novat && R.vat) notes.push('ціни як у пропозиціях: з ПДВ — ' + R.vat + ', без ПДВ — ' + R.novat + ' позицій');
-    else if (R.novat) notes.push('усі ціни — без ПДВ (платники не ПДВ або ціна без податку)');
-    UI.zcp = R;
-    return h + (notes.length ? '<div class="zf faint sm">' + notes.map(esc).join(' · ') + '</div>' : '') + '</section>';
+  function zcpBanner(L) {
+    var pr = L.filter(function (x) { return x.val > 0; }).length, np = L.length - pr;
+    return '<section class="card zban rise"><span class="zx">Лише закупівлі «Запит ціни пропозицій». Суми — <b>ціна за одиницю з пропозиції переможця × кількість</b>, тільки позиції ваших категорій' +
+      (np ? ' · ' + np + ' ' + plural(np, 'закупівля', 'закупівлі', 'закупівель') + ' ще без ціни переможця (сума 0)' : '') + '</span><button class="f" data-act="zcp">Показати всі закупівлі</button></section>';
   }
   function overview() {
     var L = list(), A = agg(L), cats = Object.keys(A.cat).sort(function (a, b) { return A.cat[b].sum - A.cat[a].sum; });
     var since = VISIT.prevIds ? 'з минулого візиту' : 'за добу', fresh = VISIT.prevIds ? A.fresh : A.day;
-    var h = topbar('Огляд') + (P.zcp ? zcpCard(L) : '') +
+    var h = topbar('Огляд') + (zOn() ? zcpBanner(L) : '') +
       '<section class="kpis">' +
-      '<div class="card kpi main rise"><div class="k">Сума тендерів · ' + esc(periodName().toLowerCase()) + '</div><div class="v num" id="k0"></div><div id="sp0"></div></div>' +
+      '<div class="card kpi main rise"><div class="k">' + (zOn() ? 'Сума ЗЦП за цінами переможців · ' : 'Сума тендерів · ') + esc(periodName().toLowerCase()) + '</div><div class="v num" id="k0"></div><div id="sp0"></div></div>' +
       '<div class="card kpi rise" style="animation-delay:.04s"><div class="k">Тендерів</div><div class="v num" id="k1"></div><div class="d"><b>+' + num(fresh) + '</b> ' + since + '</div></div>' +
       '<div class="card kpi rise" style="animation-delay:.08s"><div class="k">Приймають пропозиції</div><div class="v num" id="k2"></div><div class="d">' + (A.open ? 'подання ще відкрите' : 'відкритих немає') + '</div></div>' +
       '<div class="card kpi rise" style="animation-delay:.12s"><div class="k">Учасників на тендер</div><div class="v num" id="k3"></div><div class="d">' + (A.npN ? '<b>' + A.single.length + '</b> ' + plural(A.single.length, 'завершений', 'завершені', 'завершених') + ' з одним учасником' : 'пропозицій ще немає') + '</div></div></section>';
@@ -907,7 +893,7 @@
     return '<div class="card ch rise" style="animation-delay:.28s"><h3>Список тендерів<span class="r"><button class="lnk" data-view="list" data-vsort="val">усі ' + num(T.length) + ' →</button></span></h3><div class="hint">За вибраними фільтрами · від найбільшої суми · клік по назві — деталі, ↗ — ProZorro</div>' +
       (T.length ? '<div class="sigs tops" data-navset>' + T.slice(0, N).map(function (x, i) {
         return '<div class="top"><span class="tn num">' + (i + 1) + '</span><button class="tw" data-open-t="' + esc(x.id) + '" title="' + esc(x.what) + '">' + esc(x.what) + '</button>' +
-          '<span class="tv num">' + short(x.val) + ' ₴</span><a class="tl" href="' + esc(F.prozorroUrl(x.t)) + '" target="_blank" rel="noopener" title="Відкрити на ProZorro: ' + esc(x.t.tid || '') + '">↗</a></div>';
+          '<span class="tv num">' + (x.zcp && !x.val ? '<span class="faint">без ціни</span>' : short(x.val) + ' ₴') + '</span><a class="tl" href="' + esc(F.prozorroUrl(x.t)) + '" target="_blank" rel="noopener" title="Відкрити на ProZorro: ' + esc(x.t.tid || '') + '">↗</a></div>';
       }).join('') + (T.length > N ? '<button class="lnk more" data-view="list" data-vsort="val">Ще ' + num(T.length - N) + ' — у розділі «Тендери» →</button>' : '') + '</div>' : '<div class="nodata">За цими фільтрами тендерів немає</div>') + '</div>';
   }
   function signals() {
@@ -985,7 +971,7 @@
       app.className = 'app'; app.innerHTML = '<aside class="side" id="side"></aside><main id="main"></main>';
       sideEl = document.getElementById('side'); mainEl = document.getElementById('main'); MAP = null;
     }
-    UI.sigN = signalsOf(list()).length; UI.unseen = unseen();
+    NOZ = true; UI.sigN = signalsOf(list()).length; UI.unseen = unseen(); NOZ = false;
     sideEl.innerHTML = sidebar();
     document.body.setAttribute('data-v', UI.view);
     var fid = document.activeElement && /^(q|pq|myq|ptq|gq-.+)$/.test(document.activeElement.id) ? document.activeElement.id : '', focus = fid ? document.activeElement.selectionStart : -1;
@@ -2880,8 +2866,6 @@
       else if (md.onote) openNoteTarget(md.onote);
       return;
     }
-    var zb = e.target.closest('[data-zcpt]');
-    if (zb) { e.preventDefault(); var zc = UI.zcp && UI.zcp.C[zb.dataset.zcpt]; if (zc) openTL('ЗЦП · ' + (CAT[zc.c] ? CAT[zc.c].name : zc.c), Object.keys(zc.ids), myKeys()); return; }
     var slb = e.target.closest('[data-slq],[data-sltl],[data-slcsv]');
     if (slb) {
       var sd = slb.dataset;

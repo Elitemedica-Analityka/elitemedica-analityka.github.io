@@ -957,3 +957,7 @@ body[data-v="sleep"]{--vc:var(--v-sleep)}
 .zir sup{font-size:9.5px;color:var(--warn);margin-left:4px}
 .zf{padding:10px 6px 2px}
 @media (max-width:1200px){.zs{grid-template-columns:1fr 1fr}.zr{grid-template-columns:minmax(180px,2fr) 60px 60px 100px 60px}.zr>span:nth-child(6){display:none}}
+.zban{display:flex;align-items:center;gap:14px;padding:11px 14px 11px 16px;margin-bottom:12px;border-color:color-mix(in srgb,var(--accent) 30%,transparent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.zban .zt{font-weight:650;font-size:13px;color:var(--surface);background:var(--ink);border-radius:8px;padding:3px 10px;white-space:nowrap}
+.zban .zx{flex:1;font-size:12.5px;color:var(--ink2);line-height:1.45} .zban .zx b{color:var(--ink);font-weight:600}
+.zban .f{white-space:nowrap}
