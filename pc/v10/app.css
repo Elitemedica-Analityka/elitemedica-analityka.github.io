@@ -545,3 +545,7 @@ td .hi,span.hi{color:var(--crit)}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 .bub .bgr{fill:color-mix(in srgb,var(--c) 7%,transparent);stroke:color-mix(in srgb,var(--c) 45%,transparent);stroke-width:1;stroke-dasharray:3 3;animation:fadein .5s both}
 .bub .bgt{paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.allb{height:28px;padding:0 11px;border-radius:8px;font-size:12px;font-weight:600;background:var(--accent);color:#fff;white-space:nowrap}
+.allb:hover{filter:brightness(1.08)}
+.bub.has-sel .bn:not(.sel):not(.hot) circle{fill-opacity:.4} .bub.has-sel .bn:not(.sel):not(.hot) .bl{opacity:.6}
+.sr.on{background:color-mix(in srgb,var(--accent) 10%,transparent)} .sr.on .m b{color:var(--accent)}
