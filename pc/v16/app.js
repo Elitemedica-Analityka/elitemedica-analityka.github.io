@@ -171,7 +171,7 @@
     skip = skip || {};
     if (!skip.period) { var r = range(FL); if (!(x.pub >= r[0] && x.pub < r[1])) return false; }
     if (x.val < FL.min) return false;
-    if (FL.cats.length && !x.cats.some(function (c) { return FL.cats.indexOf(c) >= 0; })) return false;
+    if (!skip.cats && FL.cats.length && !x.cats.some(function (c) { return FL.cats.indexOf(c) >= 0; })) return false;
     if (FL.region && x.reg !== FL.region) return false;
     if (FL.status && x.g !== FL.status) return false;
     if (FL.org && x.okey !== FL.org) return false;
@@ -473,10 +473,11 @@
       '<div class="card kpi rise" style="animation-delay:.08s"><div class="k">Приймають пропозиції</div><div class="v num" id="k2"></div><div class="d">' + (A.open ? 'подання ще відкрите' : 'відкритих немає') + '</div></div>' +
       '<div class="card kpi rise" style="animation-delay:.12s"><div class="k">Учасників на тендер</div><div class="v num" id="k3"></div><div class="d">' + (A.npN ? '<b>' + A.single.length + '</b> ' + plural(A.single.length, 'завершений', 'завершені', 'завершених') + ' з одним учасником' : 'пропозицій ще немає') + '</div></div></section>';
     if (!L.length) return h + '<div class="card nodata" style="height:320px">За цими умовами тендерів немає. Змініть період або приберіть фільтр.</div>';
-    var total = cats.reduce(function (s, c) { return s + A.cat[c].sum; }, 0);
+    var MA = FL.cats.length ? agg(list({ cats: 1 })) : A, mcats = Object.keys(MA.cat).sort(function (a, b) { return MA.cat[b].sum - MA.cat[a].sum; });
+    var total = mcats.reduce(function (s, c) { return s + MA.cat[c].sum; }, 0);
     h += '<section class="card mix rise" style="animation-delay:.1s"><div class="hd"><h3>Категорії</h3><span>' + (FL.cats.length ? 'вибрано: ' + esc(FL.cats.map(function (k) { return CAT[k] ? CAT[k].name : k; }).join(', ')) + ' · повторний клік — усі' : 'сума тендерів, що містять категорію · клік фільтрує') + '</span>' + (FL.cats.length ? '<button class="allb" data-unpick="cats">✕ Усі категорії</button>' : '') + '</div><div class="mixbar' + (FL.cats.length ? ' has-sel' : '') + '">' +
-      cats.map(function (c) { return '<button class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '" style="--c:' + catColor(c) + ';flex-grow:' + (A.cat[c].sum / total * 1000).toFixed(1) + '" data-cat1="' + c + '" data-tip="' + esc(CAT[c].name) + '|' + money(A.cat[c].sum) + '|' + tn(A.cat[c].count) + '"></button>'; }).join('') +
-      '</div><div class="mixleg' + (FL.cats.length ? ' has-sel' : '') + '">' + cats.map(function (c) { return '<button data-cat1="' + c + '" class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '"><span class="dot" style="--c:' + catColor(c) + '"></span>' + esc(CAT[c].name) + ' <b>' + short(A.cat[c].sum) + '</b></button>'; }).join('') + '</div></section>';
+      mcats.map(function (c) { return '<button class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '" style="--c:' + catColor(c) + ';flex-grow:' + (MA.cat[c].sum / total * 1000).toFixed(1) + '" data-cat1="' + c + '" data-tip="' + esc(CAT[c].name) + '|' + money(MA.cat[c].sum) + '|' + tn(MA.cat[c].count) + '"></button>'; }).join('') +
+      '</div><div class="mixleg' + (FL.cats.length ? ' has-sel' : '') + '">' + mcats.map(function (c) { return '<button data-cat1="' + c + '" class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '"><span class="dot" style="--c:' + catColor(c) + '"></span>' + esc(CAT[c].name) + ' <b>' + short(MA.cat[c].sum) + '</b></button>'; }).join('') + '</div></section>';
     h += '<section class="grid"><div class="card ch rise" style="animation-delay:.14s"><h3>Регіони<span class="r">' + (FL.region ? 'клік по області — назад до всієї України' : 'клік по області фільтрує все') + '</span></h3><div class="hint">Насиченість кольору = сума тендерів</div><div class="mapw" id="map"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
       '<div class="card ch rise" style="animation-delay:.18s"><h3>Хто кому платить<span class="r">за сумами перемог</span></h3><div class="hint">Найбільші пари замовник → переможець у вибірці · клік по назві — досьє</div><div id="sankey" style="height:318px"></div></div></section>' +
       '<section class="grid g2"><div class="card ch rise" style="animation-delay:.2s"><h3>Структура: категорія → найбільші замовники<span class="r">клік — фільтр · Shift+клік — досьє</span></h3><div class="hint">Площа = сума тендерів; кожен тендер — за основною категорією</div><div id="tree" style="height:300px"></div></div>' +
