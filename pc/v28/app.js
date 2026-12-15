@@ -321,7 +321,7 @@
   }
   function bubbles(host, L, w, h) {
     d3.select(host).selectAll('svg,.nodata').remove();
-    var sup = suppliers(L).filter(function (s) { return s.sum > 0; }).slice(0, w > 500 ? 36 : 24);
+    var sup = suppliers(L).filter(function (s) { return s.sum > 0; }).slice(0, host.id === 'bub2' ? 70 : w > 500 ? 36 : 24);
     if (!sup.length) { host.insertAdjacentHTML('beforeend', '<div class="nodata">Переможців у вибірці ще немає</div>'); return; }
     var pres = !!host.closest('.pres-root'), grouped = !pres && !!P.bubGroup, tot = d3.sum(sup, function (s) { return s.sum; });
     var root = grouped
@@ -356,7 +356,7 @@
     }
     var nm = function (d) { return orgShort(d.data.s.name).replace(/^(ТОВ|ФОП|ПП|ДП)\s+/, ''); };
     g.filter(function (d) { return d.r > 23; }).each(function (d) {
-      var fs = Math.max(9.5, Math.min(15, d.r / 4.6)), two = d.r > 27, t = d3.select(this).append('text').attr('class', 'bl').attr('text-anchor', 'middle');
+      var fs = Math.max(9.5, Math.min(host.id === 'bub2' ? 21 : 15, d.r / 4.6)), two = d.r > 27, t = d3.select(this).append('text').attr('class', 'bl').attr('text-anchor', 'middle');
       t.append('tspan').attr('x', 0).attr('dy', two ? '-0.15em' : '0.35em').style('font-size', fs + 'px').text(cut(nm(d), Math.max(4, Math.floor(d.r * 1.55 / (fs * 0.62)))));
       if (two) t.append('tspan').attr('class', 'bs').attr('x', 0).attr('dy', '1.3em').style('font-size', (fs * 0.86) + 'px').text(short(d.data.s.sum) + ' ₴');
     });
@@ -379,6 +379,7 @@
 
   // ---------- інтерфейс ----------
   var ICON = {
+    expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
     over: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1.5"/><rect x="9" y="2" width="5" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg>',
     list: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h10M3 8h10M3 12h6"/></svg>',
     star: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>',
@@ -502,15 +503,16 @@
     return h;
   }
   // Постачальники-переможці: бульбашки + рейтинг найбільших
-  function supCard(L) {
+  function supCard(L, big) {
     var sp = suppliers(L).filter(function (s) { return s.sum > 0; }), tot = sp.reduce(function (a, s) { return a + s.sum; }, 0);
     var selS = FL.sup ? sp.filter(function (s) { return s.key === FL.sup; })[0] : null;
-    var top = sp.slice(0, 8); if (selS && top.indexOf(selS) < 0) top = sp.slice(0, 7).concat([selS]);
+    var tn = big ? 25 : 8, top = sp.slice(0, tn); if (selS && top.indexOf(selS) < 0) top = sp.slice(0, tn - 1).concat([selS]);
     var mx = top.length ? top[0].sum : 1, t5 = sp.slice(0, 5).reduce(function (a, s) { return a + s.sum; }, 0);
     var lead = selS ? 'Вибрано: <b>' + esc(cut(orgShort(selS.name), 50)) + '</b> — ' + short(selS.sum) + ' ₴, ' + pct(selS.sum / tot) + ' суми перемог, місце ' + (sp.indexOf(selS) + 1) + ' з ' + sp.length + ' · фільтр діє на весь сайт' : sp.length ? num(sp.length) + ' ' + plural(sp.length, 'переможець', 'переможці', 'переможців') + ' · п’ять найбільших взяли <b>' + pct(t5 / tot) + '</b> суми перемог' : 'Переможців у вибірці ще немає';
-    return '<div class="card ch rise sup2" style="animation-delay:.22s"><h3>Постачальники-переможці<span class="r"><span class="seg"><button data-bg="0" class="' + (P.bubGroup ? '' : 'on') + '">Разом</button><button data-bg="1" class="' + (P.bubGroup ? 'on' : '') + '">За категоріями</button></span>' + (FL.sup ? '<button class="allb" data-unpick="sup">✕ Показати всіх</button>' : '') + '<button class="lnk" data-view="sup">усі →</button></span></h3>' +
+    var XB = big ? '<button class="bigx" data-act="supclose" title="Закрити (Esc)" aria-label="Закрити">' + ICON.x + '</button>' : '<button class="xpb" data-act="supbig" title="Розгорнути ширше" aria-label="Розгорнути">' + ICON.expand + '</button>';
+    return '<div class="card ch sup2' + (big ? ' supm" role="dialog" aria-modal="true" aria-label="Постачальники-переможці">' : ' rise" style="animation-delay:.22s">') + '<h3>Постачальники-переможці<span class="r"><span class="seg"><button data-bg="0" class="' + (P.bubGroup ? '' : 'on') + '">Разом</button><button data-bg="1" class="' + (P.bubGroup ? 'on' : '') + '">За категоріями</button></span>' + (FL.sup ? '<button class="allb" data-unpick="sup">✕ Показати всіх</button>' : '') + (big ? '' : '<button class="lnk" data-view="sup">усі →</button>') + XB + '</span></h3>' +
       '<div class="hint">' + lead + (selS ? ' · щоб повернутися до всіх — «Показати всіх» або ще раз клік по колу' : ' · розмір кола = сума перемог, колір = основна категорія · клік — фільтр, Shift+клік — досьє') + '</div>' +
-      '<div class="supw"><div id="bub"></div><div class="stop">' + top.map(function (s) { var i = sp.indexOf(s);
+      '<div class="supw"><div id="' + (big ? 'bub2' : 'bub') + '"></div><div class="stop">' + top.map(function (s) { var i = sp.indexOf(s);
         return '<button class="sr' + (FL.sup === s.key ? ' on' : '') + '" data-open-sup="' + esc(s.key) + '" title="' + esc(s.name) + ' — відкрити досьє"><span class="n">' + (i + 1) + '</span><div class="m"><b>' + esc(cut(orgShort(s.name), 48)) + '</b>' +
           '<div class="b"><i style="width:' + (s.sum / mx * 100).toFixed(1) + '%;--c:' + catColor(s.main) + '"></i></div>' +
           '<div class="s"><span class="dot" style="--c:' + catColor(s.main) + '"></span><span class="cn">' + esc(CAT[s.main].name) + '</span><span class="wcn">· ' + s.wins + ' ' + plural(s.wins, 'перемога', 'перемоги', 'перемог') + '</span></div></div>' +
@@ -605,6 +607,7 @@
       if (UI.view === 'comp') { var sc = document.getElementById('scat'); if (sc) scatter(sc, list(), sc.clientWidth, 330); }
       if (UI.view === 'price') { var ps = document.getElementById('pstrip'); if (ps) strip(ps, UI.pR || [], UI.pM, ps.clientWidth, 300); }
       if (UI.view === 'fc') { var fv = document.getElementById('fcv'); if (fv) fcChart(fv, UI.fcV, fv.clientWidth, 280); } }
+    if (BIG) { if (UI.view === 'over') drawBig(); else closeBig(); }
     UI.lastRender = Date.now();
     if (focus >= 0) { var q = document.getElementById(fid); if (q) { q.focus(); q.setSelectionRange(focus, focus); } }
   }
@@ -1275,6 +1278,17 @@
     return out;
   }
   var palRoot = document.createElement('div'); palRoot.className = 'pal-root'; document.body.appendChild(palRoot);
+  // Постачальники-переможці у великому вікні поверх сторінки (не на весь екран); ✕, Esc або клік повз вікно — закрити
+  var BIG = false, bigRoot = document.createElement('div'); bigRoot.className = 'big-root'; document.body.appendChild(bigRoot);
+  function drawBig() {
+    if (!BIG) return;
+    var st = bigRoot.querySelector('.stop'), sy = st ? st.scrollTop : 0;
+    bigRoot.innerHTML = '<div class="scrim" data-act="supclose"></div>' + supCard(list({ sup: 1 }), true);
+    var b = document.getElementById('bub2'); if (b) bubbles(b, list({ sup: 1 }), b.clientWidth, b.clientHeight || 600);
+    st = bigRoot.querySelector('.stop'); if (st) st.scrollTop = sy;
+  }
+  function openBig() { hideTip(); BIG = true; bigRoot.classList.remove('on'); drawBig(); void bigRoot.offsetWidth; bigRoot.classList.add('on'); document.documentElement.classList.add('noscroll'); }
+  function closeBig() { if (!BIG) return; hideTip(); BIG = false; bigRoot.classList.remove('on'); document.documentElement.classList.remove('noscroll'); setTimeout(function () { if (!BIG) bigRoot.innerHTML = ''; }, 250); }
   function openPal() {
     if (PAL) return closePal();
     hideTip(); UI.pop = '';
@@ -2018,7 +2032,7 @@
     var pqb = e.target.closest('[data-pq],[data-pu]');
     if (pqb) { if (pqb.dataset.pu != null) UI.pu = pqb.dataset.pu; else UI.pq = pqb.dataset.pq; UI.page = 0; render(); if (pqb.dataset.pq != null) window.scrollTo(0, 0); return; }
     var bgb = e.target.closest('[data-bg]');
-    if (bgb) { P.bubGroup = bgb.dataset.bg === '1'; saveP(); bgb.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === bgb); }); var bh = document.getElementById('bub'); if (bh && bh._bub) bh._bub.regroup(); return; }
+    if (bgb) { P.bubGroup = bgb.dataset.bg === '1'; saveP(); bgb.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === bgb); }); ['bub', 'bub2'].forEach(function (id) { var bh = document.getElementById(id); if (bh && bh._bub) bh._bub.regroup(); }); return; }
     var fx = e.target.closest('[data-exp],[data-flow]');
     if (fx) { if (fx.dataset.exp) { UI.pop = ''; render(); doExport(fx.dataset.exp); } else { P.flowShare = fx.dataset.flow === '1'; saveP(); var fh = document.getElementById('flow'); if (fh) { fh.innerHTML = ''; flow(fh, list({ period: 1 }), fh.clientWidth, 300); } fx.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === fx); }); } return; }
     var el = e.target.closest('[data-pop],[data-period],[data-cat],[data-cat1],[data-region],[data-status],[data-min],[data-act],[data-view],[data-unpick],[data-set],[data-delset],[data-sort],[data-page]');
@@ -2050,6 +2064,8 @@
     else if (act === 'calm') { P.calm = !P.calm; saveP(); applyTheme(); render(); toast(P.calm ? 'Анімації вимкнено' : 'Анімації увімкнено'); }
     else if (act === 'sync') sync();
     else if (act === 'pal') openPal();
+    else if (act === 'supbig') openBig();
+    else if (act === 'supclose') closeBig();
     else if (act === 'pres') { UI.pop = ''; render(); openPres(); }
     else if (act === 'printdw') printDrawer();
     else if (act === 'xlsx') exportXlsx();
@@ -2104,6 +2120,7 @@
     }
     else if (e.key === '/' && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { var q = document.getElementById('q'); if (q) { e.preventDefault(); q.focus(); q.select(); } }
     else if (e.key === 'Escape' && UI.stack.length && !UI.pop) { closeD(); }
+    else if (e.key === 'Escape' && BIG) { e.preventDefault(); closeBig(); }
     else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && UI.stack.length && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { step(e.key === 'ArrowRight' ? 1 : -1); }
     else if (e.key === 'Escape') { if (UI.pop) { UI.pop = ''; render(); } else if (document.activeElement && document.activeElement.id === 'q' && FL.q) { FL.q = ''; render(); } }
   });
