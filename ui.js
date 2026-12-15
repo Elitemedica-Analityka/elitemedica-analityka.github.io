@@ -125,7 +125,7 @@
 
   function render() {
     // Скрипт захищено, а на цьому пристрої ніхто не увійшов (або доступ відкликано): лише екран входу, збережені тендери не показуємо
-    var a = F.authState(), lk = !a.need ? '' : a.denied ? 'AUTH_DENIED' : !a.email ? 'AUTH' : '';
+    var a = F.authState(), lk = a.lock || '';
     if (lk && (!ui.auth || lk === 'AUTH_DENIED')) { ui.auth = lk; if (lk === 'AUTH_DENIED') ui.authErr = F.errText({ code: lk, detail: a.denied }); }
     var h = '', au = !!ui.auth && (!F.all().length || !!lk), onb = !au && onboarding();
     if (au) h = authPage();
@@ -372,7 +372,7 @@
     h += '<section class="panel"><h2>Google-скрипт</h2><p class="sub">Вставте «URL веб-додатка», який Google показав після розгортання скрипта (або який надав адміністратор).</p>' +
       urlForm(S.url ? 'Зберегти' : 'Підключити');
     var au = F.authState();
-    if (au.need && au.email) h += '<p class="sub" style="margin-top:12px">Ви увійшли як <b>' + esc(au.email) + '</b>.</p><div class="btns"><button class="btn ghost sm" data-act="auth-out">Вийти</button></div>';
+    if (au.need && au.email) h += '<p class="sub" style="margin-top:12px">Ви увійшли як <b>' + esc(au.email) + '</b>.' + (au.until ? ' Вхід дійсний до ' + new Date(au.until).toLocaleDateString('uk-UA') + '.' : '') + '</p><div class="btns"><button class="btn ghost sm" data-act="auth-out">Вийти</button></div>';
     if (S.url) {
       h += '<dl class="stat">' +
         '<div><dt>У додатку</dt><dd>' + F.all().length + ' ' + F.plural(F.all().length, 'тендер', 'тендери', 'тендерів') + '</dd></div>' +

@@ -626,7 +626,7 @@
     var S = F.S;
     var foot = (S.lastSync ? 'Оновлено ' + esc(ago(S.lastSync)) : 'Ще не оновлювалося') + ' · у базі ' + num(D.length) + ' ' + plural(D.length, 'тендер', 'тендери', 'тендерів') +
       (UI.err && !UI.auth ? '<span style="color:var(--crit)">' + esc(UI.err) + '</span>' : '') +
-      (F.authState().need && F.authState().email && !UI.auth ? '<span class="who">Ви увійшли як <b>' + esc(F.authState().email) + '</b> · <button class="lnk" data-act="authout">Вийти</button></span>' : '');
+      (F.authState().need && F.authState().email && !UI.auth ? '<span class="who"' + (F.authState().until ? ' title="Вхід дійсний до ' + new Date(F.authState().until).toLocaleDateString('uk-UA') + '"' : '') + '>Ви увійшли як <b>' + esc(F.authState().email) + '</b> · <button class="lnk" data-act="authout">Вийти</button></span>' : '');
     return '<div class="brand"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div><span class="tb">TenderBase</span></div>' +
       nav + '<div class="sect">Збережені набори<button data-act="saveset" title="Зберегти поточні фільтри">+</button></div>' + sets +
       '<div class="foot"><span>' + foot + '</span><button data-act="sync"' + (UI.busy ? ' disabled' : '') + '><span class="' + (UI.busy ? 'spin' : '') + '" style="display:inline-flex">' + ICON.sync + '</span>' + (UI.busy ? 'Оновлюю…' : 'Оновити') + '</button>' +
@@ -862,7 +862,7 @@
   // ---------- вхід через Google (коли скрипт захищено) ----------
   F.onAuth = function () { UI.auth = ''; UI.err = ''; var a = F.authState(); sync(!F.S.url && a.url ? a.url : ''); };
   F.onWipe = function () { rebuild(); render(); };
-  function locked() { var a = F.authState(); return !a.need ? '' : a.denied ? 'AUTH_DENIED' : !a.email ? 'AUTH' : ''; }
+  function locked() { return F.authState().lock || ''; }
   function gbtns() { document.querySelectorAll('.gbtn').forEach(function (el) { if (!el.dataset.on) { el.dataset.on = '1'; F.authButton(el, +el.dataset.w || 260); } }); }
   // Екрани входу й підключення: ліворуч темна вітрина (сяйво фірмових кольорів, сітка, скляні віджети), праворуч форма
   function gateHero() {

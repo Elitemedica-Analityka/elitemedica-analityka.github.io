@@ -2,7 +2,7 @@
    додаток лише завантажує готовий список, зберігає його в телефоні й фільтрує. */
 (function (root) {
   'use strict';
-  var VERSION = 'v34';
+  var VERSION = 'v35';
   var KEY = 'mt_state_v1';
   var PAGE = 1500;
 
@@ -422,17 +422,21 @@
   // Якщо скрипт захищено (auth.gs), він без підтвердження входу відповідає {error:'AUTH_REQUIRED', auth:{clientId}}.
   // Тоді додаток показує кнопку «Увійти через Google», отримує від Google підписаний токен (діє 1 годину)
   // і додає його до кожного запиту (&idt=…). Скрипт сам перевіряє підпис і пошту за своїм списком.
+  // Новий скрипт одразу міняє вхід Google на пропуск сайту на 30 днів (action=login): далі запити йдуть з пропуском,
+  // і входити знову треба лише раз на місяць (або після «Вийти»).
   // Незахищений скрипт про вхід нічого не каже — тоді все працює як раніше.
   var GSI_SRC = 'https://accounts.google.com/gsi/client', gsiP = null, gsiFor = '', tokWait = [], prompted = false;
   function jwtBody(t) { try { var b = String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(root.atob(b + '==='.slice((b.length + 3) % 4))))); } catch (e) { return {}; } }
   function tokOk() { return !!S.idt && (jwtBody(S.idt).exp || 0) * 1000 > Date.now() + 90e3; }
-  function authQ() { return tokOk() ? '&idt=' + encodeURIComponent(S.idt) : ''; }
+  function sessOk() { return !!S.sess && (S.sessExp || 0) > Date.now() + 60e3; }
+  function authCur() { return sessOk() ? S.sess : tokOk() ? S.idt : ''; }
+  function authQ() { var t = authCur(); return t ? '&idt=' + encodeURIComponent(t) : ''; }
   function authFail(j, url) {
     if (!j || j.app !== 'medtender' || !j.auth || !/^AUTH_/.test(j.error || '')) return;
     S.authCid = String(j.auth.clientId || ''); S.authUrl = url;
-    if (j.error === 'AUTH_DENIED') { S.authDenied = j.email || S.authEmail || ''; S.idt = ''; save(); wipeData(); throw err('AUTH_DENIED', S.authDenied); }
+    if (j.error === 'AUTH_DENIED') { S.authDenied = j.email || S.authEmail || ''; S.idt = ''; S.sess = ''; save(); wipeData(); throw err('AUTH_DENIED', S.authDenied); }
     // AUTH_INVALID: свіжий токен, а скрипт його не прийняв — це налаштування (CLIENT_ID), а не людина; без автоповторів
-    S.authBad = j.error === 'AUTH_INVALID'; S.idt = ''; save(); throw err(S.authBad ? 'AUTH_INVALID' : 'AUTH', j.message || j.error);
+    S.authBad = j.error === 'AUTH_INVALID'; S.idt = ''; S.sess = ''; save(); throw err(S.authBad ? 'AUTH_INVALID' : 'AUTH', j.message || j.error);
   }
   // Учасник, якого прибрали зі списку, втрачає і збережені на пристрої тендери
   function wipeData() { ALL = []; BY = {}; S.since = ''; S.lastSync = 0; save(); dbClear(); if (api.onWipe) api.onWipe(); }
@@ -460,8 +464,16 @@
   function setTok(t) {
     var b = jwtBody(t);
     S.idt = t; S.authEmail = b.email || ''; S.authDenied = ''; S.authBad = false; save();
-    var w = tokWait; tokWait = []; w.forEach(function (f) { f(t); });
-    if (api.onAuth) api.onAuth(S.authEmail);
+    // Міняємо вхід Google на пропуск сайту на місяць. Старий скрипт пропуску не видає — тоді працюємо з годинним токеном, як раніше.
+    var url = S.url || S.authUrl;
+    var p = url ? api.fetch(url.trim() + (url.indexOf('?') >= 0 ? '&' : '?') + 'action=login&limit=1&idt=' + encodeURIComponent(t), { redirect: 'follow', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.app === 'medtender' && j.action === 'login' && j.sess) { S.sess = String(j.sess); S.sessExp = Number(j.exp) * 1000; S.sessMode = true; save(); } }, function () {})
+      : Promise.resolve();
+    p.then(function () {
+      var w = tokWait; tokWait = []; w.forEach(function (f) { f(t); });
+      if (api.onAuth) api.onAuth(S.authEmail);
+    });
   }
   // Тихий вхід: якщо людина вже входила на цьому пристрої, Google підтверджує без кліків
   function authSilent(ms) {
@@ -477,7 +489,8 @@
   }
   // Перед запитом: якщо скрипт вимагає входу, а токен застарів — пробуємо оновити тихо; не вийшло — йдемо без нього
   function authEnsure() {
-    if (!S.authCid || tokOk() || S.authDenied || S.authBad || !root.document) return Promise.resolve();
+    // З пропуском на місяць тихо нічого не оновлюємо: минув місяць — людина входить сама
+    if (!S.authCid || authCur() || S.sessMode || S.authDenied || S.authBad || !root.document) return Promise.resolve();
     return authSilent(6000).then(function () {}, function () {});
   }
   // Кнопка «Увійти через Google» у вказаному елементі; після входу спрацьовує api.onAuth
@@ -490,10 +503,14 @@
     }, function () { el.textContent = 'Не вдалося завантажити вхід Google. Перевірте інтернет і оновіть сторінку.'; });
   }
   function authOut() {
-    S.idt = ''; S.authEmail = ''; prompted = true; save();
+    S.idt = ''; S.sess = ''; S.sessExp = 0; S.authEmail = ''; prompted = true; save();
     try { if (root.google && root.google.accounts) root.google.accounts.id.disableAutoSelect(); } catch (e) { /* ignore */ }
   }
-  function authState() { return { need: !!S.authCid, ok: tokOk(), email: S.authEmail || '', denied: S.authDenied || '', bad: !!S.authBad, url: S.authUrl || '' }; }
+  // lock: сайт закритий екраном входу — на пристрої ніхто не увійшов, доступ відкликано або минув місяць від входу
+  function authState() {
+    var need = !!S.authCid, lock = !need ? '' : S.authDenied ? 'AUTH_DENIED' : (!S.authEmail || (S.sessMode && !sessOk())) ? 'AUTH' : '';
+    return { need: need, ok: !!authCur(), email: S.authEmail || '', denied: S.authDenied || '', bad: !!S.authBad, url: S.authUrl || '', until: sessOk() ? S.sessExp : 0, lock: lock };
+  }
 
   function errText(e) {
     var c = e && e.code;
@@ -657,13 +674,17 @@
   }
   function prozorroUrl(t) { return 'https://prozorro.gov.ua/tender/' + encodeURIComponent(t.tid || t.id); }
 
-  function wipe() { ALL = []; BY = {}; var url = S.url, key = S.key, starred = S.starred, cid = S.authCid, au = S.authUrl; S = defaults(); S.url = url; S.key = key; S.starred = starred; if (cid) { S.authCid = cid; S.authUrl = au; } save(); return dbClear(); }
+  function wipe() {
+    ALL = []; BY = {};
+    var keep = {}; ['url', 'key', 'starred', 'authCid', 'authUrl', 'authEmail', 'authDenied', 'idt', 'sess', 'sessExp', 'sessMode'].forEach(function (k) { if (S[k] !== undefined) keep[k] = S[k]; });
+    S = defaults(); Object.keys(keep).forEach(function (k) { S[k] = keep[k]; }); save(); return dbClear();
+  }
 
   var api = {
     VERSION: VERSION, MIN_OPTS: MIN_OPTS, DEF_MIN: DEF_F.min, CATS: CATS, CAT_BY: CAT_BY, OTHER: OTHER, GROUPS: GROUPS, TYPES: TYPES,
     fetch: function (u, o) { return root.fetch(u, o); },
     get S() { return S; }, all: function () { return ALL; }, byId: function (id) { return BY[id]; },
-    init: init, save: save, sync: sync, authButton: authButton, authOut: authOut, authQ: authQ, authTok: function () { return tokOk() ? S.idt : ''; }, authState: authState, onAuth: null, onWipe: null, exportNow: exportNow, normUrl: normUrl, errText: errText, validUrl: validUrl, merge: merge, wipe: wipe,
+    init: init, save: save, sync: sync, authButton: authButton, authOut: authOut, authQ: authQ, authTok: authCur, authState: authState, onAuth: null, onWipe: null, exportNow: exportNow, normUrl: normUrl, errText: errText, validUrl: validUrl, merge: merge, wipe: wipe,
     catsOfItem: catsOfItem, info: info, statusName: statusName, statusGroup: statusGroup, typeName: typeName, regionName: regionName, regionList: regionList, typeList: typeList,
     query: query, ofWinner: ofWinner, ofOrg: ofOrg, totals: totals, fmtTotal: fmtTotal, winnerKey: winnerKey, orgKey: orgKey, sorter: sorter, facets: facets, setF: setF, resetF: resetF, activeCount: activeCount, periodRange: periodRange,
     toggleStar: toggleStar, isNew: isNew, deadline: deadline, prozorroUrl: prozorroUrl,
