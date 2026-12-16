@@ -1207,7 +1207,7 @@ body[data-v="proj"]{--vc:var(--v-proj)}
 .card.pjc{padding:14px 0 4px} .card.pjc.bigm{padding:20px 24px 18px}
 .pjc>h3{padding:0 16px;margin-bottom:10px!important} .card.pjc.bigm>h3{padding:0 48px 0 0}
 .pjc h3 .r{display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-button.pjflt{all:unset;cursor:pointer;font-size:11px;color:var(--ink2);border:1px solid var(--line2);border-radius:999px;padding:1px 8px;white-space:nowrap}
+button.pjflt{all:unset;cursor:pointer;flex:none;font-size:11px;color:var(--ink2);border:1px solid var(--line2);border-radius:999px;padding:1px 8px;white-space:nowrap}
 button.pjflt:hover{color:var(--v-proj);border-color:var(--v-proj)} button.pjflt.on{color:#fff;background:var(--v-proj);border-color:var(--v-proj)}
 .pjpad{padding:0 16px 10px} .card.bigm .pjpad{padding:0 0 12px}
 .pjtw{overflow:auto} .pjc .pjt td{padding-top:8px;padding-bottom:8px}
@@ -1280,3 +1280,5 @@ button.pjchip:hover{border-color:var(--v-proj)} button.pjchip.on{background:var(
 button.pjchip.old{background:var(--warn-bg);color:#B54708} button.pjchip.old.on{background:#B54708;color:#fff}
 .pjrow2 .pjw button.pjchip{font-size:11px;padding:1px 8px}
 .pjscroll{max-height:640px;overflow:auto;border-top:1px solid var(--line)} .pjscroll thead th{position:sticky;top:0;z-index:1}
+.pjban{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-2px 0 12px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--v-proj) 14%,transparent);border:1px solid color-mix(in srgb,var(--v-proj) 45%,transparent);font-size:13px}
+.pjban .f{margin-left:auto;color:var(--ink);font-weight:600}
