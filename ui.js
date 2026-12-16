@@ -43,7 +43,7 @@
   function progress(stage) {
     return '<ol class="prog" aria-label="Етапи налаштування">' +
       '<li class="' + (stage === 1 ? 'on' : 'done') + '"' + (stage === 1 ? ' aria-current="step"' : '') + '><span>1. Додаток на телефоні</span></li>' +
-      '<li class="' + (stage === 2 ? 'on' : '') + '"' + (stage === 2 ? ' aria-current="step"' : '') + '><span>2. Адреса скрипта</span></li></ol>';
+      '<li class="' + (stage === 2 ? 'on' : '') + '"' + (stage === 2 ? ' aria-current="step"' : '') + '><span>2. Вхід</span></li></ol>';
   }
   function onboardPage() {
     var h;
@@ -52,9 +52,9 @@
         progress(1) + '<section class="panel">' + installGuide() + '</section>' +
         '<div class="btns end"><button class="btn ghost sm" data-act="skip-install">Пропустити</button></div></div>';
     }
-    return '<header class="top"><div><h1>Адреса скрипта</h1><p class="sync">Лишився один крок.</p></div></header><div class="narrow">' +
+    return '<header class="top"><div><h1>Вхід</h1><p class="sync">Лишився один крок.</p></div></header><div class="narrow">' +
       progress(2) +
-      '<section class="panel"><p class="sub">Скопіюйте адресу, яку вам надіслали, і вставте в поле нижче.</p>' + urlForm('Підключити') + '</section>' +
+      '<section class="panel"><p class="sub">Відкрийте на цьому телефоні <b>посилання для входу</b>, яке вам надіслав адміністратор.</p>' + (ADMF ? '<p class="sub" style="margin-top:12px">Адміністратор: адреса скрипта</p>' + urlForm('Підключити') : '') + '</section>' +
       (standalone() ? '' : '<div class="btns"><button class="btn ghost sm" data-act="show-install">Показати, як встановити додаток</button></div>') + '</div>';
   }
 
@@ -107,7 +107,7 @@
   function authPage() {
     return '<header class="top"><div><h1>Вхід</h1><p class="sync">Доступ мають лише працівники зі списку.</p></div></header><div class="narrow">' +
       '<section class="panel"><p class="sub">' + esc(authMsg()) + '</p><div class="gbtn"></div>' + (ui.busy ? '<p class="sub" style="margin-top:12px">Завантажую тендери…</p>' : '') + '</section>' +
-      (!F.S.url && !ui.inv ? '<div class="btns"><button class="btn ghost sm" data-act="auth-url">Інша адреса скрипта</button></div>' : '') + '</div>';
+      (!F.S.url && ADMF ? '<div class="btns"><button class="btn ghost sm" data-act="auth-url">Інша адреса скрипта</button></div>' : '') + '</div>';
   }
   function authPanel() { return '<section class="panel authp"><h2>' + (ui.auth === 'AUTH_DENIED' ? 'Немає доступу' : 'Увійдіть, щоб оновити') + '</h2><p class="sub">' + esc(authMsg()) + '</p><div class="gbtn"></div></section>'; }
   function gbtns() { app.querySelectorAll('.gbtn').forEach(function (el) { if (!el.dataset.on) { el.dataset.on = '1'; F.authButton(el, Math.min(320, (el.clientWidth || 300))); } }); }
@@ -572,6 +572,7 @@
   setInterval(function () { if (document.visibilityState === 'visible') doSync(true); }, 10 * 60e3);
 
   // Посилання від адміністратора: …#s=<адреса скрипта> — адреса підставляється сама
+  var ADMF = /^#admin$/.test(location.hash);   // ручне введення адреси скрипта — лише для адміністратора: …/#admin
   var INV = ''; try { var hm = /[#&]s=([^&]+)/.exec(location.hash); if (hm) INV = decodeURIComponent(hm[1]); } catch (e) { INV = ''; }
   if (location.hash && /[#&]s=/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* не страшно */ }
   F.init().then(function () {

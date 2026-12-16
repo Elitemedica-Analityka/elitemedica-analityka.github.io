@@ -1055,9 +1055,9 @@
   function connect() {
     return '<div class="connect card rise"><div class="brand" style="padding:0 0 18px"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div><span class="tb">TenderBase</span></div>' +
       '<h2>Вхід до TenderBase</h2><p>Відкрийте <b>посилання для входу</b>, яке вам надіслав адміністратор. Після цього сайт відкриватиметься звичайною адресою.</p>' +
-      '<details class="cf-adm"' + (UI.err ? ' open' : '') + '><summary>Я адміністратор — ввести адресу скрипта</summary>' +
+      (!ADMF ? '' : '<div class="cf-adm"><p class="cf-hint" style="margin:0 0 10px">Адміністратор: адреса скрипта</p>' +
       '<form id="cf"><input id="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"><button type="submit"' + (UI.busy ? ' disabled' : '') + '>' + (UI.busy ? 'Підключаю…' : 'Підключити') + '</button></form>' +
-      '<p class="cf-hint">Адреса веб-додатка з «Керування розгортаннями»: починається з https://script.google.com/ і закінчується на /exec.</p></details>' +
+      '<p class="cf-hint">Адреса веб-додатка з «Керування розгортаннями»: починається з https://script.google.com/ і закінчується на /exec.</p></div>') +
       (UI.err ? '<div class="err">' + esc(UI.err) + '</div>' : '') + '</div>';
   }
 
@@ -1140,7 +1140,7 @@
       '<h2>Увійдіть, щоб побачити дані</h2><p>Доступ мають лише працівники зі списку. Увійдіть своїм Google-акаунтом — доступ відкриється, якщо ваша пошта є у списку.</p>' +
       '<div class="gbtn" data-w="300"></div>' + (UI.busy ? '<p class="faint" style="margin-top:12px">Завантажую дані…</p>' : '') +
       (UI.err && UI.auth !== 'AUTH' ? '<div class="err">' + esc(UI.err) + '</div>' : '') +
-      (a.url && !F.S.url && !UI.inv ? '<p style="margin-top:14px"><button class="lnk" data-act="authurl">Інша адреса скрипта</button></p>' : '') + '</div>';
+      (a.url && !F.S.url && ADMF ? '<p style="margin-top:14px"><button class="lnk" data-act="authurl">Інша адреса скрипта</button></p>' : '') + '</div>';
   }
 
   // ---------- таблиці «Замовники» й «Постачальники» (з урахуванням усіх фільтрів) ----------
@@ -3286,6 +3286,8 @@
   new ResizeObserver(function () { var w = innerWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; clearTimeout(rT); rT = setTimeout(function () { if (UI.view === 'over' && mainEl) { MAP = null; render(); } else if (CBIG) redrawIn(CBIG.card); }, 160); }).observe(document.body);
 
   // Посилання від адміністратора: pc.html#s=<адреса скрипта> — адреса підставляється сама, вводити її не треба
+  // Ручне введення адреси скрипта — лише для адміністратора: pc.html#admin
+  var ADMF = /^#admin$/.test(location.hash);
   var INV = ''; try { var hm = /[#&]s=([^&]+)/.exec(location.hash); if (hm) INV = decodeURIComponent(hm[1]); } catch (e) { INV = ''; }
   if (location.hash && /[#&]s=/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* не страшно */ }
   F.init().then(function () {
