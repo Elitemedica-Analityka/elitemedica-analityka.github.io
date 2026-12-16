@@ -1284,3 +1284,14 @@ button.pjchip.old{background:var(--warn-bg);color:#B54708} button.pjchip.old.on{
 .pjban .f{margin-left:auto;color:var(--ink);font-weight:600}
 button.pjsrt{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;color:inherit;font-weight:inherit}
 button.pjsrt i{font-style:normal;font-size:10px;opacity:.45} button.pjsrt:hover{color:var(--ink)} button.pjsrt.on{color:var(--v-proj)} button.pjsrt.on i{opacity:1}
+/* Пропрацювання / Реалізовано: перемикач і фільтр кліком у рядку */
+.pjwmd{display:inline-flex;background:var(--surface2);border-radius:8px;padding:2px;gap:2px;vertical-align:middle}
+.pjwmd button{all:unset;cursor:pointer;font:inherit;font-size:13px;font-weight:600;padding:3px 10px;border-radius:6px;color:var(--ink3)}
+.pjwmd button:hover{color:var(--ink)} .pjwmd button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.12)}
+.pjwmd button.on[data-pjwmode="done"]{color:#2E9E6B}
+button.pjlk{all:unset;cursor:pointer;color:inherit;border-bottom:1px dashed transparent}
+button.pjlk:hover{color:var(--v-proj);border-bottom-color:currentColor} button.pjlk.on{color:var(--v-proj);border-bottom-color:currentColor}
+button.pjchip.sel{background:var(--v-proj);color:#fff}
+.pjhint{font-size:11px;color:var(--ink3);padding:0 16px 6px} .card.bigm .pjhint{padding:0 0 8px}
+.pjsumln{font-size:12.5px;color:var(--ink2);padding:0 16px 8px} .card.bigm .pjsumln{padding:0 0 10px}
+.pjrow2 .pjw.pjdm .pjmini .pjt td:nth-child(3){min-width:0;max-width:96px;overflow-wrap:anywhere} .pjrow2 .pjw.pjdm .pjmini .pjt td.w{min-width:150px}
