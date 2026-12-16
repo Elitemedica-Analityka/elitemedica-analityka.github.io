@@ -3106,8 +3106,8 @@
   }
 
   // ---------- Проєкти (таблиця тендерних проєктів; лише адміністратори; дані лише в пам'яті сторінки) ----------
-  var PJ = { st: '', sh: [], R: [], err: '', busy: false, t: 0, y: '', kind: '', mgr: '', reg: '', brand: '', stage: '', q: '', type: '', pt: '', blk: '', open: '', all: false, ex: {}, np: [] };
-  var PJ_ST = [['work', 'Пропрацювання', '#E08A1E'], ['bid', 'Торги й кваліфікація', '#7A5AF8'], ['ship', 'Виграно — вантажити', '#2E90FA'], ['done', 'Реалізовано', '#2E9E6B'], ['move', 'Перенесено', '#98A2B3'], ['lost', 'Втрачено / скасовано', '#D92D20']];
+  var PJ = { st: '', sh: [], R: [], err: '', busy: false, t: 0, y: '', kind: '', mgr: '', reg: '', brand: '', stage: '', q: '', type: '', pt: '', blk: '', cl: '', open: '', all: false, ex: {}, np: [] };
+  var PJ_ST = [['work', 'Пропрацювання', '#E08A1E'], ['bid', 'Підготовка й торги', '#7A5AF8'], ['ship', 'Виграно — вантажити', '#2E90FA'], ['done', 'Реалізовано', '#2E9E6B'], ['move', 'Перенесено', '#98A2B3'], ['lost', 'Втрачено / скасовано', '#D92D20']];
   var PJ_SN = {}; PJ_ST.forEach(function (s) { PJ_SN[s[0]] = s; });
   function pjStage(s) {
     s = String(s || '').toLowerCase();
@@ -3116,7 +3116,8 @@
     if (/перенесен|не планується|переоголош/.test(s)) return 'move';
     if (/повністю відвантаж|реалізовано/.test(s)) return 'done';
     if (/можна вантажити|частково відвантаж/.test(s)) return 'ship';
-    if (/кваліфікац|наша участь/.test(s)) return 'bid';
+    if (/^\s*[123](\.\d+)?\.?\s/.test(s)) return 'work';   // статуси 1–3: запланований, розробка ТЗ, бронь, МТВ, очікування
+    if (/кваліфікац|наша участь|підготовк/.test(s)) return 'bid';
     return 'work';
   }
   function pjNum(s) { s = String(s == null ? '' : s).replace(/[\s ]/g, '').replace(',', '.'); var v = parseFloat(s); return /^-?\d/.test(s) && isFinite(v) ? v : null; }
@@ -3208,10 +3209,11 @@
   function pjYears() { var o = {}; PJ.R.forEach(function (r) { if (/^20\d\d$/.test(r.y)) o[r.y] = 1; }); return Object.keys(o).sort(); }
   // skip — який фільтр не застосовувати (для блоку, що сам цим фільтром керує)
   function pjRows(skip) {
-    var q = PJ.q.toLowerCase(), sk = {}; String(skip || '').split(',').forEach(function (k) { sk[k] = 1; });
+    var q = PJ.q.toLowerCase(), CY = String(new Date().getFullYear()), sk = {}; String(skip || '').split(',').forEach(function (k) { sk[k] = 1; });
     var bf = PJ.blk && PJ_BLK[PJ.blk] ? PJ_BLK[PJ.blk][1] : null;
     return PJ.R.filter(function (r) {
-      if (!sk.y && PJ.y !== 'all' && r.y !== PJ.y) return false;
+      if (!sk.y && PJ.y !== 'all' && r.y !== PJ.y && !(PJ.y === CY && (r.sg === 'work' || r.sg === 'bid') && r.y && r.y < CY)) return false;   // відкрите пропрацювання з минулих років видно в поточному році
+      if (!sk.cl && PJ.cl && pjClKey(r) !== PJ.cl) return false;
       if (PJ.kind && r.kind !== PJ.kind) return false;
       if (!sk.mgr && PJ.mgr && r.mgr !== PJ.mgr) return false;
       if (!sk.reg && PJ.reg && r.reg !== PJ.reg) return false;
@@ -3243,11 +3245,19 @@
       return h;
     }).join('');
   }
-  function pjCard(title, sub, L, cols, empty, lim, blk) {
-    lim = PJ.ex[title] ? 1e9 : lim || 8;
-    return '<div class="card tbl rise' + (blk && PJ.blk === blk ? ' pjon' : '') + '"><div class="pager' + (blk ? ' pjlh' : '') + '"' + (blk ? ' data-pjl="' + blk + '" title="Клік — показати на всій сторінці лише ці проєкти"' : '') + ' style="border-bottom:1px solid var(--line)"><span><b>' + title + '</b>' + (sub ? ' · ' + sub : '') + '</span>' + (blk ? '<span class="grow"></span><span class="pjflt">' + (PJ.blk === blk ? 'фільтр увімкнено ✕' : 'фільтр') + '</span>' : '') + '</div>' +
-      (L.length ? '<div style="overflow:auto"><table class="pltbl pjt"><tbody>' + pjRowsHtml(L, cols, lim) + '</tbody></table></div>' + (L.length > 8 ? '<div class="pager"><span class="grow"></span><button class="f" data-pje="' + esc(title) + '">' + (PJ.ex[title] ? 'Згорнути' : 'Показати всі ' + num(L.length)) + '</button></div>' : '') : '<div class="nodata" style="height:90px">' + empty + '</div>') + '</div>';
+  // компактний блок: на сторінці — коротко (.pjmini), у вікні (кнопка ↗) — повністю (.pjfull)
+  function pjBox(o) {
+    var fl = o.blk ? '<button class="pjflt' + (PJ.blk === o.blk ? ' on' : '') + '" data-pjl="' + o.blk + '" title="Показати на всій сторінці лише ці проєкти">' + (PJ.blk === o.blk ? 'фільтр ✕' : 'фільтр') + '</button>' : '';
+    return '<section class="card ch tbl pjc rise ' + (o.cls || '') + (o.blk && PJ.blk === o.blk ? ' pjon' : '') + '">' +
+      '<h3>' + o.title + '<span class="r">' + (o.right || '') + fl + '</span></h3>' +
+      '<div class="pjbody"><div class="pjmini">' + o.mini + (o.more ? '<div class="pjmore"><button class="f" data-act="cbig">' + o.more + ' ↗</button></div>' : '') + '</div><div class="pjfull">' + (o.full == null ? o.mini : o.full) + '</div></div></section>';
   }
+  function pjTable(L, cols, lim, head) {
+    if (!L.length) return '';
+    return '<div class="pjtw"><table class="pltbl pjt">' + (head === false ? '' : '<thead><tr>' + cols.map(function (c) { return '<th' + (/n/.test(c[2]) ? ' style="text-align:right"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead>') +
+      '<tbody>' + pjRowsHtml(L, cols, lim) + '</tbody></table></div>';
+  }
+  function pjNone(t) { return '<div class="nodata" style="height:80px">' + t + '</div>'; }
   function projView() {
     var h = '<div class="bar"><h1>Проєкти</h1>';
     if (PJ.st === 'ok') {
@@ -3262,130 +3272,151 @@
       var msg = PJ.busy || !PJ.st ? 'Завантажую проєкти…' : PJ.st === 'old' ? 'Скрипт на сервері ще старий: оновіть файл auth у Apps Script і зробіть нове розгортання.' : esc(PJ.err || 'Не вдалося отримати проєкти.');
       return h + '<section class="card nodata rise" style="height:220px">' + msg + '</section>';
     }
-    var R = pjRows(), RS = pjRows('stage'), now = Date.now();
-    var W = R.filter(function (r) { return r.sg === 'work' || r.sg === 'bid'; }), C = pjConv(R), S = R.filter(function (r) { return r.sg === 'ship' && r.to > 1; }), Dt = R.filter(function (r) { return r.debt > 0; });
-    var Mv = R.filter(function (r) { return r.sg === 'move'; });
+    var R = pjRows(), RS = pjRows('stage'), now = Date.now(), CY = String(new Date().getFullYear());
+    var W = R.filter(PJ_BLK.work[1]), C = pjConv(R), Mv = R.filter(PJ_BLK.move[1]);
     var A = pjRows('y'), Cs = A.filter(PJ_BLK.cash[1]), cDebt = pjSum(Cs, function (r) { return r.debt; }), cTo = pjSum(Cs, function (r) { return r.sg === 'ship' ? r.to : 0; });
     var BG = pjBgRows(A), bgAct = BG.filter(function (b) { return b.s === 'act' || b.s === 'soon'; }), bgSoon = BG.filter(function (b) { return b.s === 'soon'; });
     var kc = function (k, main) { return '<div class="card kpi rise pjl' + (main ? ' main pjacc' : '') + (PJ.blk === k ? ' on' : '') + '" data-pjl="' + k + '" title="Клік — показати на всій сторінці лише ці проєкти">'; };
+    var P = plural;
     // ---- KPI (клік — фільтр усієї сторінки)
     h += '<section class="kpis pjk">' +
       kc('work', 1) + '<div class="k">На пропрацюванні</div><div class="v num">' + num(W.length) + '</div><div class="d">' + short(pjSum(W)) + ' ₴ за КП · ' + num(W.filter(function (r) { return r.wip; }).length) + ' з позначкою «на пропрацюванні»</div></div>' +
-      kc('cash') + '<div class="k">Гроші, які мають зайти</div><div class="v num">' + short(cDebt + cTo) + ' ₴</div><div class="d">актуально, усі роки · не оплачено ' + short(cDebt) + ' ₴ · ще відвантажити ' + short(cTo) + ' ₴</div></div>' +
-      kc('won') + '<div class="k">Реалізовано й виграно</div><div class="v num">' + short(C.ws) + ' ₴</div><div class="d">' + num(C.w) + ' ' + plural(C.w, 'проєкт', 'проєкти', 'проєктів') + '</div></div>' +
+      kc('cash') + '<div class="k">Гроші, які мають зайти</div><div class="v num">' + short(cDebt + cTo) + ' ₴</div><div class="d">актуально · не оплачено ' + short(cDebt) + ' ₴ · ще відвантажити ' + short(cTo) + ' ₴</div></div>' +
+      kc('won') + '<div class="k">Реалізовано й виграно</div><div class="v num">' + short(C.ws) + ' ₴</div><div class="d">' + num(C.w) + ' ' + P(C.w, 'проєкт', 'проєкти', 'проєктів') + '</div></div>' +
       kc('conv') + '<div class="k">Конверсія</div><div class="v num">' + (C.p == null ? '—' : pct(C.p)) + '</div><div class="d">виграно ' + num(C.w) + ' з ' + num(C.w + C.l) + ' завершених · за сумою ' + (C.ws + C.ls ? pct(C.ws / (C.ws + C.ls)) : '—') + '</div></div>' +
-      kc('bg') + '<div class="k">Діючі банківські гарантії</div><div class="v num">' + short(pjSum(bgAct, function (b) { return b.r.bg; })) + ' ₴</div><div class="d">' + num(bgAct.length) + ' ' + plural(bgAct.length, 'гарантія', 'гарантії', 'гарантій') + (bgSoon.length ? ' · <span class="soon">' + num(bgSoon.length) + ' спливають ≤ 30 дн.</span>' : '') + '</div></div></section>';
+      kc('bg') + '<div class="k">Діючі банківські гарантії</div><div class="v num">' + short(pjSum(bgAct, function (b) { return b.r.bg; })) + ' ₴</div><div class="d">' + num(bgAct.length) + ' ' + P(bgAct.length, 'гарантія', 'гарантії', 'гарантій') + (bgSoon.length ? ' · <span class="soon">' + num(bgSoon.length) + ' спливають ≤ 30 дн.</span>' : '') + '</div></div></section>';
     // ---- воронка етапів (клік — фільтр)
     var tot = pjSum(RS) || 1;
     h += '<section class="card ch rise pjfun"><h3>Етапи проєктів<span class="r">клік — фільтр · ширина = сума</span></h3><div class="pjbar">' + PJ_ST.map(function (s) {
         var L = RS.filter(function (r) { return r.sg === s[0]; }), v = pjSum(L); if (!L.length) return '';
         return '<button data-pjs="' + s[0] + '" class="' + (PJ.stage === s[0] ? 'on' : PJ.stage ? 'dim' : '') + '" style="--c:' + s[2] + ';flex:' + Math.max(0.04, v / tot).toFixed(3) + '" title="' + esc(s[1]) + ': ' + num(L.length) + ' · ' + money(v) + '"><b>' + esc(s[1]) + '</b><span>' + num(L.length) + ' · ' + short(v) + ' ₴</span></button>';
       }).join('') + '</div></section>';
-    // ---- менеджери · бренди · карта
+    // ---- менеджери (лише у вікні — кнопка «Менеджери» біля фільтрів)
     var M = {}, mo = function (k) { return M[k] || (M[k] = { n: 0, w: 0, ws: 0, ww: 0, l: 0, debt: 0, to: 0 }); };
     pjRows('mgr').forEach(function (r) { var o = mo(r.mgr); o.n++; if (r.sg === 'work' || r.sg === 'bid') { o.w++; o.ws += r.v; } if (r.sg === 'done' || r.sg === 'ship') { o.ww += r.v; } if (r.sg === 'lost') o.l++; });
     pjRows('mgr,y').forEach(function (r) { if (r.debt > 0 || r.to > 1) { var o = mo(r.mgr); o.debt += r.debt; o.to += r.to; } });
     var mk = Object.keys(M).sort(function (a, b) { return M[b].ww + M[b].ws - (M[a].ww + M[a].ws); });
-    h += '<section class="card ch tbl pjmg"><h3>Менеджери<span class="r">клік по рядку — фільтр сторінки · * гроші — актуально, з усіх років</span></h3><div style="overflow:auto"><table class="pltbl"><thead><tr><th>Менеджер</th><th style="text-align:right">Проєктів</th><th style="text-align:right">Пропрацювання</th><th style="text-align:right">Виграно / реалізовано</th><th style="text-align:right">Конверсія</th><th style="text-align:right" title="Усі роки — актуально на сьогодні">Ще відвантажити*</th><th style="text-align:right" title="Усі роки — актуально на сьогодні">Не оплачено*</th></tr></thead><tbody>' +
+    h += '<section class="card ch tbl pjmg"><h3>Менеджери<span class="r">клік по рядку — фільтр сторінки · * гроші — актуально, з усіх років</span></h3><div style="overflow:auto"><table class="pltbl"><thead><tr><th>Менеджер</th><th style="text-align:right">Проєктів</th><th style="text-align:right">Пропрацювання</th><th style="text-align:right">Виграно / реалізовано</th><th style="text-align:right">Конверсія</th><th style="text-align:right">Ще відвантажити*</th><th style="text-align:right">Не оплачено*</th></tr></thead><tbody>' +
       mk.map(function (k) { var o = M[k], w = pjRows('mgr').filter(function (r) { return r.mgr === k; }), cv = pjConv(w);
         return '<tr class="' + (PJ.mgr === k ? 'on' : '') + '" data-pjm="' + esc(k) + '"><td><b>' + esc(k) + '</b></td><td class="n num">' + num(o.n) + '</td><td class="n num">' + (o.w ? num(o.w) + ' · <b>' + short(o.ws) + ' ₴</b>' : '—') + '</td><td class="n num">' + (cv.w ? num(cv.w) + ' · <b>' + short(o.ww) + ' ₴</b>' : '—') + '</td>' +
           '<td class="n num">' + (cv.p == null ? '—' : '<span class="pjcv" style="--p:' + Math.round(cv.p * 100) + '%">' + pct(cv.p) + '</span>') + '</td><td class="n num">' + (o.to > 1 ? short(o.to) + ' ₴' : '—') + '</td><td class="n num">' + (o.debt > 1 ? '<span class="late">' + short(o.debt) + ' ₴</span>' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
-    var Bm = {}; pjRows('brand').forEach(function (r) { r.brands.forEach(function (b) { var o = Bm[b] || (Bm[b] = { w: 0, d: 0, n: 0, l: 0, wn: 0 }); var s = r.v / r.brands.length; o.n++; if (r.sg === 'work' || r.sg === 'bid') o.w += s; if (r.sg === 'done' || r.sg === 'ship') { o.d += s; o.wn++; } if (r.sg === 'lost') o.l++; }); });
-    var bk = Object.keys(Bm).sort(function (a, b) { return Bm[b].w + Bm[b].d - Bm[a].w - Bm[a].d; }).slice(0, 14), bmx = bk.length ? d3.max(bk, function (k) { return Bm[k].w + Bm[k].d; }) || 1 : 1;
-    h += '<section class="grid fg" style="margin-top:12px"><div class="card ch rise"><h3>Регіони<span class="r">клік — фільтр</span></h3><div class="hint">Сума проєктів без втрачених і перенесених: пропрацювання + виграні</div><div class="mapw plmap" id="pjmap"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
-      '<div class="card ch rise"><h3>Бренди<span class="r">клік — фільтр</span></h3><div class="hint"><i class="pjsw" style="--c:#2E9E6B"></i>виграно / реалізовано <i class="pjsw" style="--c:#E08A1E"></i>пропрацювання · якщо в проєкті кілька брендів, сума ділиться порівну</div><div class="plb">' +
-      bk.map(function (k) { var o = Bm[k], on = PJ.brand === k, cv = o.wn + o.l ? o.wn / (o.wn + o.l) : null;
-        return '<button class="plbr' + (on ? ' on' : '') + (PJ.brand && !on ? ' dim' : '') + '" data-pjb="' + esc(k) + '"><span class="n">' + esc(k) + '<small>' + num(o.n) + ' ' + plural(o.n, 'проєкт', 'проєкти', 'проєктів') + (cv != null ? ' · конверсія ' + pct(cv) : '') + '</small></span><b class="num">' + short(o.d + o.w) + ' ₴</b><span class="bar pj2"><i style="width:' + (o.d / bmx * 100).toFixed(1) + '%;background:#2E9E6B"></i><i style="width:' + (o.w / bmx * 100).toFixed(1) + '%;background:#E08A1E"></i></span></button>'; }).join('') + '</div></div></section>';
-    // ---- акцент: пропрацювання
+    // ---- пропрацювання (акцент): на сторінці 10, у вікні — усі
     var urg = function (r) { var d = pjDays(r.dl); return d == null ? 1e6 : d < 0 ? -1e6 + d : d; };
     var Wl = W.slice().sort(function (a, b) { return (b.wip - a.wip) || urg(a) - urg(b) || b.v - a.v; });
-    var stale = W.filter(function (r) { return r.dl && r.dl < now; }).length;
+    var stale = W.filter(function (r) { return r.dl && r.dl < now; }).length, oldW = W.filter(function (r) { return r.y && r.y < CY; }).length;
+    var stN = function (r) { return r.st.replace(/^\d+(\.\d+)?\.?\s*/, ''); };
+    var cl0 = function (r) { return '<b>' + esc(cut(orgShort(r.cl), 70)) + '</b><span class="sm">' + esc((r.reg || r.reg0).replace(' обл.', '')) + '</span>' + (r.wip ? '<span class="pjtag">на пропрацюванні</span>' : '') + (r.y && r.y < CY ? '<span class="pjtag old">з ' + esc(r.y) + ' р. — оновіть статус</span>' : ''); };
     var cW = [['№', function (r) { return '<b>' + esc(r.id) + '</b><br><small class="faint">' + (r.kind === 'direct' ? 'прямий' : 'партнер.') + (r.type ? ' · ' + esc(r.type) : '') + '</small>'; }, 'sm'],
-      ['Клієнт', function (r) { return '<b>' + esc(cut(orgShort(r.cl), 70)) + '</b><span class="sm">' + esc((r.reg || r.reg0).replace(' обл.', '')) + '</span>' + (r.wip ? '<span class="pjtag">на пропрацюванні</span>' : ''); }, 'w'],
-      ['Менеджер', function (r) { return esc(r.mgr); }, 'sm'], ['Товар', function (r) { return esc(cut(r.br, 30)); }, 'sm'],
-      ['Етап', function (r) { return esc(cut(r.st.replace(/^\d+(\.\d+)?\.\s*/, ''), 34)); }, 'sm'],
+      ['Клієнт', cl0, 'w'], ['Менеджер', function (r) { return esc(r.mgr); }, 'sm'], ['Товар', function (r) { return esc(cut(r.br, 30)); }, 'sm'],
+      ['Статус', function (r) { return esc(cut(stN(r), 34)); }, 'sm'],
       ['Сума КП', function (r) { return r.kp ? '<b>' + short(r.kp) + ' ₴</b>' : '<span class="late">немає КП</span>'; }, 'n num'],
       ['Строк подання', function (r) { return r.dl ? pjWhen(r.dl, 'строк минув') + (r.dl < now ? '<br><small class="late">оновіть статус</small>' : '') : '<span class="faint">не вказано</span>'; }, 'sm num'],
-      ['Коментар', function (r) { return '<span class="sm" title="' + esc(r.note) + '">' + esc(cut(r.note, 70)) + '</span>'; }, '']];
-    h += '<section class="card tbl rise pjw" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Пропрацювання</b> · ' + num(W.length) + ' ' + plural(W.length, 'проєкт', 'проєкти', 'проєктів') + ' · ' + short(pjSum(W)) + ' ₴ за КП' +
-      (stale ? ' · <span class="late">' + stale + ' зі строком подання, що минув — оновіть статус</span>' : '') + '</span><span class="grow"></span><span class="faint sm">спершу «на пропрацюванні», далі — найближчий строк · клік — деталі</span></div>' +
-      (Wl.length ? '<div style="overflow:auto"><table class="pltbl pjt"><thead><tr>' + cW.map(function (c) { return '<th' + (/n/.test(c[2]) ? ' style="text-align:right"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' + pjRowsHtml(Wl, cW, PJ.all ? 1e9 : 25) + '</tbody></table></div>' +
-        (Wl.length > 25 ? '<div class="pager"><span class="grow"></span><button class="f" data-pja="1">' + (PJ.all ? 'Згорнути' : 'Показати всі ' + num(Wl.length)) + '</button></div>' : '') : '<div class="nodata" style="height:120px">Проєктів на пропрацюванні немає</div>') + '</section>';
-    // ---- що потребує дій
-    var cS = [['', function (r) { return '<b>' + esc(cut(orgShort(r.cl), 48)) + '</b><span class="sm">' + esc(r.id) + ' · ' + esc(r.mgr) + '</span>'; }, 'w'], ['', function (r) { return '<b>' + short(r.to) + ' ₴</b>'; }, 'n num'], ['', function (r) { return pjWhen(r.dTo || r.cTo, 'строк минув'); }, 'sm num']];
-    var cD = [['', cS[0][1], 'w'], ['', function (r) { return '<b>' + short(r.debt) + ' ₴</b><br><small class="faint">з ' + short(r.ship) + '</small>'; }, 'n num']];
-    var T20 = R.filter(function (r) { return r.i20 && !r.d20; }).sort(function (a, b) { return b.s20 - a.s20; });
+      ['Коментар', function (r) { return '<span class="sm" title="' + esc(r.note) + '">' + esc(cut(r.note, 90)) + '</span>'; }, '']];
+    var cWm = [cW[1], cW[2], cW[4], cW[5], cW[6]];
+    var SG = {}; W.forEach(function (r) { var k = stN(r) || r.st; SG[k] = (SG[k] || 0) + 1; });
+    var sgc = Object.keys(SG).sort(function (a, b) { return SG[b] - SG[a]; }).map(function (k) { return '<span class="pjchip">' + esc(cut(k, 40)) + ' <b>' + SG[k] + '</b></span>'; }).join('');
+    h += pjBox({ cls: 'pjw', blk: 'work', title: 'Пропрацювання',
+      right: num(W.length) + ' ' + P(W.length, 'проєкт', 'проєкти', 'проєктів') + ' · ' + short(pjSum(W)) + ' ₴ за КП' + (stale ? ' · <span class="late">' + stale + ' зі строком, що минув</span>' : ''),
+      mini: '<div class="pjchips">' + sgc + (oldW ? '<span class="pjchip old">з минулих років <b>' + oldW + '</b></span>' : '') + '</div>' + (Wl.length ? pjTable(Wl, cWm, 10) : pjNone('Проєктів на пропрацюванні немає')),
+      more: Wl.length > 10 ? 'Усі ' + num(Wl.length) + ' з коментарями' : '',
+      full: '<div class="pjchips">' + sgc + '</div>' + (Wl.length ? pjTable(Wl, cW) : pjNone('Проєктів на пропрацюванні немає')) });
+    // ---- гроші й гарантії поруч
+    h += '<section class="grid pjg pj2c" style="margin-top:12px">' + pjCash(Cs, cDebt, cTo, A.filter(PJ_BLK.old[1])) + pjBgView(BG) + '</section>';
+    // ---- присутність у клініках
+    h += pjPres(A);
+    // ---- регіони · бренди
+    var Bm = {}; pjRows('brand').forEach(function (r) { r.brands.forEach(function (b) { var o = Bm[b] || (Bm[b] = { w: 0, d: 0, n: 0, l: 0, wn: 0 }); var s = r.v / r.brands.length; o.n++; if (r.sg === 'work' || r.sg === 'bid') o.w += s; if (r.sg === 'done' || r.sg === 'ship') { o.d += s; o.wn++; } if (r.sg === 'lost') o.l++; }); });
+    var bk = Object.keys(Bm).sort(function (a, b) { return Bm[b].w + Bm[b].d - Bm[a].w - Bm[a].d; }), bmx = bk.length ? d3.max(bk, function (k) { return Bm[k].w + Bm[k].d; }) || 1 : 1;
+    var brow = function (k) { var o = Bm[k], on = PJ.brand === k, cv = o.wn + o.l ? o.wn / (o.wn + o.l) : null;
+      return '<button class="plbr' + (on ? ' on' : '') + (PJ.brand && !on ? ' dim' : '') + '" data-pjb="' + esc(k) + '"><span class="n">' + esc(k) + '<small>' + num(o.n) + ' ' + P(o.n, 'проєкт', 'проєкти', 'проєктів') + (cv != null ? ' · конверсія ' + pct(cv) : '') + '</small></span><b class="num">' + short(o.d + o.w) + ' ₴</b><span class="bar pj2"><i style="width:' + (o.d / bmx * 100).toFixed(1) + '%;background:#2E9E6B"></i><i style="width:' + (o.w / bmx * 100).toFixed(1) + '%;background:#E08A1E"></i></span></button>'; };
+    h += '<section class="grid fg pjrb" style="margin-top:12px"><div class="card ch rise"><h3>Регіони<span class="r">клік — фільтр</span></h3><div class="hint">Пропрацювання + виграні, без втрачених і перенесених</div><div class="mapw plmap" id="pjmap"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
+      '<div class="card ch rise"><h3>Бренди<span class="r">клік — фільтр</span></h3><div class="hint"><i class="pjsw" style="--c:#2E9E6B"></i>виграно / реалізовано <i class="pjsw" style="--c:#E08A1E"></i>пропрацювання</div>' +
+      '<div class="pjbody"><div class="pjmini"><div class="plb">' + bk.slice(0, 6).map(brow).join('') + '</div>' + (bk.length > 6 ? '<div class="pjmore"><button class="f" data-act="cbig">Усі ' + bk.length + ' брендів ↗</button></div>' : '') + '</div><div class="pjfull"><div class="plb">' + bk.map(brow).join('') + '</div></div></div></div></section>';
+    // ---- що потребує дій (компактно)
+    var cS = [['', function (r) { return '<b>' + esc(cut(orgShort(r.cl), 48)) + '</b><span class="sm">' + esc(r.id) + ' · ' + esc(r.mgr) + (r.y ? ' · ' + esc(r.y) : '') + '</span>'; }, 'w']];
+    var T20 = R.filter(PJ_BLK.i20[1]).sort(function (a, b) { return b.s20 - a.s20; });
     var Doc = R.filter(pjDocP).sort(function (a, b) { return b.v - a.v; });
-    h += pjCash(Cs, cDebt, cTo, A.filter(PJ_BLK.old[1])) + pjBgView(BG);
-    h += '<section class="grid pjg" style="margin-top:12px">' +
-      (T20.length ? pjCard('Намір на +20%, а ДУ ще немає', num(T20.length), T20, [cS[0], ['', function (r) { return r.s20 ? '<b>' + short(r.s20) + ' ₴</b>' : '—'; }, 'n num']], 'Немає', 0, 'i20') : '') +
-      pjCard('Немає нашого екземпляра договору / накладних', num(Doc.length), Doc, [cS[0], ['', function (r) { return '<small>договір: ' + esc(r.docC || '—') + '<br>накладні: ' + esc(r.docN || '—') + '</small>'; }, 'sm']], 'Усі документи на місці', 0, 'doc') +
-      (Mv.length ? pjCard('Перенесено на наступний рік', short(pjSum(Mv)) + ' ₴ за КП — варто тримати в полі зору', Mv.slice().sort(function (a, b) { return b.v - a.v; }), [cS[0], ['', function (r) { return esc(cut(r.st.replace(/^\d+(\.\d+)?\.\s*/, ''), 30)); }, 'sm'], ['', function (r) { return '<b>' + short(r.v) + ' ₴</b>'; }, 'n num']], '', 10, 'move') : '') +
-      pjLost(R) + '</section>';
+    var act = function (title, sub, L, cols, empty, blk) {
+      return pjBox({ title: title, right: sub, blk: blk, mini: L.length ? pjTable(L, cols, 4, false) : pjNone(empty), more: L.length > 4 ? 'Усі ' + num(L.length) : '', full: L.length ? pjTable(L, cols, 1e9, false) : pjNone(empty) });
+    };
+    var cMv = [cS[0], ['', function (r) { return esc(cut(stN(r), 30)); }, 'sm'], ['', function (r) { return '<b>' + short(r.v) + ' ₴</b>'; }, 'n num']];
+    h += '<section class="grid pjg ' + (T20.length ? 'pj2c' : 'pj3c') + '" style="margin-top:12px">' +
+      (T20.length ? act('Намір на +20%, а ДУ ще немає', num(T20.length), T20, [cS[0], ['', function (r) { return r.s20 ? '<b>' + short(r.s20) + ' ₴</b>' : '—'; }, 'n num']], 'Немає', 'i20') : '') +
+      act('Немає договору / накладних', num(Doc.length), Doc, [cS[0], ['', function (r) { return '<small>договір: ' + esc(r.docC || '—') + '<br>накладні: ' + esc(r.docN || '—') + '</small>'; }, 'sm']], 'Усі документи на місці', 'doc') +
+      (Mv.length ? act('Перенесено', short(pjSum(Mv)) + ' ₴ за КП', Mv.slice().sort(function (a, b) { return b.v - a.v; }), cMv, '', 'move') : '') +
+      pjLost(R, cMv) + '</section>';
     // ---- види процедур і роки
     var TY = {}; R.forEach(function (r) { var k = pjType(r); (TY[k] = TY[k] || []).push(r); });
     var YR = {}; pjRows('y').filter(function (r) { return /^20\d\d$/.test(r.y); }).forEach(function (r) { (YR[r.y] = YR[r.y] || []).push(r); });
     var yk = Object.keys(YR).sort(), ymx = d3.max(yk, function (y) { return pjConv(YR[y]).ws; }) || 1;
-    h += '<section class="grid fg" style="margin-top:12px"><div class="card tbl rise"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Вид процедури</b> · ВТ — відкриті торги, ЗПП — запит пропозицій, ПД — прямий договір</span></div><table class="pltbl"><thead><tr><th>Вид</th><th style="text-align:right">Проєктів</th><th style="text-align:right">Виграно</th><th style="text-align:right">Конверсія</th><th style="text-align:right">Середня сума</th></tr></thead><tbody>' +
-      Object.keys(TY).sort(function (a, b) { return TY[b].length - TY[a].length; }).map(function (k) { var L = TY[k], cv = pjConv(L); return '<tr><td><b>' + esc(k) + '</b></td><td class="n num">' + num(L.length) + '</td><td class="n num">' + num(cv.w) + '</td><td class="n num">' + (cv.p == null ? '—' : pct(cv.p)) + '</td><td class="n num">' + short(pjSum(L) / L.length) + ' ₴</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<div class="card ch rise"><h3>Роки<span class="r">усі роки, з урахуванням фільтрів</span></h3><div class="hint">Сума виграних і реалізованих · конверсія завершених проєктів</div><div class="pjyr">' +
+    var tk = Object.keys(TY).sort(function (a, b) { return TY[b].length - TY[a].length; });
+    var trow = function (k) { var L = TY[k], cv = pjConv(L); return '<tr><td><b>' + esc(k) + '</b></td><td class="n num">' + num(L.length) + '</td><td class="n num">' + num(cv.w) + '</td><td class="n num">' + (cv.p == null ? '—' : pct(cv.p)) + '</td><td class="n num">' + short(pjSum(L) / L.length) + ' ₴</td></tr>'; };
+    var thd = '<div class="pjtw"><table class="pltbl"><thead><tr><th>Вид</th><th style="text-align:right">Проєктів</th><th style="text-align:right">Виграно</th><th style="text-align:right">Конверсія</th><th style="text-align:right">Середня сума</th></tr></thead><tbody>';
+    h += '<section class="grid pjg pj2c" style="margin-top:12px">' +
+      pjBox({ title: 'Вид процедури', right: '<span title="ВТ — відкриті торги, ЗПП — запит пропозицій, ПД — прямий договір">ВТ · ЗПП · ПД</span>', mini: thd + tk.slice(0, 4).map(trow).join('') + '</tbody></table></div>', more: tk.length > 4 ? 'Усі ' + tk.length : '', full: thd + tk.map(trow).join('') + '</tbody></table></div>' }) +
+      '<div class="card ch rise"><h3>Роки<span class="r">з урахуванням фільтрів</span></h3><div class="hint">Сума виграних і реалізованих · конверсія завершених</div><div class="pjyr">' +
       yk.map(function (y) { var cv = pjConv(YR[y]); return '<button data-pjy="' + y + '" class="' + (PJ.y === y ? 'on' : '') + '"><span class="n">' + y + '</span><span class="b"><i style="width:' + Math.max(1, cv.ws / ymx * 100).toFixed(1) + '%"></i></span><b class="num">' + short(cv.ws) + ' ₴</b><span class="faint num">' + num(YR[y].length) + ' пр. · ' + (cv.p == null ? '—' : pct(cv.p)) + '</span></button>'; }).join('') + '</div></div></section>';
-    h += '<p class="method">Дані — аркуші «Проекти прямі» і «Проекти партнерські» з таблиці проєктів (копії й архіви не беруться). <b>Етапи</b> визначаються за «Поточним статусом»: пропрацювання — заплановані, бронь, МТВ, підготовка, очікування запуску, розвиток; торги — кваліфікація, наша участь; «вантажити» — виграно / частково відвантажено; реалізовано — повністю відвантажено або через партнера; перенесено — перенесено / не планується / переоголошення; втрачено — відмінено або тендер не відбувся. <b>Сума</b> — акцептована вартість для виграних, інакше сума КП. <b>Конверсія</b> — виграні серед завершених (виграні + втрачені). «На пропрацюванні» — позначка в коментарях менеджера. <b>Гроші, які мають зайти</b> — актуально, з усіх років: «не оплачено» = відвантажено мінус оплачено, «ще відвантажити» = «Довантажити» у виграних проєктах (оплата прийде після відвантаження)' + (PJ.np.length ? '; роки, де в таблиці майже немає позначених оплат (' + esc(PJ.np.map(function (k) { var p = k.split('|'); return (p[0] === 'direct' ? 'прямі ' : 'партнерські ') + p[1]; }).join(', ')) + '), боргом не вважаються' : '') + '. <b>БГ</b> — колонка «БГ»: сума, відсоток від акцептованої вартості або текст; гарантія вважається діючою до дати «Подовження договору ДО» або «Договір діє ДО». Клік по картці чи заголовку блоку фільтрує всю сторінку. Дані не зберігаються на пристрої й доступні лише адміністраторам.</p>';
+    h += '<p class="method">Дані — аркуші «Проекти прямі» і «Проекти партнерські» з таблиці проєктів (копії й архіви не беруться). Кожен блок на сторінці показано коротко; кнопка ↗ у заголовку відкриває його повністю у вікні, «фільтр» — лишає на сторінці лише його проєкти. <b>Пропрацювання</b> — статуси 1–3 (запланований, розробка ТЗ, бронь, МТВ, очікування запуску), а також підготовка, кваліфікація, наша участь і «в розвиток»; у поточному році показуються й такі проєкти з минулих років — їм варто оновити статус. <b>Реалізовано</b> — повністю відвантажено або через партнера; <b>втрачено</b> — відмінено або тендер не відбувся. <b>Сума</b> — акцептована вартість для виграних, інакше сума КП. <b>Конверсія</b> — виграні серед завершених. <b>Гроші, які мають зайти</b> — актуально: «не оплачено» = відвантажено мінус оплачено, «ще відвантажити» = «Довантажити» у виграних' + (PJ.np.length ? '; роки без позначених оплат (' + esc(PJ.np.map(function (k) { var p = k.split('|'); return (p[0] === 'direct' ? 'прямі ' : 'партнерські ') + p[1]; }).join(', ')) + ') боргом не вважаються' : '') + '. <b>БГ</b> — колонка «БГ»; гарантія діє до «Подовження договору ДО» або «Договір діє ДО». <b>Присутність у клініках</b> — усі роки: клініка × бренд. Дані доступні лише адміністраторам.</p>';
     return h;
   }
   function pjFilters() {
     var opt = function (key, label, fn, name) {
       var o = {}; pjRows(key).forEach(function (r) { [].concat(fn(r)).forEach(function (v) { if (v) o[v] = (o[v] || 0) + 1; }); });
       if (PJ[key] && !o[PJ[key]]) o[PJ[key]] = 0;
-      var ks = Object.keys(o).sort(function (a, b) { return key === 'stage' ? 0 : o[b] - o[a] || a.localeCompare(b, 'uk'); });
+      var ks = Object.keys(o).sort(function (a, b) { return o[b] - o[a] || a.localeCompare(b, 'uk'); });
       if (key === 'stage') ks = PJ_ST.map(function (s) { return s[0]; }).filter(function (k) { return k in o; });
       if (!ks.length) return '';
       return '<label class="pjsel' + (PJ[key] ? ' on' : '') + '"><span>' + label + '</span><select data-pjf="' + key + '"><option value="">Усі</option>' +
         ks.map(function (k) { return '<option value="' + esc(k) + '"' + (PJ[key] === k ? ' selected' : '') + '>' + esc(name ? name(k) : k) + ' (' + o[k] + ')</option>'; }).join('') + '</select></label>';
     };
-    var any = PJ.mgr || PJ.reg || PJ.brand || PJ.stage || PJ.type || PJ.pt || PJ.blk || PJ.q;
+    var any = PJ.mgr || PJ.reg || PJ.brand || PJ.stage || PJ.type || PJ.pt || PJ.blk || PJ.q || PJ.cl;
+    var cln = PJ.cl && (PJ.R.filter(function (r) { return pjClKey(r) === PJ.cl; })[0] || {}).cl;
     return '<div class="bar pjf">' +
+      '<button class="f pjmb" data-act="pjmgr" title="Відкрити таблицю менеджерів"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 14c0-2.5 2-4.2 4.5-4.2s4.5 1.7 4.5 4.2"/><path d="M10.5 3.3a2.3 2.3 0 0 1 0 4.4M12 9.9c1.5.5 2.5 2 2.5 4.1"/></svg>Менеджери</button>' +
       opt('stage', 'Етап', function (r) { return r.sg; }, function (k) { return PJ_SN[k][1]; }) +
       opt('mgr', 'Менеджер', function (r) { return r.mgr; }) +
       opt('reg', 'Регіон', function (r) { return r.reg; }, function (k) { return k.replace(' обл.', ''); }) +
       opt('brand', 'Бренд', function (r) { return r.brands; }) +
       opt('type', 'Процедура', pjType) +
       (PJ.kind !== 'direct' ? opt('pt', 'Партнер', function (r) { return r.pt; }) : '') +
-      '<button class="f pjmb" data-act="pjmgr" title="Відкрити таблицю менеджерів"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 14c0-2.5 2-4.2 4.5-4.2s4.5 1.7 4.5 4.2"/><path d="M10.5 3.3a2.3 2.3 0 0 1 0 4.4M12 9.9c1.5.5 2.5 2 2.5 4.1"/></svg>Менеджери</button>' +
+      (PJ.cl ? '<button class="f on" data-pjx="cl" title="Прибрати фільтр клініки">Клініка: <b>' + esc(cut(orgShort(cln || ''), 40)) + '</b> ✕</button>' : '') +
       (PJ.blk && PJ_BLK[PJ.blk] ? '<button class="f on" data-pjx="blk" title="Прибрати фільтр блоку">Блок: <b>' + esc(PJ_BLK[PJ.blk][0]) + '</b> ✕</button>' : '') +
       (any ? '<button class="f" data-pjx="all">Скинути всі фільтри</button>' : '') + '</div>';
   }
   function pjCash(Cs, cDebt, cTo, Old) {
     var now = new Date(new Date().toDateString()).getTime(), tot = cDebt + cTo;
-    // коли чекати: борг — уже; решта — за строком поставки (або дією договору)
     var B = [['debt', 'Уже відвантажено', 0, '#D92D20', 0]], bk = {}, nm = new Date(); nm.setDate(1);
     var mk = function (t) { var d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); }, m0 = mk(nm.getTime());
+    var due = function (r) { return r.od && r.od >= now ? r.od : r.dTo || r.cTo || r.od; };
     Cs.forEach(function (r) {
       if (r.debt > 0) { B[0][2] += r.debt; B[0][4]++; }
-      if (r.sg === 'ship' && r.to > 1) { var t = r.od && r.od >= now ? r.od : r.dTo || r.cTo || r.od, k = !t ? 'nod' : t < now ? 'late' : Math.min(mk(t) - m0, 6); (bk[k] = bk[k] || [0, 0]); bk[k][0] += r.to; bk[k][1]++; }
+      if (r.sg === 'ship' && r.to > 1) { var t = due(r), k = !t ? 'nod' : t < now ? 'late' : Math.min(mk(t) - m0, 6); (bk[k] = bk[k] || [0, 0]); bk[k][0] += r.to; bk[k][1]++; }
     });
     if (bk.late) B.push(['late', 'Строк поставки минув', bk.late[0], '#E08A1E', bk.late[1]]);
     for (var i = 0; i <= 6; i++) if (bk[i]) { var d = new Date(nm.getFullYear(), nm.getMonth() + i, 1); B.push(['m' + i, i === 6 ? 'Пізніше' : d.toLocaleDateString('uk-UA', { month: 'long' }) + (d.getFullYear() !== nm.getFullYear() ? ' ' + d.getFullYear() : ''), bk[i][0], '#2E90FA', bk[i][1]]); }
     if (bk.nod) B.push(['nod', 'Без строку поставки', bk.nod[0], '#98A2B3', bk.nod[1]]);
     var mx = d3.max(B, function (b) { return b[2]; }) || 1;
-    var L = Cs.slice().sort(function (a, b) { return (b.debt + (b.sg === 'ship' ? b.to : 0)) - (a.debt + (a.sg === 'ship' ? a.to : 0)); });
-    var cols = [['Клієнт', function (r) { return '<b>' + esc(cut(orgShort(r.cl), 60)) + '</b><span class="sm">' + esc(r.id) + ' · ' + esc(r.mgr) + ' · ' + (r.kind === 'direct' ? 'прямий' : 'партнер.') + (r.y ? ' · ' + esc(r.y) : '') + '</span>'; }, 'w'],
+    var tw = function (r) { return r.debt + (r.sg === 'ship' ? r.to : 0); };
+    var L = Cs.slice().sort(function (a, b) { return tw(b) - tw(a); });
+    var cl1 = function (r) { return '<b>' + esc(cut(orgShort(r.cl), 60)) + '</b><span class="sm">' + esc(r.id) + ' · ' + esc(r.mgr) + ' · ' + (r.kind === 'direct' ? 'прямий' : 'партнер.') + (r.y ? ' · ' + esc(r.y) : '') + '</span>'; };
+    var cols = [['Клієнт', cl1, 'w'],
       ['Не оплачено', function (r) { return r.debt > 0 ? '<b class="late">' + short(r.debt) + ' ₴</b><br><small class="faint">відвантажено ' + short(r.ship) + '</small>' : '<span class="faint">—</span>'; }, 'n num'],
       ['Ще відвантажити', function (r) { return r.sg === 'ship' && r.to > 1 ? '<b>' + short(r.to) + ' ₴</b>' : '<span class="faint">—</span>'; }, 'n num'],
-      ['Строк поставки', function (r) { return r.sg === 'ship' && r.to > 1 ? pjWhen(r.od && r.od >= now ? r.od : r.dTo || r.cTo || r.od, 'строк минув') : '<span class="faint">—</span>'; }, 'sm num'],
-      ['Разом', function (r) { return '<b>' + short(r.debt + (r.sg === 'ship' ? r.to : 0)) + ' ₴</b>'; }, 'n num']];
-    var lim = PJ.ex.cash ? 1e9 : 10;
-    return '<section class="card tbl rise pjcash' + (PJ.blk === 'cash' ? ' pjon' : '') + '" style="margin-top:12px"><div class="pager pjlh" data-pjl="cash" title="Клік — показати на всій сторінці лише ці проєкти" style="border-bottom:1px solid var(--line)"><span><b>Гроші, які мають зайти</b> · актуально на ' + dfull(now) + ' · ' + num(Cs.length) + ' ' + plural(Cs.length, 'проєкт', 'проєкти', 'проєктів') + '</span><span class="grow"></span><span class="faint sm">усі роки · інші фільтри діють</span><span class="pjflt">' + (PJ.blk === 'cash' ? 'фільтр увімкнено ✕' : 'фільтр') + '</span></div>' +
-      (Cs.length ? '<div class="pjcs"><div class="pjct"><div class="pjcv0"><span class="faint">Разом</span><b class="num">' + money(tot) + '</b></div>' +
-        '<button class="pjcp' + (PJ.blk === 'debt' ? ' on' : '') + '" data-pjl="debt" style="--c:#D92D20"><span>Відвантажено, не оплачено</span><b class="num">' + short(cDebt) + ' ₴</b><small>' + num(Cs.filter(function (r) { return r.debt > 0; }).length) + ' пр. · гроші вже мали б іти</small></button>' +
-        '<button class="pjcp' + (PJ.blk === 'to' ? ' on' : '') + '" data-pjl="to" style="--c:#2E90FA"><span>Виграно, ще відвантажити</span><b class="num">' + short(cTo) + ' ₴</b><small>' + num(Cs.filter(function (r) { return r.sg === 'ship' && r.to > 1; }).length) + ' пр. · оплата після відвантаження</small></button>' +
-        (Old.length ? '<button class="pjold' + (PJ.blk === 'old' ? ' on' : '') + '" data-pjl="old" title="Клік — показати ці проєкти">Не враховано ' + num(Old.length) + ' ' + plural(Old.length, 'старий проєкт', 'старі проєкти', 'старих проєктів') + ' (до ' + (new Date().getFullYear() - 1) + ' р., без актуальних дат) на ' + short(pjSum(Old, function (r) { return r.debt + (r.sg === 'ship' ? r.to : 0); })) + ' ₴ — мабуть, статус не оновлено</button>' : '') +
-        '<div class="pjsplit"><i style="flex:' + (cDebt || 0.0001) + ';background:#D92D20"></i><i style="flex:' + (cTo || 0.0001) + ';background:#2E90FA"></i></div></div>' +
-        '<div class="pjtl"><div class="hint">Коли чекати: борг — уже зараз, решта — за орієнтовною датою відвантаження, строком поставки або дії договору</div><div class="pjtlb">' +
-        B.map(function (b) { return '<div class="c" title="' + esc(b[1]) + ': ' + money(b[2]) + ' · ' + b[4] + ' пр."><b class="num">' + short(b[2]) + '</b><span class="b"><i style="height:' + Math.max(3, b[2] / mx * 100).toFixed(1) + '%;background:' + b[3] + '"></i></span><small>' + esc(b[1]) + '</small></div>'; }).join('') + '</div></div></div>' +
-        '<div style="overflow:auto"><table class="pltbl pjt"><thead><tr>' + cols.map(function (c) { return '<th' + (/n/.test(c[2]) ? ' style="text-align:right"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' + pjRowsHtml(L, cols, lim) + '</tbody></table></div>' +
-        (L.length > 10 ? '<div class="pager"><span class="grow"></span><button class="f" data-pje="cash">' + (PJ.ex.cash ? 'Згорнути' : 'Показати всі ' + num(L.length)) + '</button></div>' : '')
-      : '<div class="nodata" style="height:100px">Немає грошей в очікуванні — усе відвантажено й оплачено</div>') + '</section>';
+      ['Строк поставки', function (r) { return r.sg === 'ship' && r.to > 1 ? pjWhen(due(r), 'строк минув') : '<span class="faint">—</span>'; }, 'sm num'],
+      ['Разом', function (r) { return '<b>' + short(tw(r)) + ' ₴</b>'; }, 'n num']];
+    var cm = [['', function (r) { return '<b>' + esc(cut(orgShort(r.cl), 44)) + '</b><span class="sm">' + esc(r.mgr) + (r.debt > 0 ? ' · <span class="late">не оплачено ' + short(r.debt) + '</span>' : '') + '</span>'; }, 'w'], ['', function (r) { return '<b>' + short(tw(r)) + ' ₴</b>'; }, 'n num']];
+    var parts = '<div class="pjct"><div class="pjcv0"><span class="faint">Разом</span><b class="num">' + money(tot) + '</b></div>' +
+      '<button class="pjcp' + (PJ.blk === 'debt' ? ' on' : '') + '" data-pjl="debt" style="--c:#D92D20"><span>Відвантажено, не оплачено</span><b class="num">' + short(cDebt) + ' ₴</b><small>' + num(Cs.filter(function (r) { return r.debt > 0; }).length) + ' пр. · гроші вже мали б іти</small></button>' +
+      '<button class="pjcp' + (PJ.blk === 'to' ? ' on' : '') + '" data-pjl="to" style="--c:#2E90FA"><span>Виграно, ще відвантажити</span><b class="num">' + short(cTo) + ' ₴</b><small>' + num(Cs.filter(function (r) { return r.sg === 'ship' && r.to > 1; }).length) + ' пр. · оплата після відвантаження</small></button>' +
+      '<div class="pjsplit"><i style="flex:' + (cDebt || 0.0001) + ';background:#D92D20"></i><i style="flex:' + (cTo || 0.0001) + ';background:#2E90FA"></i></div></div>';
+    var oldB = Old.length ? '<button class="pjold' + (PJ.blk === 'old' ? ' on' : '') + '" data-pjl="old" title="Клік — показати ці проєкти">Не враховано ' + num(Old.length) + ' ' + plural(Old.length, 'старий проєкт', 'старі проєкти', 'старих проєктів') + ' без актуальних дат на ' + short(pjSum(Old, tw)) + ' ₴ — мабуть, статус не оновлено</button>' : '';
+    var tl = '<div class="pjtl"><div class="hint">Коли чекати: борг — уже зараз, решта — за орієнтовною датою відвантаження, строком поставки або дії договору</div><div class="pjtlb">' +
+      B.map(function (b) { return '<div class="c" title="' + esc(b[1]) + ': ' + money(b[2]) + ' · ' + b[4] + ' пр."><b class="num">' + short(b[2]) + '</b><span class="b"><i style="height:' + Math.max(3, b[2] / mx * 100).toFixed(1) + '%;background:' + b[3] + '"></i></span><small>' + esc(b[1]) + '</small></div>'; }).join('') + '</div></div>';
+    var right = 'актуально на ' + dfull(now) + ' · ' + num(Cs.length) + ' пр.';
+    if (!Cs.length) return pjBox({ cls: 'pjcash', blk: 'cash', title: 'Гроші, які мають зайти', right: right, mini: pjNone('Усе відвантажено й оплачено') + oldB });
+    return pjBox({ cls: 'pjcash', blk: 'cash', title: 'Гроші, які мають зайти', right: right,
+      mini: '<div class="pjpad">' + parts + '</div>' + pjTable(L, cm, 5, false), more: 'Деталі: коли чекати й усі ' + num(L.length) + ' пр.',
+      full: '<div class="pjcs">' + parts + tl + '</div>' + (oldB ? '<div class="pjpad">' + oldB + '</div>' : '') + pjTable(L, cols) });
   }
   function pjBgRows(A) {
     var now = new Date(new Date().toDateString()).getTime();
@@ -3400,29 +3431,82 @@
     var rt = BG.filter(function (b) { return b.r.bg > 0 && (b.r.acc || b.r.kp); }).map(function (b) { return b.r.bg / (b.r.acc || b.r.kp); }), avg = rt.length ? d3.median(rt) : null;
     var SN = { soon: ['закінчується ≤ 30 днів', 'soon'], act: ['діє', ''], end: ['договір завершився — закрийте гарантію / поверніть забезпечення', 'late'], err: ['помилка в колонці «БГ» — виправте', 'late'], nod: ['немає дати дії договору', 'soon'] }, ord = { err: 0, soon: 1, end: 2, nod: 3, act: 4 };
     var L = BG.slice().sort(function (a, b) { return ord[a.s] - ord[b.s] || (a.r.cTo || 0) - (b.r.cTo || 0) || b.r.bg - a.r.bg; }).map(function (b) { var r = Object.create(b.r); r._s = b.s; return r; });
+    var bgv = function (r) { return r.bg ? '<b>' + short(r.bg) + ' ₴</b>' + (r.bgK === 'pct' ? '<br><small class="faint">' + esc(r.bgT) + '</small>' : '') : '<small class="' + (r.bgK === 'err' ? 'late' : 'faint') + '">' + esc(cut(r.bgT, 40)) + '</small>'; };
     var cols = [['Клієнт', function (r) { return '<b>' + esc(cut(orgShort(r.cl), 60)) + '</b><span class="sm">' + esc(r.id) + ' · ' + esc(r.mgr) + (r.y ? ' · ' + esc(r.y) : '') + '</span>'; }, 'w'],
-      ['Сума БГ', function (r) { return r.bg ? '<b>' + short(r.bg) + ' ₴</b>' + (r.bgK === 'pct' ? '<br><small class="faint">' + esc(r.bgT) + '</small>' : '') : '<small class="' + (r.bgK === 'err' ? 'late' : 'faint') + '">' + esc(cut(r.bgT, 40)) + '</small>'; }, 'n num'],
+      ['Сума БГ', bgv, 'n num'],
       ['% від договору', function (r) { return r.bg && (r.acc || r.kp) ? pct(r.bg / (r.acc || r.kp), 1) : '—'; }, 'n num'],
       ['Договір діє до', function (r) { return pjWhen(r.cTo, 'завершився'); }, 'sm num'],
       ['Стан', function (r) { var x = SN[r._s]; return '<small class="' + x[1] + '">' + x[0] + '</small>'; }, 'sm']];
-    var lim = PJ.ex.bg ? 1e9 : 10;
-    return '<section class="card tbl rise pjbg' + (PJ.blk === 'bg' ? ' pjon' : '') + '" style="margin-top:12px"><div class="pager pjlh" data-pjl="bg" title="Клік — показати на всій сторінці лише проєкти з БГ" style="border-bottom:1px solid var(--line)"><span><b>Банківські гарантії</b> · колонка «БГ» · актуально</span><span class="grow"></span><span class="faint sm">усі роки · завершені понад рік тому не показуються</span><span class="pjflt">' + (PJ.blk === 'bg' ? 'фільтр увімкнено ✕' : 'фільтр') + '</span></div>' +
-      (BG.length ? '<div class="pjbs">' +
-        '<div><span class="faint">Діють зараз</span><b class="num">' + short(sb(act)) + ' ₴</b><small>' + num(act.length) + ' ' + plural(act.length, 'гарантія', 'гарантії', 'гарантій') + (avg != null ? ' · зазвичай ' + pct(avg, 1) + ' від договору' : '') + '</small></div>' +
-        '<div class="' + (soon.length ? 'w' : '') + '"><span class="faint">Закінчуються ≤ 30 днів</span><b class="num">' + short(sb(soon)) + ' ₴</b><small>' + num(soon.length) + ' · підготуйте закриття або подовження</small></div>' +
-        '<div class="' + (end.length ? 'w' : '') + '"><span class="faint">Договір завершився (за рік)</span><b class="num">' + short(sb(end)) + ' ₴</b><small>' + num(end.length) + ' · перевірте, чи гарантію закрито</small></div>' +
-        '<div class="' + (err.length + nod.length ? 'e' : '') + '"><span class="faint">Помилки й пропуски</span><b class="num">' + num(err.length + nod.length) + '</b><small>' + num(err.length) + ' з #REF! чи без суми · ' + num(nod.length) + ' без дати договору</small></div></div>' +
-        '<div style="overflow:auto"><table class="pltbl pjt"><thead><tr>' + cols.map(function (c) { return '<th' + (/n/.test(c[2]) ? ' style="text-align:right"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' + pjRowsHtml(L, cols, lim) + '</tbody></table></div>' +
-        (L.length > 10 ? '<div class="pager"><span class="grow"></span><button class="f" data-pje="bg">' + (PJ.ex.bg ? 'Згорнути' : 'Показати всі ' + num(L.length)) + '</button></div>' : '')
-      : '<div class="nodata" style="height:90px">Актуальних банківських гарантій у таблиці немає</div>') + '</section>';
+    var cm = [['', function (r) { var x = SN[r._s]; return '<b>' + esc(cut(orgShort(r.cl), 44)) + '</b><span class="sm ' + x[1] + '">' + esc(r._s === 'end' ? 'договір завершився' : r._s === 'err' ? 'помилка в колонці «БГ»' : x[0]) + '</span>'; }, 'w'], ['', bgv, 'n num']];
+    var tiles = function (full) {
+      return '<div class="pjbs' + (full ? '' : ' sm') + '">' +
+        '<div><span class="faint">Діють зараз</span><b class="num">' + short(sb(act)) + ' ₴</b><small>' + num(act.length) + ' ' + plural(act.length, 'гарантія', 'гарантії', 'гарантій') + (full && avg != null ? ' · зазвичай ' + pct(avg, 1) + ' від договору' : '') + '</small></div>' +
+        '<div class="' + (soon.length ? 'w' : '') + '"><span class="faint">Спливають ≤ 30 днів</span><b class="num">' + short(sb(soon)) + ' ₴</b><small>' + num(soon.length) + (full ? ' · підготуйте закриття або подовження' : '') + '</small></div>' +
+        '<div class="' + (end.length ? 'w' : '') + '"><span class="faint">Договір завершився</span><b class="num">' + short(sb(end)) + ' ₴</b><small>' + num(end.length) + (full ? ' · за останній рік — перевірте, чи гарантію закрито' : ' за рік') + '</small></div>' +
+        '<div class="' + (err.length + nod.length ? 'e' : '') + '"><span class="faint">Помилки й пропуски</span><b class="num">' + num(err.length + nod.length) + '</b><small>' + num(err.length) + ' з #REF! / без суми · ' + num(nod.length) + ' без дати</small></div></div>';
+    };
+    var right = 'колонка «БГ» · актуально';
+    if (!BG.length) return pjBox({ cls: 'pjbg', blk: 'bg', title: 'Банківські гарантії', right: right, mini: pjNone('Актуальних банківських гарантій немає') });
+    return pjBox({ cls: 'pjbg', blk: 'bg', title: 'Банківські гарантії', right: right,
+      mini: '<div class="pjpad">' + tiles(false) + '</div>' + pjTable(L, cm, 5, false), more: 'Усі ' + num(L.length) + ' гарантій',
+      full: '<div class="pjpad">' + tiles(true) + '</div>' + pjTable(L, cols) });
   }
-  function pjLost(R) {
+  function pjLostWhy(r) {
+    var t = (r.note + ' ' + r.st).toLowerCase();
+    return /інш\w* (учасник|переможець)|переміг|переможець|програл/.test(t) ? 'Переміг інший учасник' : /вийшов тендер|тендер [a-zа-яіїєґ]{4,}a?\b(?! не)/.test(t) && !/тендер не/.test(t) ? 'Тендер під іншого постачальника' : /не джонсон|не наш|нашого товару немає|інший товар/.test(t) ? 'У ТЗ не наш товар' : /дискв|відхил/.test(t) ? 'Дискваліфікація / відхилення' : /не дійшов/.test(t) ? 'Не дійшов до майданчика' : /кошт|фінанс|бюджет/.test(t) ? 'Немає коштів' : /не відбув/.test(t) ? 'Тендер не відбувся' : /відмін/.test(t) ? 'Відмінено' : 'Інше';
+  }
+  function pjLost(R, cMv) {
     var L = R.filter(function (r) { return r.sg === 'lost'; }), o = {};
-    L.forEach(function (r) { var t = (r.note + ' ' + r.st).toLowerCase(); var k = /інш\w* (учасник|переможець)|переміг|переможець|програл/.test(t) ? 'Переміг інший учасник' : /вийшов тендер|тендер [a-zа-яіїєґ]{4,}a?\b(?! не)/.test(t) && !/тендер не/.test(t) ? 'Тендер під іншого постачальника' : /не джонсон|не наш|нашого товару немає|інший товар/.test(t) ? 'У ТЗ не наш товар' : /дискв|відхил/.test(t) ? 'Дискваліфікація / відхилення' : /не дійшов/.test(t) ? 'Не дійшов до майданчика' : /кошт|фінанс|бюджет/.test(t) ? 'Немає коштів' : /не відбув/.test(t) ? 'Тендер не відбувся' : /відмін/.test(t) ? 'Відмінено' : 'Інше';
-      var x = o[k] || (o[k] = { n: 0, s: 0 }); x.n++; x.s += r.v; });
+    L.forEach(function (r) { var k = pjLostWhy(r), x = o[k] || (o[k] = { n: 0, s: 0 }); x.n++; x.s += r.v; });
     var ks = Object.keys(o).sort(function (a, b) { return o[b].n - o[a].n; }), mx = ks.length ? o[ks[0]].n : 1;
-    return '<div class="card ch rise' + (PJ.blk === 'lost' ? ' pjon' : '') + '"><h3 class="pjlh" data-pjl="lost" title="Клік — показати на всій сторінці лише втрачені">Чому втрачаємо<span class="r">' + num(L.length) + ' ' + plural(L.length, 'проєкт', 'проєкти', 'проєктів') + ' · ' + short(pjSum(L)) + ' ₴</span></h3><div class="hint">За статусом і коментарями</div><div class="pjyr">' +
-      (ks.length ? ks.map(function (k) { return '<div class="pjlr"><span class="n">' + esc(k) + '</span><span class="b"><i style="width:' + (o[k].n / mx * 100).toFixed(1) + '%;background:#D92D20"></i></span><b class="num">' + num(o[k].n) + '</b><span class="faint num">' + short(o[k].s) + ' ₴</span></div>'; }).join('') : '<div class="nodata">Втрачених немає</div>') + '</div></div>';
+    var bars = function (n) { return '<div class="pjyr">' + ks.slice(0, n).map(function (k) { return '<div class="pjlr"><span class="n">' + esc(k) + '</span><span class="b"><i style="width:' + (o[k].n / mx * 100).toFixed(1) + '%;background:#D92D20"></i></span><b class="num">' + num(o[k].n) + '</b><span class="faint num">' + short(o[k].s) + ' ₴</span></div>'; }).join('') + '</div>'; };
+    var LL = L.slice().sort(function (a, b) { return b.v - a.v; });
+    return pjBox({ title: 'Чому втрачаємо', right: num(L.length) + ' · ' + short(pjSum(L)) + ' ₴', blk: 'lost',
+      mini: ks.length ? '<div class="pjpad">' + bars(4) + '</div>' : pjNone('Втрачених немає'), more: ks.length ? 'Усі причини й проєкти' : '',
+      full: ks.length ? '<div class="pjpad">' + bars(99) + '</div>' + pjTable(LL, [cMv[0], ['Причина', function (r) { return '<small>' + esc(pjLostWhy(r)) + '</small>'; }, 'sm'], ['Сума', cMv[2][1], 'n num']]) : pjNone('Втрачених немає') });
+  }
+  // ---- присутність у клініках: клініка × бренд
+  function pjClKey(r) { return r.edr || r.cl; }
+  function pjPres(A) {
+    var Cl = {}, Bt = {};
+    A.forEach(function (r) {
+      if (r.sg === 'move' || !r.cl) return;
+      var k = pjClKey(r), c = Cl[k] || (Cl[k] = { k: k, name: r.cl, reg: (r.reg || r.reg0).replace(' обл.', ''), b: {}, won: 0, work: 0, n: 0, ys: {} });
+      c.n++; if (r.y) c.ys[r.y] = 1;
+      r.brands.forEach(function (b) {
+        var s = r.v / r.brands.length, x = c.b[b] || (c.b[b] = { wn: 0, ws: 0, kn: 0, ks: 0, ln: 0, ys: {} });
+        if (r.sg === 'done' || r.sg === 'ship') { x.wn++; x.ws += s; c.won += s; Bt[b] = (Bt[b] || 0) + s; }
+        else if (r.sg === 'work' || r.sg === 'bid') { x.kn++; x.ks += s; c.work += s; Bt[b] = (Bt[b] || 0) + s * 0.3; }
+        else if (r.sg === 'lost') x.ln++;
+        if (r.y) x.ys[r.y] = 1;
+      });
+    });
+    var cs = Object.keys(Cl).map(function (k) { return Cl[k]; }).sort(function (a, b) { return (b.won + b.work * 0.3) - (a.won + a.work * 0.3); });
+    var bs = Object.keys(Bt).sort(function (a, b) { return Bt[b] - Bt[a]; });
+    if (!cs.length) return '';
+    var wonC = cs.filter(function (c) { return c.won > 0; }), one = wonC.filter(function (c) { return Object.keys(c.b).filter(function (b) { return c.b[b].wn; }).length === 1; }),
+      newC = cs.filter(function (c) { return !c.won && c.work > 0; }), lostC = cs.filter(function (c) { return !c.won && !c.work; });
+    var wmax = d3.max(cs, function (c) { return d3.max(Object.keys(c.b), function (b) { return c.b[b].ws; }); }) || 1;
+    var cell = function (c, b, full) {
+      var x = c.b[b], t = orgShort(c.name) + ' · ' + b;
+      if (!x) return '<td class="pjx0" data-pjc="' + esc(c.k) + '" data-pjcb="' + esc(b) + '" title="' + esc(t + '\nне було проєктів — можливість') + '"></td>';
+      var st = x.wn ? 'w' : x.kn ? 'k' : 'l', yr = Object.keys(x.ys).sort();
+      t += (x.wn ? '\nпостачаємо: ' + x.wn + ' пр. · ' + money(x.ws) : '') + (x.kn ? '\nу роботі: ' + x.kn + ' пр. · ' + money(x.ks) : '') + (x.ln ? '\nвтрачено: ' + x.ln + ' пр.' : '') + (yr.length ? '\nроки: ' + yr.join(', ') : '');
+      var a = st === 'w' ? Math.round(22 + 78 * Math.sqrt(x.ws / wmax)) : 100;
+      return '<td class="pjx ' + st + (a >= 60 ? ' pjdk' : '') + (PJ.cl === c.k && PJ.brand === b ? ' on' : '') + '" data-pjc="' + esc(c.k) + '" data-pjcb="' + esc(b) + '" title="' + esc(t) + '"><i style="--a:' + a + '%">' + (full && x.wn ? short(x.ws) : x.kn && !x.wn ? '•' : '') + '</i></td>';
+    };
+    var grid = function (nC, nB, full) {
+      var B = bs.slice(0, nB), C = cs.slice(0, nC);
+      return '<div class="pjtw"><table class="pjmx' + (full ? ' full' : '') + '"><thead><tr><th class="cl">Клініка</th>' + B.map(function (b) { return '<th class="b" title="' + esc(b) + '">' + esc(cut(b, full ? 11 : 10)) + '</th>'; }).join('') + '<th class="n">Виграно</th><th class="n">Брендів</th></tr></thead><tbody>' +
+        C.map(function (c) { var nb = Object.keys(c.b).filter(function (b) { return c.b[b].wn; }).length;
+          return '<tr class="' + (PJ.cl === c.k ? 'on' : '') + '"><td class="cl" data-pjc="' + esc(c.k) + '" title="' + esc(c.name + ' · ' + c.reg + ' · ' + c.n + ' пр. · клік — фільтр') + '"><b>' + esc(cut(orgShort(c.name), full ? 60 : 38)) + '</b><small>' + esc(c.reg) + '</small></td>' +
+            B.map(function (b) { return cell(c, b, full); }).join('') + '<td class="n num">' + (c.won ? short(c.won) + ' ₴' : '—') + '</td><td class="n num">' + (nb || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    };
+    var lg = '<div class="pjlg"><span><i class="pjx w"></i>постачаємо (виграно / реалізовано) — що темніше, то більше</span><span><i class="pjx k"></i>у роботі</span><span><i class="pjx l"></i>лише втрачені</span><span><i class="pjx0"></i>не було — можливість</span></div>';
+    var stat = '<div class="pjps"><div><b class="num">' + num(wonC.length) + '</b><span>клінік, де ми постачаємо</span></div><div><b class="num">' + num(one.length) + '</b><span>з них лише один бренд — потенціал допродажу</span></div><div><b class="num">' + num(newC.length) + '</b><span>нові клініки в роботі (ще не постачали)</span></div><div><b class="num">' + num(lostC.length) + '</b><span>клінік лише з втратами</span></div></div>';
+    return pjBox({ cls: 'pjpres', title: 'Присутність у клініках', right: 'усі роки · клік по клініці чи клітинці — фільтр',
+      mini: '<div class="pjpad">' + stat + lg + '</div>' + grid(12, 8, false), more: 'Усі ' + num(cs.length) + ' клінік × ' + bs.length + ' брендів',
+      full: '<div class="pjpad">' + stat + lg + '</div>' + grid(cs.length, Math.min(bs.length, 18), true) });
   }
   var PJMAP = {
     val: function (v) { return Math.max(0, v.sum); },
@@ -3683,14 +3767,15 @@
       else if (md.onote) openNoteTarget(md.onote);
       return;
     }
-    var pjb = e.target.closest('[data-pjy],[data-pjk],[data-pjx],[data-pjs],[data-pjm],[data-pjb],[data-pjo],[data-pja],[data-pjr],[data-pje],[data-pjl]');
+    var pjb = e.target.closest('[data-pjy],[data-pjk],[data-pjx],[data-pjs],[data-pjm],[data-pjb],[data-pjo],[data-pja],[data-pjr],[data-pje],[data-pjl],[data-pjc]');
     if (pjb && !e.target.closest('a[href]')) {
       var jd = pjb.dataset;
       if (jd.pjy) PJ.y = jd.pjy;
       else if (jd.pjk != null) PJ.kind = jd.pjk;
-      else if (jd.pjx === 'all') ['mgr', 'reg', 'brand', 'stage', 'type', 'pt', 'blk', 'q'].forEach(function (k) { PJ[k] = ''; });
+      else if (jd.pjx === 'all') ['mgr', 'reg', 'brand', 'stage', 'type', 'pt', 'blk', 'q', 'cl'].forEach(function (k) { PJ[k] = ''; });
       else if (jd.pjx) PJ[jd.pjx] = '';
       else if (jd.pjl) PJ.blk = PJ.blk === jd.pjl ? '' : jd.pjl;
+      else if (jd.pjc != null) { if (jd.pjcb) { var tog = PJ.cl === jd.pjc && PJ.brand === jd.pjcb; PJ.cl = tog ? '' : jd.pjc; PJ.brand = tog ? '' : jd.pjcb; } else PJ.cl = PJ.cl === jd.pjc ? '' : jd.pjc; if (CBIG) closeCBig(); }
       else if (jd.pjs) PJ.stage = PJ.stage === jd.pjs ? '' : jd.pjs;
       else if (jd.pjm != null) { PJ.mgr = PJ.mgr === jd.pjm ? '' : jd.pjm; if (CBIG) closeCBig(); }
       else if (jd.pjb != null) PJ.brand = PJ.brand === jd.pjb ? '' : jd.pjb;

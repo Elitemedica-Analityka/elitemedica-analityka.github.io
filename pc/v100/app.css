@@ -1202,3 +1202,44 @@ body[data-v="proj"]{--vc:var(--v-proj)}
 .pjmg:not(.bigm){display:none}
 .pjmb{color:var(--ink);font-weight:600} .pjmb svg{width:14px;height:14px}
 .pjmg.bigm table tr[data-pjm]{cursor:pointer}
+/* Проєкти: компактні блоки (повністю — у вікні) */
+.card:not(.bigm) .pjfull{display:none} .card.bigm .pjmini{display:none}
+.card.pjc{padding:14px 0 4px} .card.pjc.bigm{padding:20px 24px 18px}
+.pjc>h3{padding:0 16px;margin-bottom:10px!important} .card.pjc.bigm>h3{padding:0 48px 0 0}
+.pjc h3 .r{display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.pjflt{all:unset;cursor:pointer;font-size:11px;color:var(--ink2);border:1px solid var(--line2);border-radius:999px;padding:1px 8px;white-space:nowrap}
+button.pjflt:hover{color:var(--v-proj);border-color:var(--v-proj)} button.pjflt.on{color:#fff;background:var(--v-proj);border-color:var(--v-proj)}
+.pjpad{padding:0 16px 10px} .card.bigm .pjpad{padding:0 0 12px}
+.pjtw{overflow:auto} .pjc .pjt td{padding-top:8px;padding-bottom:8px}
+.pjmore{display:flex;justify-content:flex-end;padding:8px 14px 8px}
+.pjc.pjw,.pjc.pjpres{margin-top:12px}
+.pjchips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px} .card.bigm .pjchips{padding:0 0 12px}
+.pjchip{font-size:11.5px;background:color-mix(in srgb,var(--v-proj) 12%,transparent);border-radius:999px;padding:2px 9px;color:var(--ink)} .pjchip b{font-weight:700}
+.pjchip.old,.pjtag.old{background:var(--warn-bg);color:#B54708} .pjtag.old{text-transform:none;letter-spacing:0;margin-left:4px}
+.pjbs.sm{grid-template-columns:repeat(2,minmax(0,1fr));padding:0;border:0;gap:8px} .pjbs.sm>div{padding:7px 10px} .pjbs.sm>div b{font-size:16px}
+.card.bigm .pjbs{padding:0;border:0}
+.pjg.pj2c{align-items:start}
+.pjc .pjct{gap:8px} .pjc .pjcv0 b{font-size:24px} .pjc .pjcp{padding:7px 10px} .pjc .pjcp b{font-size:16px}
+.card.bigm .pjcs{padding:0 0 14px}
+.pjold{margin-top:6px}
+/* матриця присутності */
+.pjps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.pjps>div{display:flex;flex-direction:column;background:var(--surface2);border-radius:10px;padding:7px 10px} .pjps b{font-size:18px} .pjps span{font-size:11.5px;color:var(--ink2)}
+.pjlg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:11.5px;color:var(--ink2)} .pjlg span{display:inline-flex;align-items:center;gap:6px}
+.pjlg i{display:inline-block;width:14px;height:12px;border-radius:3px}
+.pjlg i.pjx.w{background:#2E9E6B} .pjlg i.pjx.k{background:#E08A1E} .pjlg i.pjx.l{background:#F97066} .pjlg i.pjx0{background:var(--surface2);border:1px dashed var(--line2)}
+.pjmx{border-collapse:separate;border-spacing:3px;font-size:12px;width:100%;table-layout:fixed}
+.pjmx th.cl{width:auto} .pjmx.full th.cl{width:300px} .pjmx th.b{width:64px;overflow:hidden;text-overflow:ellipsis} .pjmx th.n{width:84px} .pjmx th.n:last-child{width:62px}
+.pjg.pj3c{grid-template-columns:repeat(3,minmax(0,1fr))} @media (max-width:1300px){.pjg.pj3c{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pjmx th{font-weight:550;color:var(--ink2);font-size:11px;padding:4px 2px;text-align:center;white-space:nowrap;position:sticky;top:0;background:var(--surface);z-index:1}
+.pjmx th.cl{text-align:left;padding-left:16px} .pjmx th.n,.pjmx td.n{text-align:right;padding:0 10px;white-space:nowrap}
+.card.bigm .pjmx th.cl,.card.bigm .pjmx td.cl{padding-left:0}
+.pjmx td.cl{padding:3px 8px 3px 16px;cursor:pointer;overflow:hidden} .pjmx td.cl b{display:block;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .pjmx td.cl small{color:var(--ink3);font-size:11px}
+.pjmx td.cl:hover b{color:var(--v-proj)} .pjmx tr.on td.cl b{color:var(--v-proj)}
+.pjmx td.pjx,.pjmx td.pjx0{min-width:44px;height:30px;padding:0;cursor:pointer;border-radius:5px}
+.pjmx td.pjx0{background:var(--surface2)} .pjmx td.pjx0:hover{box-shadow:inset 0 0 0 1px var(--line2)}
+.pjmx td.pjx i{display:flex;align-items:center;justify-content:center;height:30px;border-radius:5px;font-style:normal;font-size:10.5px;font-weight:650;color:#fff}
+.pjmx td.pjx.w i{background:color-mix(in srgb,#2E9E6B var(--a),transparent);color:var(--ink)} .pjmx td.pjx.w.pjdk i{color:#fff} .pjmx td.pjx.k i{background:#E08A1E} .pjmx td.pjx.l i{background:#F97066}
+.pjmx td.pjx:hover i,.pjmx td.pjx.on i{box-shadow:0 0 0 2px var(--ink)}
+.pjmx tbody tr:hover td.cl,.pjmx tbody tr:hover td.n{background:var(--surface2)}
+@media (max-width:1300px){.pjps{grid-template-columns:repeat(2,minmax(0,1fr))}}
