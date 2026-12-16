@@ -107,7 +107,7 @@
   function authPage() {
     return '<header class="top"><div><h1>Вхід</h1><p class="sync">Доступ мають лише працівники зі списку.</p></div></header><div class="narrow">' +
       '<section class="panel"><p class="sub">' + esc(authMsg()) + '</p><div class="gbtn"></div>' + (ui.busy ? '<p class="sub" style="margin-top:12px">Завантажую тендери…</p>' : '') + '</section>' +
-      (!F.S.url ? '<div class="btns"><button class="btn ghost sm" data-act="auth-url">Інша адреса скрипта</button></div>' : '') + '</div>';
+      (!F.S.url && !ui.inv ? '<div class="btns"><button class="btn ghost sm" data-act="auth-url">Інша адреса скрипта</button></div>' : '') + '</div>';
   }
   function authPanel() { return '<section class="panel authp"><h2>' + (ui.auth === 'AUTH_DENIED' ? 'Немає доступу' : 'Увійдіть, щоб оновити') + '</h2><p class="sub">' + esc(authMsg()) + '</p><div class="gbtn"></div></section>'; }
   function gbtns() { app.querySelectorAll('.gbtn').forEach(function (el) { if (!el.dataset.on) { el.dataset.on = '1'; F.authButton(el, Math.min(320, (el.clientWidth || 300))); } }); }
@@ -117,7 +117,7 @@
     var a = F.authState();
     if (!F.S.url && a.url) {
       ui.busy = true; render();
-      F.sync({ url: a.url }).then(function (r) { ui.busy = false; render(); toast('Підключено. Отримано тендерів: ' + (r.added + r.updated)); },
+      F.sync({ url: a.url }).then(function (r) { ui.busy = false; admCheck(); render(); toast('Підключено. Отримано тендерів: ' + (r.added + r.updated)); },
         function (e) { ui.busy = false; if (isAuthErr(e)) authFail(e); else ui.urlMsg = { ok: false, text: F.errText(e) }; render(); });
     } else doSync(false);
   };
@@ -369,6 +369,11 @@
   function settingsPage() {
     var S = F.S, sv = S.server;
     var h = '<header class="top"><div><h1>Налаштування</h1></div></header><div class="narrow">';
+    if (S.url && !isAdm()) {   // співробітник: лише вхід і стан даних, без адреси скрипта й ключів
+      var au0 = F.authState();
+      h += '<section class="panel"><h2>Обліковий запис</h2>' + (au0.email ? '<p class="sub">Ви увійшли як <b>' + esc(au0.email) + '</b>.' + (au0.until ? ' Вхід дійсний до ' + new Date(au0.until).toLocaleDateString('uk-UA') + '.' : '') + '</p><div class="btns"><button class="btn ghost sm" data-act="auth-out">Вийти</button></div>' : '') +
+        '<dl class="stat"><div><dt>У додатку</dt><dd>' + F.all().length + ' ' + F.plural(F.all().length, 'тендер', 'тендери', 'тендерів') + '</dd></div><div><dt>Оновлено</dt><dd>' + esc(ago(S.lastSync)) + '</dd></div></dl></section>';
+    } else {
     h += '<section class="panel"><h2>Google-скрипт</h2><p class="sub">Вставте «URL веб-додатка», який Google показав після розгортання скрипта (або який надав адміністратор).</p>' +
       urlForm(S.url ? 'Зберегти' : 'Підключити');
     var au = F.authState();
@@ -390,7 +395,7 @@
       if (sv && sv.lastRun && svFresh && S.lastSync - sv.lastRun > 3 * 3600e3) h +='<p class="msg bad">' + ic('alert', 'sm') + 'Скрипт не запускався понад 3 години. Відкрийте Apps Script → Тригери й перевірте, що є тригер «sync» кожні 10 хвилин.</p>';
     }
     h += '</section>';
-    if (S.url) {
+    if (S.url && isAdm()) {
       var ex = S.exp;
       h += '<section class="panel"><h2>Вивантаження в Google-таблицю</h2>';
       if (!ex) h += '<p class="sub">Вставте новий файл <b>medtender.gs</b> у скрипт (кроки нижче), і тут з’явиться стан вивантаження.</p>';
@@ -409,6 +414,7 @@
       }
       h += '</section>';
     }
+    }
     if (!standalone()) h += '<section class="panel"><h2>Додаток на головному екрані</h2>' + installGuide() + '</section>';
     h += '<section class="panel"><h2>Додаток</h2><div class="btns"><button class="btn ghost sm" data-act="hardupd">' + ic('refresh', 'sm') + 'Оновити додаток</button>' +
       '<button class="btn ghost sm danger" data-act="wipe">Стерти тендери з телефону</button></div>' +
@@ -417,13 +423,25 @@
     return h + '</div>';
   }
 
+  // ---------- Адміністратор ----------
+  // Технічне (адреса скрипта, стан скрипта, вивантаження й ключ) бачить лише адміністратор (AUTH_ADMINS у скрипті).
+  // Якщо скрипт не захищено входом, адміністраторів немає — тоді технічне видно, як раніше.
+  function isAdm() { return !F.authState().need || !!F.S.admin; }
+  function admCheck() {
+    if (!F.S.url || !F.authState().need) return;
+    fetch(F.normUrl(F.S.url) + '?action=team' + F.authQ(), { redirect: 'follow', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || j.app !== 'medtender' || !j.ok) return;
+      var a = !!j.admin; if (a !== !!F.S.admin) { F.S.admin = a; F.save(); if (ui.tab === 'settings') render(); }
+    }).catch(function () { /* не страшно: перевіримо наступного разу */ });
+  }
+
   // ---------- Дії ----------
   function doSync(silent) {
     if (!F.S.url || ui.busy) return Promise.resolve();
     if (isOffline()) { if (!silent) toast('Немає інтернету. Показую збережені тендери.'); refreshHead(); return Promise.resolve(); }
     ui.busy = true; ui.syncErr = ''; refreshHead();
     return F.sync().then(function (r) {
-      ui.busy = false;
+      ui.busy = false; admCheck();
       if (!silent || r.added) toast(r.added ? 'Нових тендерів: ' + r.added : r.updated ? 'Оновлено тендерів: ' + r.updated : 'Нових тендерів немає');
       render(); if (ui.sheet) renderSheet();
     }, function (e) { ui.busy = false; if (isAuthErr(e)) { authFail(e); ui.syncErr = ''; } else ui.syncErr = (silent && e && e.code === 'NETWORK') ? '' : F.errText(e); render(); });
@@ -553,7 +571,16 @@
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
   setInterval(function () { if (document.visibilityState === 'visible') doSync(true); }, 10 * 60e3);
 
+  // Посилання від адміністратора: …#s=<адреса скрипта> — адреса підставляється сама
+  var INV = ''; try { var hm = /[#&]s=([^&]+)/.exec(location.hash); if (hm) INV = decodeURIComponent(hm[1]); } catch (e) { INV = ''; }
+  if (location.hash && /[#&]s=/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* не страшно */ }
   F.init().then(function () {
+    if (INV && F.validUrl(INV) && F.normUrl(INV) !== F.S.url) {
+      ui.inv = true; ui.skipInstall = true; ui.busy = true; render();
+      F.sync({ url: INV }).then(function (r) { ui.busy = false; admCheck(); render(); toast('Підключено. Отримано тендерів: ' + (r.added + r.updated)); },
+        function (e) { ui.busy = false; if (isAuthErr(e)) authFail(e); else ui.urlMsg = { ok: false, text: F.errText(e) }; render(); });
+      return;
+    }
     var a0 = F.authState(); if (a0.need && !a0.ok && !F.S.url && a0.url) ui.auth = 'AUTH';
     render();
     if (F.S.url) doSync(true);
