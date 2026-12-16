@@ -2945,10 +2945,26 @@
         PL.st = 'ok'; PL.t = Date.now();
         PL.years = (j.years || []).map(function (y) { return { name: String(y.name), rows: (y.rows || []).map(function (r) { return { reg: String(r[0] || ''), brand: String(r[1] || '').trim() || 'Без бренду', cons: String(r[2] || '').trim(), v: Number(r[3]) || 0 }; }) }; })
           .sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
-        if (!PL.years.some(function (y) { return y.name === PL.y; })) PL.y = PL.years.length ? PL.years[PL.years.length - 1].name : '';
+        var real = PL.years.slice(), fy = planForecast(); if (fy) PL.years.push(fy);
+        if (!real.some(function (y) { return y.name === PL.y; })) PL.y = real.length ? real[real.length - 1].name : (fy ? fy.name : '');
       }
       if (UI.view === 'plan') render();
     }).catch(function () { PL.busy = false; if (PL.st !== 'ok') PL.st = 'err'; PL.err = 'Не вдалося отримати План. Перевірте інтернет і спробуйте ще раз.'; if (UI.view === 'plan') render(); });
+  }
+  // Прогноз наступного року за двома останніми роками-аркушами (назви — роки, напр. 2025 і 2026).
+  // Кожен рядок «регіон × бренд × споживач» останнього року × (1 + темп бренду), темп — зміна обороту бренду по Україні між двома роками, обмежена ±30%.
+  // Хто купував лише в передостанньому році, у прогноз не потрапляє; повернення (мінус) переносимо без змін.
+  var PL_CAP = 0.3;
+  function planForecast() {
+    var real = PL.years.filter(function (y) { return /^\d{4}$/.test(y.name); });
+    if (real.length < 2) return null;
+    var A = real[real.length - 2], B = real[real.length - 1], ga = {}, gb = {}, rate = {};
+    A.rows.forEach(function (r) { ga[r.brand] = (ga[r.brand] || 0) + r.v; });
+    B.rows.forEach(function (r) { gb[r.brand] = (gb[r.brand] || 0) + r.v; });
+    var ta = planSum(A.rows), tb = planSum(B.rows), tot = ta > 0 ? Math.max(-PL_CAP, Math.min(PL_CAP, tb / ta - 1)) : 0;
+    Object.keys(gb).forEach(function (k) { rate[k] = ga[k] > 0 && gb[k] > 0 ? Math.max(-PL_CAP, Math.min(PL_CAP, gb[k] / ga[k] - 1)) : tot; });   // новий бренд — загальний темп
+    return { name: String(Number(B.name) + 1), fc: true, base: B.name, prev: A.name, rate: rate, tot: tot,
+      rows: B.rows.map(function (r) { return { reg: r.reg, brand: r.brand, cons: r.cons, v: r.v > 0 ? r.v * (1 + rate[r.brand]) : r.v }; }) };
   }
   function planYear(name) { return PL.years.filter(function (y) { return y.name === name; })[0] || null; }
   // skip — вимір, який не фільтруємо (щоб у його власному блоці було видно всі варіанти)
@@ -2973,7 +2989,7 @@
   }
   function planView() {
     var h = '<div class="bar"><h1>План</h1>';
-    if (PL.st === 'ok' && PL.years.length) h += '<span class="seg">' + PL.years.map(function (y) { return '<button data-ply="' + esc(y.name) + '" class="' + (y.name === PL.y ? 'on' : '') + '">' + esc(y.name) + '</button>'; }).join('') + '</span>';
+    if (PL.st === 'ok' && PL.years.length) h += '<span class="seg">' + PL.years.map(function (y) { return '<button data-ply="' + esc(y.name) + '" class="' + (y.name === PL.y ? 'on' : '') + '"' + (y.fc ? ' title="Прогноз за ' + esc(y.prev) + '–' + esc(y.base) + ' роки"' : '') + '>' + esc(y.name) + (y.fc ? ' · прогноз' : '') + '</button>'; }).join('') + '</span>';
     var pk = [['reg', 'Регіон', PL.reg && PL.reg.replace(' обл.', '')], ['brand', 'Бренд', PL.brand], ['cons', 'Споживач', PL.cons && cut(orgShort(PL.cons), 40)]].filter(function (p) { return p[2]; });
     h += pk.map(function (p) { return '<button class="f on" data-plx="' + p[0] + '" title="Прибрати фільтр">' + p[1] + ': <b>' + esc(p[2]) + '</b> ✕</button>'; }).join('') +
       '<span class="grow"></span><label class="search">' + ICON.find + '<input id="plq" placeholder="Кінцевий споживач…" value="' + esc(PL.q) + '" autocomplete="off"></label>' +
@@ -2986,10 +3002,11 @@
     if (!PL.years.length) return h + '<section class="card nodata rise" style="height:220px">У таблиці Плану не знайдено даних</section>';
     var yi = PL.years.map(function (y) { return y.name; }).indexOf(PL.y), Y = PL.years[yi], PY = yi > 0 ? PL.years[yi - 1] : null;
     var R = planRows(Y), PR = PY ? planRows(PY) : null, tot = planSum(R), ptot = PR ? planSum(PR) : null;
+    if (Y.fc) h += '<div class="fcb"><span class="est">Прогноз</span>' + esc(Y.name) + ' — оцінка, а не факт. Оборот кожного споживача за ' + esc(Y.base) + ' рік × темп його бренду (як змінився оборот бренду з ' + esc(Y.prev) + ' до ' + esc(Y.base) + ', не більше ±' + Math.round(PL_CAP * 100) + '%). Загальний темп ринку: ' + (Y.tot >= 0 ? '+' : '−') + pct(Math.abs(Y.tot)) + '. Хто купував лише в ' + esc(Y.prev) + ', у прогноз не входить.</div>';
     var byC = planBy(R, 'cons'), byB = planBy(R, 'brand'), byR = planBy(R, 'reg');
     var nC = Object.keys(byC).length, nB = Object.keys(byB).length, nR = Object.keys(byR).length;
     h += '<section class="kpis">' +
-      '<div class="card kpi main rise"><div class="k">Оборот з ПДВ · ' + esc(Y.name) + '</div><div class="v num">' + short(tot) + ' ₴</div><div class="d">' + (PY ? 'до ' + esc(PY.name) + ': ' + short(ptot) + ' ₴ ' + planDelta(tot, ptot) : money(tot)) + '</div></div>' +
+      '<div class="card kpi main rise"><div class="k">Оборот з ПДВ · ' + esc(Y.name) + (Y.fc ? ' <span class="est">прогноз</span>' : '') + '</div><div class="v num">' + short(tot) + ' ₴</div><div class="d">' + (PY ? 'до ' + esc(PY.name) + ': ' + short(ptot) + ' ₴ ' + planDelta(tot, ptot) : money(tot)) + '</div></div>' +
       '<div class="card kpi rise"><div class="k">Кінцевих споживачів</div><div class="v num">' + num(nC) + '</div><div class="d">' + (PR ? 'у ' + esc(PY.name) + ': ' + num(Object.keys(planBy(PR, 'cons')).length) : 'з оборотом за рік') + '</div></div>' +
       '<div class="card kpi rise"><div class="k">Брендів</div><div class="v num">' + num(nB) + '</div><div class="d">' + (nB ? 'найбільший: ' + esc(cut(Object.keys(byB).sort(function (a, b) { return byB[b].v - byB[a].v; })[0], 26)) : '') + '</div></div>' +
       '<div class="card kpi rise"><div class="k">Регіонів</div><div class="v num">' + num(nR) + '</div><div class="d">середньо на регіон ' + short(nR ? tot / nR : 0) + ' ₴</div></div></section>';
