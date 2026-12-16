@@ -101,7 +101,7 @@
   // ---------- Вхід через Google (коли скрипт захищено) ----------
   function isAuthErr(e) { return /^AUTH/.test(e && e.code || ''); }
   function authMsg() {
-    if (ui.auth === 'AUTH') return 'Скрипт захищено. Увійдіть своїм Google-акаунтом — пошту перевірить ваш скрипт.';
+    if (ui.auth === 'AUTH') return 'Увійдіть своїм Google-акаунтом — доступ відкриється, якщо ваша пошта є у списку.';
     return ui.authErr || '';
   }
   function authPage() {

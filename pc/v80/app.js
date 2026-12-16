@@ -1137,7 +1137,7 @@
   function authView() {
     var a = F.authState();
     return '<div class="connect card rise"><div class="brand" style="padding:0 0 18px"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div><span class="tb">TenderBase</span></div>' +
-      '<h2>Увійдіть, щоб побачити дані</h2><p>Доступ мають лише працівники зі списку. Увійдіть своїм Google-акаунтом — пошту перевірить ваш скрипт.</p>' +
+      '<h2>Увійдіть, щоб побачити дані</h2><p>Доступ мають лише працівники зі списку. Увійдіть своїм Google-акаунтом — доступ відкриється, якщо ваша пошта є у списку.</p>' +
       '<div class="gbtn" data-w="300"></div>' + (UI.busy ? '<p class="faint" style="margin-top:12px">Завантажую дані…</p>' : '') +
       (UI.err && UI.auth !== 'AUTH' ? '<div class="err">' + esc(UI.err) + '</div>' : '') +
       (a.url && !F.S.url && !UI.inv ? '<p style="margin-top:14px"><button class="lnk" data-act="authurl">Інша адреса скрипта</button></p>' : '') + '</div>';
