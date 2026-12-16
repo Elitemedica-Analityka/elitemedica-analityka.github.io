@@ -109,8 +109,13 @@
             return { n: w.n, e: w.e || '', a: w.a || 0, lot: w.lot || '', k: F.winnerKey(w), base: base };
           });
           var wins = wa.filter(function (w) { return signed(w.lot); }), pend = wa.filter(function (w) { return !signed(w.lot); });
+          // Сума з підписаним договором (для підсумків огляду): лоти з договором, а без лотів — увесь тендер
+          var sv = 0;
+          if ((t.lots || []).length) { (t.lots || []).forEach(function (l) { if (l && l.st === 'complete') sv += Number(l.val) || 0; }); if (!sv && t.st === 'complete') sv = t.val; }
+          else if (signed('')) sv = t.val;
+          sv = Math.min(sv, t.val);
           var first = hit[0] ? String(hit[0].d || '').replace(/\s+/g, ' ').trim() : '';
-          v = { t: t, id: t.id, val: t.val, pub: pub, end: end, reg: reg, rid: REG_ID[reg] || '', g: F.statusGroup(t.st), st: t.st,
+          v = { t: t, id: t.id, val: t.val, sv: sv, pub: pub, end: end, reg: reg, rid: REG_ID[reg] || '', g: F.statusGroup(t.st), st: t.st,
             cats: cl, main: cl.slice().sort(function (a, b) { return cats[b] - cats[a]; })[0], hit: hit,
             what: first ? first.charAt(0).toUpperCase() + first.slice(1) + (hit.length > 1 ? ' · ще ' + (hit.length - 1) : '') : (t.t || ''),
             org: t.org || '', okey: F.orgKey(t), np: (t.ppl || []).length, ppl: (t.ppl || []).filter(Boolean), pk: [], wins: wins, pend: pend, items: all, lots: lots, hay: i.hay };
@@ -203,13 +208,15 @@
   function changed() { P.f = Object.assign({}, FL, { q: '' }); saveP(); render(); }
 
   // ---------- агрегати ----------
+  // Сума тендеру в підсумках огляду: лише підписане (у режимі ЗЦП — сума за цінами переможців, як і раніше)
+  function sval(x) { return x.zcp ? x.val : x.sv || 0; }
   function agg(L) {
-    var a = { count: L.length, sum: 0, reg: {}, cat: {}, open: 0, np: 0, npN: 0, single: [], fail: [], fresh: 0, freshWin: 0, day: 0 };
+    var a = { count: L.length, sum: 0, all: 0, unsigned: 0, reg: {}, cat: {}, open: 0, np: 0, npN: 0, single: [], fail: [], fresh: 0, freshWin: 0, day: 0 };
     var yday = Date.now() - DAY;
     L.forEach(function (x) {
-      a.sum += x.val;
-      if (x.rid) { var r = a.reg[x.rid] || (a.reg[x.rid] = { sum: 0, count: 0 }); r.sum += x.val; r.count++; }
-      x.cats.forEach(function (c) { var k = a.cat[c] || (a.cat[c] = { sum: 0, count: 0 }); k.sum += x.cs ? x.cs[c] || 0 : x.val; k.count++; });
+      var v = sval(x); a.sum += v; a.all += x.val; if (!x.zcp && !v) a.unsigned++;
+      if (x.rid) { var r = a.reg[x.rid] || (a.reg[x.rid] = { sum: 0, count: 0 }); r.sum += v; r.count++; }
+      x.cats.forEach(function (c) { var k = a.cat[c] || (a.cat[c] = { sum: 0, count: 0 }); k.sum += x.cs ? x.cs[c] || 0 : v; k.count++; });
       if (x.g === 'open') a.open++;
       if ((x.g === 'done' || x.g === 'review') && x.np > 0) { a.np += x.np; a.npN++; }
       if (x.np === 1 && x.st === 'complete') a.single.push(x);
@@ -600,7 +607,7 @@
     var r = range(), lo = isFinite(r[0]) ? r[0] : (L.length ? sod(Math.min.apply(null, L.map(function (x) { return x.pub; }))) : sod(Date.now())), hi = isFinite(r[1]) ? Math.min(r[1], sod(Date.now()) + DAY) : sod(Date.now()) + DAY;
     var days = Math.max(1, Math.round((hi - lo) / DAY)), step = days > 60 ? 7 : 1, n = Math.max(2, Math.ceil(days / step)), out = [];
     for (var i = 0; i < n; i++) out.push(0);
-    L.forEach(function (x) { var k = Math.floor((x.pub - lo) / DAY / step); if (k >= 0 && k < n) out[k] += x.val; });
+    L.forEach(function (x) { var k = Math.floor((x.pub - lo) / DAY / step); if (k >= 0 && k < n) out[k] += sval(x); });
     return out;
   }
 
@@ -924,22 +931,22 @@
     var since = VISIT.prevIds ? 'з минулого візиту' : 'за добу', fresh = VISIT.prevIds ? A.fresh : A.day;
     var h = topbar('Огляд') + (zOn() ? zcpBanner(L) : '') +
       '<section class="kpis">' +
-      '<div class="card kpi main rise"><div class="k">' + (zOn() ? 'Сума ЗЦП за цінами переможців · ' : 'Сума тендерів · ') + esc(periodName().toLowerCase()) + '</div><div class="v num" id="k0"></div><div id="sp0"></div></div>' +
+      '<div class="card kpi main rise"><div class="k">' + (zOn() ? 'Сума ЗЦП за цінами переможців · ' : 'Сума з підписаним договором · ') + esc(periodName().toLowerCase()) + '</div><div class="v num" id="k0"></div><div id="sp0"></div>' + (!zOn() && A.unsigned ? '<div class="d" title="Тендери без підписаного договору лишаються в кількості, списках і картках, але не додаються до сум огляду">ще <b>' + num(A.unsigned) + '</b> без договору — не в сумі</div>' : '') + '</div>' +
       '<div class="card kpi rise" style="animation-delay:.04s"><div class="k">Тендерів</div><div class="v num" id="k1"></div><div class="d"><b>+' + num(fresh) + '</b> ' + since + '</div></div>' +
       '<div class="card kpi rise" style="animation-delay:.08s"><div class="k">Приймають пропозиції</div><div class="v num" id="k2"></div><div class="d">' + (A.open ? 'подання ще відкрите' : 'відкритих немає') + '</div></div>' +
       '<div class="card kpi rise" style="animation-delay:.12s"><div class="k">Учасників на тендер</div><div class="v num" id="k3"></div><div class="d">' + (A.npN ? '<b>' + A.single.length + '</b> ' + plural(A.single.length, 'завершений', 'завершені', 'завершених') + ' з одним учасником' : 'пропозицій ще немає') + '</div></div></section>';
     if (!L.length) return h + '<div class="card nodata" style="height:320px">За цими умовами тендерів немає. Змініть період або приберіть фільтр.</div>';
     var MA = FL.cats.length ? agg(list({ cats: 1 })) : A, mcats = Object.keys(MA.cat).sort(function (a, b) { return MA.cat[b].sum - MA.cat[a].sum; });
     var total = mcats.reduce(function (s, c) { return s + MA.cat[c].sum; }, 0);
-    h += '<section class="card mix rise" style="animation-delay:.1s"><div class="hd"><h3>Категорії</h3><span>' + (FL.cats.length ? 'вибрано: ' + esc(FL.cats.map(function (k) { return CAT[k] ? CAT[k].name : k; }).join(', ')) + ' · повторний клік — усі' : 'сума тендерів, що містять категорію · клік фільтрує') + '</span>' + (FL.cats.length ? '<button class="allb" data-unpick="cats">✕ Усі категорії</button>' : '') + '</div><div class="mixbar' + (FL.cats.length ? ' has-sel' : '') + '">' +
+    h += '<section class="card mix rise" style="animation-delay:.1s"><div class="hd"><h3>Категорії</h3><span>' + (FL.cats.length ? 'вибрано: ' + esc(FL.cats.map(function (k) { return CAT[k] ? CAT[k].name : k; }).join(', ')) + ' · повторний клік — усі' : 'сума тендерів з договором, що містять категорію · клік фільтрує') + '</span>' + (FL.cats.length ? '<button class="allb" data-unpick="cats">✕ Усі категорії</button>' : '') + '</div><div class="mixbar' + (FL.cats.length ? ' has-sel' : '') + '">' +
       mcats.map(function (c) { return '<button class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '" style="--c:' + catColor(c) + ';flex-grow:' + (MA.cat[c].sum / total * 1000).toFixed(1) + '" data-cat1="' + c + '" data-tip="' + esc(CAT[c].name) + '|' + money(MA.cat[c].sum) + '|' + tn(MA.cat[c].count) + '"></button>'; }).join('') +
       '</div><div class="mixleg' + (FL.cats.length ? ' has-sel' : '') + '">' + mcats.map(function (c) { return '<button data-cat1="' + c + '" style="--c:' + catColor(c) + '" class="' + (FL.cats.indexOf(c) >= 0 ? 'on' : '') + '"><span class="dot" style="--c:' + catColor(c) + '"></span>' + esc(CAT[c].name) + ' <b>' + short(MA.cat[c].sum) + '</b></button>'; }).join('') + '</div></section>';
-    h += '<section class="grid"><div class="card ch rise" style="animation-delay:.14s"><h3>Регіони<span class="r">' + (FL.region ? 'клік по області — назад до всієї України' : 'клік по області фільтрує все') + '</span></h3><div class="hint">Насиченість кольору = сума тендерів</div><div class="mapw" id="map"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
+    h += '<section class="grid"><div class="card ch rise" style="animation-delay:.14s"><h3>Регіони<span class="r">' + (FL.region ? 'клік по області — назад до всієї України' : 'клік по області фільтрує все') + '</span></h3><div class="hint">Насиченість кольору = сума тендерів з підписаним договором</div><div class="mapw" id="map"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
       '<div class="card ch rise" style="animation-delay:.18s"><h3>Топ співпраць<span class="r">за сумами перемог</span></h3><div class="hint">Найбільші пари замовник → переможець у вибірці · клік по назві — досьє</div><div id="sankey" style="height:318px"></div></div></section>';
     h += '<section class="row2s">' + supCard(list({ sup: 1 })) +
       topCard(L) + '</section>';
-    h += '<section class="grid g2"><div class="card ch rise" style="animation-delay:.2s"><h3>Структура: категорія → найбільші замовники<span class="r">клік — фільтр · Shift+клік — досьє</span></h3><div class="hint">Площа = сума тендерів; кожен тендер — за основною категорією</div><div id="tree" style="height:300px"></div></div>' +
-      '<div class="card ch rise" style="animation-delay:.22s"><h3>Рух категорій за місяцями<span class="r seg"><button data-flow="0" class="' + (P.flowShare ? '' : 'on') + '">Суми</button><button data-flow="1" class="' + (P.flowShare ? 'on' : '') + '">Частки</button></span></h3><div class="hint">Останні 12 місяців · усі фільтри, крім періоду · кожен тендер — за основною категорією</div><div id="flow" style="height:300px"></div></div></section>';
+    h += '<section class="grid g2"><div class="card ch rise" style="animation-delay:.2s"><h3>Структура: категорія → найбільші замовники<span class="r">клік — фільтр · Shift+клік — досьє</span></h3><div class="hint">Площа = сума тендерів з підписаним договором; кожен тендер — за основною категорією</div><div id="tree" style="height:300px"></div></div>' +
+      '<div class="card ch rise" style="animation-delay:.22s"><h3>Рух категорій за місяцями<span class="r seg"><button data-flow="0" class="' + (P.flowShare ? '' : 'on') + '">Суми</button><button data-flow="1" class="' + (P.flowShare ? 'on' : '') + '">Частки</button></span></h3><div class="hint">Останні 12 місяців · сума з підписаним договором · усі фільтри, крім періоду · кожен тендер — за основною категорією</div><div id="flow" style="height:300px"></div></div></section>';
     return h;
   }
   // Постачальники-переможці: бульбашки + рейтинг найбільших
@@ -1333,7 +1340,7 @@
     var ranks = orgStats(all).sort(function (a, b) { return b.sum - a.sum; }), rank = ranks.findIndex(function (s) { return s.key === key; }) + 1;
     var wonSum = sups.reduce(function (s, x) { return s + x.sum; }, 0), sv = saving(S.wins);
     h += '<div class="dk">' +
-      kpi('Сума закупівель', short(A.sum) + ' ₴', tn(A.count)) +
+      kpi('Сума закупівель', short(A.all) + ' ₴', tn(A.count)) +
       kpi('Зараз приймають пропозиції', String(A.open), A.open ? short(L.filter(function (x) { return x.g === 'open'; }).reduce(function (s, x) { return s + x.val; }, 0)) + ' ₴' : 'відкритих немає') +
       kpi('Місце серед замовників', '#' + rank, 'за сумою, з ' + num(ranks.length)) +
       kpi('Учасників у середньому', A.npN ? A.avg.toFixed(1).replace('.', ',') : '—', S.done ? S.single + ' з ' + S.done + ' завершених — з одним учасником' : '') +
@@ -2355,7 +2362,7 @@
   // ---------- структура й рух категорій ----------
   // На цих двох графіках кожен тендер рахується один раз — за основною категорією (де найбільше його позицій)
   function mainAgg(L) {
-    var m = {}; L.forEach(function (x) { var c = m[x.main] || (m[x.main] = { id: x.main, sum: 0, n: 0 }); c.sum += x.val; c.n++; });
+    var m = {}; L.forEach(function (x) { var c = m[x.main] || (m[x.main] = { id: x.main, sum: 0, n: 0 }); c.sum += sval(x); c.n++; });
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.sum - a.sum; });
   }
   function monthsOf(L) {
@@ -2363,7 +2370,7 @@
     for (var i = 11; i >= 0; i--) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1); M.push({ y: d.getFullYear(), m: d.getMonth(), cats: {}, sum: 0, n: 0 }); }
     L.forEach(function (x) {
       var d = new Date(x.pub), k = (d.getFullYear() - M[0].y) * 12 + d.getMonth() - M[0].m; if (k < 0 || k > 11) return;
-      var m = M[k]; m.sum += x.val; m.n++; m.cats[x.main] = (m.cats[x.main] || 0) + x.val;
+      var m = M[k], v = sval(x); m.sum += v; m.n++; m.cats[x.main] = (m.cats[x.main] || 0) + v;
     });
     var first = 0; while (first < 9 && !M[first].n) first++;   // починаємо з першого місяця, за який є дані (щонайменше 3 місяці)
     return M.slice(first);
@@ -2415,7 +2422,7 @@
         showTip('<b>' + MON[m.m] + ' ' + m.y + '</b>' + (m.sum ? '<span>' + money(m.sum) + '</span><span class="m">' + tn(m.n) + '</span>' + keys.slice().reverse().filter(function (k) { return rows[i][k]; }).map(function (k) {
           var v = k === 'other' ? rest.reduce(function (s, c) { return s + (m.cats[c] || 0); }, 0) : m.cats[k];
           return '<span class="m"><span class="dot" style="--c:' + col(k) + '"></span> ' + esc(k === 'other' ? 'Інші категорії' : CAT[k].name) + ' · ' + short(v) + ' ₴ · ' + pct(v / m.sum) + '</span>';
-        }).join('') : '<span class="m">Тендерів немає</span>') + (opt.static ? '' : '<span class="h">Клік по смузі — лише ця категорія</span>'), ev);
+        }).join('') : '<span class="m">' + (m.n ? tn(m.n) + ', договорів ще немає' : 'Тендерів немає') + '</span>') + (opt.static ? '' : '<span class="h">Клік по смузі — лише ця категорія</span>'), ev);
       })
       .on('mouseleave', function () { vl.style('opacity', 0); hideTip(); })
       .on('click', function (ev) {   // клік крізь прозорий шар — по смузі під курсором
@@ -2428,7 +2435,8 @@
     opt = opt || {};
     if (!L.length) { host.innerHTML = '<div class="nodata">Тендерів немає</div>'; return; }
     var by = {}, total = 0;
-    L.forEach(function (x) { total += x.val; var c = by[x.main] || (by[x.main] = {}); var o = c[x.okey] || (c[x.okey] = { key: x.okey, name: x.org, value: 0, n: 0 }); o.value += x.val; o.n++; });
+    L.forEach(function (x) { var v = sval(x); if (!v) return; total += v; var c = by[x.main] || (by[x.main] = {}); var o = c[x.okey] || (c[x.okey] = { key: x.okey, name: x.org, value: 0, n: 0 }); o.value += v; o.n++; });
+    if (!total) { host.innerHTML = '<div class="nodata">Тендерів з підписаним договором немає</div>'; return; }
     var kids = Object.keys(by).map(function (c) {
       var orgs = Object.keys(by[c]).map(function (k) { return by[c][k]; }).sort(function (a, b) { return b.value - a.value; });
       var lim = opt.per || 7, top = orgs.slice(0, lim), rest = orgs.slice(lim);
@@ -2640,10 +2648,10 @@
     var big = L.slice().sort(function (a, b) { return b.val - a.val; }).slice(0, 30);
     var h = '<div class="rh"><div class="brand"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Медичні тендери ProZorro<small>Аналітичний звіт · Державні закупівлі</small></div></div><div class="rd">Сформовано<br><b>' + esc(new Date().toLocaleString('uk-UA', { dateStyle: 'long', timeStyle: 'short' })) + '</b></div></div>' +
       '<div class="rf">' + filterText().map(esc).join(' · ') + '</div>' +
-      '<div class="rk">' + [['Сума тендерів', short(A.sum) + ' ₴'], ['Тендерів', num(A.count)], ['Приймають пропозиції', num(A.open)], ['Учасників на тендер', A.npN ? A.avg.toFixed(1).replace('.', ',') : '—'], ['Сума перемог', wonSum ? short(wonSum) + ' ₴' : '—'], ['Зниження ціни', sv == null ? '—' : savingTxt(sv)]].map(function (k) { return '<div><span>' + k[0] + '</span><b class="num">' + k[1] + '</b></div>'; }).join('') + '</div>' +
-      '<section class="rs"><h2>Категорії</h2><p class="rn">Сума тендерів, що містять категорію (тендер може містити кілька категорій)</p>' +
+      '<div class="rk">' + [['Сума з договором', short(A.sum) + ' ₴'], ['Тендерів', num(A.count)], ['Приймають пропозиції', num(A.open)], ['Учасників на тендер', A.npN ? A.avg.toFixed(1).replace('.', ',') : '—'], ['Сума перемог', wonSum ? short(wonSum) + ' ₴' : '—'], ['Зниження ціни', sv == null ? '—' : savingTxt(sv)]].map(function (k) { return '<div><span>' + k[0] + '</span><b class="num">' + k[1] + '</b></div>'; }).join('') + '</div>' +
+      '<section class="rs"><h2>Категорії</h2><p class="rn">Сума тендерів з підписаним договором, що містять категорію (тендер може містити кілька категорій)</p>' +
       rbars(cats.map(function (c) { return { name: c.name, c: catColor(c.id), v: A.cat[c.id].sum, txt: money(A.cat[c.id].sum), sub: tn(A.cat[c.id].count) }; }), cats.length ? A.cat[cats[0].id].sum : 1) + '</section>' +
-      '<section class="rs"><h2>Структура: категорія → найбільші замовники</h2><p class="rn">Площа = сума тендерів; кожен тендер — за основною категорією</p><div id="rtm"></div></section>' +
+      '<section class="rs"><h2>Структура: категорія → найбільші замовники</h2><p class="rn">Площа = сума тендерів з підписаним договором; кожен тендер — за основною категорією</p><div id="rtm"></div></section>' +
       '<section class="rs"><h2>Рух категорій за місяцями</h2><p class="rn">Останні 12 місяців, усі фільтри, крім періоду; кожен тендер — за основною категорією</p><div id="rfl"></div></section>' +
       '<section class="rs r2"><div><h2>Регіони</h2><div id="rmap"></div></div><div><h2>&nbsp;</h2>' + rbars(regs.map(function (k) { return { name: (k === 'crimea' ? 'АР Крим' : REG_NAME[k]).replace(' обл.', ''), v: A.reg[k].sum, txt: short(A.reg[k].sum) + ' ₴', sub: A.reg[k].count }; }), regs.length ? A.reg[regs[0]].sum : 1) + '</div></section>' +
       '<section class="rs r2"><div><h2>Найбільші замовники</h2>' + rbars(orgs.map(function (o) { return { name: cut(orgShort(o.name), 46), v: o.sum, txt: short(o.sum) + ' ₴', sub: o.count }; }), orgs.length ? orgs[0].sum : 1, 'Сума тендерів · кількість') + '</div>' +
@@ -2676,7 +2684,7 @@
     var r = range(), when = FL.period !== 'all' && isFinite(r[0]) ? dfull(r[0]) + ' – ' + dfull(Math.min(r[1], Date.now()) - 1) : L.length ? 'Усі тендери в базі: ' + dfull(d3.min(L, function (x) { return x.pub; })) + ' – ' + dfull(d3.max(L, function (x) { return x.pub; })) : 'Усі тендери в базі';
     var sub = filterText().slice(1).filter(function (s) { return !/: (усі|уся Україна|від 30 тис\. ₴)$/.test(s); });
     S.push({ k: 'Медичні тендери ProZorro', t: periodName(), lead: esc(when) + (sub.length ? ' · ' + esc(sub.join(' · ')) : ''), cls: 'cover',
-      body: '<div class="pks">' + bigN('Сума тендерів', short(A.sum) + ' ₴') + bigN('Тендерів', num(A.count)) + bigN('Приймають пропозиції', num(A.open)) + bigN('Учасників на тендер', A.npN ? A.avg.toFixed(1).replace('.', ',') : '—') + '</div>' +
+      body: '<div class="pks">' + bigN('Сума з договором', short(A.sum) + ' ₴') + bigN('Тендерів', num(A.count)) + bigN('Приймають пропозиції', num(A.open)) + bigN('Учасників на тендер', A.npN ? A.avg.toFixed(1).replace('.', ',') : '—') + '</div>' +
         '<div class="pmix">' + MA.map(function (c) { return '<i style="flex-grow:' + (c.sum / (A.sum || 1) * 1000).toFixed(1) + ';background:' + catColor(c.id) + '"></i>'; }).join('') + '</div>' +
         '<div class="pleg">' + MA.slice(0, 8).map(function (c) { return '<span><span class="dot" style="--c:' + catColor(c.id) + '"></span>' + esc(CAT[c.id].name) + ' <b>' + pct(c.sum / A.sum) + '</b></span>'; }).join('') + '</div>' });
     if (!L.length) return S;
