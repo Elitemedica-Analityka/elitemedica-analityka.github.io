@@ -1259,3 +1259,14 @@ button.pjflt:hover{color:var(--v-proj);border-color:var(--v-proj)} button.pjflt.
 .pjpr>b{display:flex;flex-direction:column;align-items:flex-end;text-align:right} .pjpr>b small{font-size:11px;font-weight:500;color:#B54708}
 .pjpr .bar i+i{margin-left:0}
 .plbr .bar.pj2{gap:0}
+.grid.pjtop{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px;align-items:stretch;margin-bottom:12px}
+@media (max-width:1250px){.grid.pjtop{grid-template-columns:1fr}}
+.pjtop .pjc.pjpres{margin-top:0}
+.pjtop .pjpres .pjmini .pjps{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px} .pjtop .pjpres .pjmini .pjps span{font-size:11px;line-height:1.25}
+.pjtop .pjpres .pjmini .pjps>div{padding:5px 10px} .pjtop .pjpres .pjmini .pjps b{font-size:16px}
+.pjtop .pjpres .pjmini .pjmx th.b{width:54px} .pjtop .pjpres .pjmini .pjmx td.pjx,.pjtop .pjpres .pjmini .pjmx td.pjx0{min-width:0;height:26px} .pjtop .pjpres .pjmini .pjmx td.pjx i{height:26px}
+.pjtop .pjpres .pjmini .pjmx th.n,.pjtop .pjpres .pjmini .pjmx th.n:last-child{width:78px}
+.pjtop .pjreg{display:flex;flex-direction:column} .pjtop .pjreg .mapw{flex:1}
+.pjtop .pjreg .mapw{display:flex;flex-direction:column;justify-content:center}
+.pj3c .pjyr button{grid-template-columns:44px minmax(40px,1fr) 78px 96px;gap:8px}
+.pj3c .pjmini .pltbl th:nth-child(5),.pj3c .pjmini .pltbl td:nth-child(5){display:none}
