@@ -3287,7 +3287,6 @@
     var BG = pjBgRows(A), bgAct = BG.filter(function (b) { return b.s === 'act' || b.s === 'soon'; }), bgSoon = BG.filter(function (b) { return b.s === 'soon'; });
     var kc = function (k, main) { return '<div class="card kpi rise pjl' + (main ? ' main pjacc' : '') + (PJ.blk === k ? ' on' : '') + '" data-pjl="' + k + '" title="Клік — показати на всій сторінці лише ці проєкти">'; };
     var P = plural;
-    var TOPI = h.length;   // сюди нагору — регіони й присутність у клініках
     // ---- KPI (клік — фільтр усієї сторінки)
     h += '<section class="kpis pjk">' +
       kc('work', 1) + '<div class="k">На пропрацюванні</div><div class="v num">' + num(W.length) + '</div><div class="d">' + short(pjSum(W)) + ' ₴ за КП · ' + num(W.filter(function (r) { return r.wip; }).length) + ' з позначкою «на пропрацюванні»</div></div>' +
@@ -3301,6 +3300,7 @@
         var L = RS.filter(function (r) { return r.sg === s[0]; }), v = pjSum(L); if (!L.length) return '';
         return '<button data-pjs="' + s[0] + '" class="' + (PJ.stage === s[0] ? 'on' : PJ.stage ? 'dim' : '') + '" style="--c:' + s[2] + ';flex:' + Math.max(0.04, v / tot).toFixed(3) + '" title="' + esc(s[1]) + ': ' + num(L.length) + ' · ' + money(v) + '"><b>' + esc(s[1]) + '</b><span>' + num(L.length) + ' · ' + short(v) + ' ₴</span></button>';
       }).join('') + '</div></section>';
+    var TOPI = h.length;   // одразу під картками й етапами — регіони, присутність, бренди, пропрацювання
     if (PJ.kind === 'partner') h += pjPartners(R, A);
     // ---- менеджери (лише у вікні — кнопка «Менеджери» біля фільтрів)
     var M = {}, mo = function (k) { return M[k] || (M[k] = { n: 0, w: 0, ws: 0, ww: 0, l: 0, debt: 0, to: 0 }); };
@@ -3370,7 +3370,7 @@
       pjBox({ title: 'Вид процедури', right: '<span title="ВТ — відкриті торги, ЗПП — запит пропозицій, ПД — прямий договір">ВТ · ЗПП · ПД</span>', mini: thd + tk.slice(0, 4).map(trow).join('') + '</tbody></table></div>', more: tk.length > 4 ? 'Усі ' + tk.length : '', full: thd + tk.map(trow).join('') + '</tbody></table></div>' }) +
       '<div class="card ch rise"><h3>Роки<span class="r">з урахуванням фільтрів</span></h3><div class="hint">Сума виграних і реалізованих · конверсія завершених</div><div class="pjyr">' +
       yk.map(function (y) { var cv = pjConv(YR[y]); return '<button data-pjy="' + y + '" class="' + (PJ.y === y ? 'on' : '') + '"><span class="n">' + y + '</span><span class="b"><i style="width:' + Math.max(1, cv.ws / ymx * 100).toFixed(1) + '%"></i></span><b class="num">' + short(cv.ws) + ' ₴</b><span class="faint num">' + num(YR[y].length) + ' пр. · ' + (cv.p == null ? '—' : pct(cv.p)) + '</span></button>'; }).join('') + '</div></div></section>';
-    h = h.slice(0, TOPI) + '<section class="grid pjtop">' + regH + pjPres(A) + '</section><section class="grid pjtop pjrow2">' + brH + wH + '</section>' + h.slice(TOPI);
+    h = h.slice(0, TOPI) + '<section class="grid pjtop" style="margin-top:12px">' + regH + pjPres(A) + '</section><section class="grid pjtop pjrow2">' + brH + wH + '</section>' + h.slice(TOPI);
     h += '<p class="method">Дані — аркуші «Проекти прямі» і «Проекти партнерські» з таблиці проєктів (копії й архіви не беруться). Кожен блок на сторінці показано коротко; кнопка ↗ у заголовку відкриває його повністю у вікні, «фільтр» — лишає на сторінці лише його проєкти. <b>Пропрацювання</b> — статуси 1–3 (запланований, розробка ТЗ, бронь, МТВ, очікування запуску), а також підготовка, кваліфікація, наша участь і «в розвиток»; у поточному році показуються й такі проєкти з минулих років — їм варто оновити статус. <b>Реалізовано</b> — повністю відвантажено або через партнера; <b>втрачено</b> — відмінено або тендер не відбувся. <b>Сума</b> — акцептована вартість для виграних, інакше сума КП. <b>Конверсія</b> — виграні серед завершених. <b>Гроші, які мають зайти</b> — актуально: «не оплачено» = відвантажено мінус оплачено, «ще відвантажити» = «Довантажити» у виграних' + (PJ.np.length ? '; роки без позначених оплат (' + esc(PJ.np.map(function (k) { var p = k.split('|'); return (p[0] === 'direct' ? 'прямі ' : 'партнерські ') + p[1]; }).join(', ')) + ') боргом не вважаються' : '') + '. <b>БГ</b> — колонка «БГ»; гарантія діє до «Подовження договору ДО» або «Договір діє ДО». <b>Присутність у клініках</b> — усі роки: клініка × бренд. <b>Партнери</b> (вкладка «Партнерські») — колонка «Партнер»; де вона порожня (переважно до 2025 року), береться перший «Учасник»; назви зводяться без форми власності (ТОВ, ФОП, ПП). Дані доступні лише адміністраторам.</p>';
     return h;
   }
