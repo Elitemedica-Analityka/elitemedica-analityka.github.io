@@ -1282,3 +1282,5 @@ button.pjchip.old{background:var(--warn-bg);color:#B54708} button.pjchip.old.on{
 .pjscroll{max-height:640px;overflow:auto;border-top:1px solid var(--line)} .pjscroll thead th{position:sticky;top:0;z-index:1}
 .pjban{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-2px 0 12px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--v-proj) 14%,transparent);border:1px solid color-mix(in srgb,var(--v-proj) 45%,transparent);font-size:13px}
 .pjban .f{margin-left:auto;color:var(--ink);font-weight:600}
+button.pjsrt{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;color:inherit;font-weight:inherit}
+button.pjsrt i{font-style:normal;font-size:10px;opacity:.45} button.pjsrt:hover{color:var(--ink)} button.pjsrt.on{color:var(--v-proj)} button.pjsrt.on i{opacity:1}

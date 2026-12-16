@@ -3106,7 +3106,7 @@
   }
 
   // ---------- Проєкти (таблиця тендерних проєктів; лише адміністратори; дані лише в пам'яті сторінки) ----------
-  var PJ = { st: '', sh: [], R: [], err: '', busy: false, t: 0, y: '', kind: '', mgr: '', reg: '', brand: '', stage: '', q: '', type: '', pt: '', blk: '', cl: '', wst: '', open: '', all: false, ex: {}, np: [] };
+  var PJ = { st: '', sh: [], R: [], err: '', busy: false, t: 0, y: '', kind: '', mgr: '', reg: '', brand: '', stage: '', q: '', type: '', pt: '', blk: '', cl: '', wst: '', wsort: { k: '', d: 1 }, open: '', all: false, ex: {}, np: [] };
   var PJ_ST = [['work', 'Пропрацювання', '#E08A1E'], ['bid', 'Підготовка й торги', '#7A5AF8'], ['ship', 'Виграно — вантажити', '#2E90FA'], ['done', 'Реалізовано', '#2E9E6B'], ['move', 'Перенесено', '#98A2B3'], ['lost', 'Втрачено / скасовано', '#D92D20']];
   var PJ_SN = {}; PJ_ST.forEach(function (s) { PJ_SN[s[0]] = s; });
   function pjStage(s) {
@@ -3263,7 +3263,8 @@
   }
   function pjTable(L, cols, lim, head) {
     if (!L.length) return '';
-    return '<div class="pjtw"><table class="pltbl pjt">' + (head === false ? '' : '<thead><tr>' + cols.map(function (c) { return '<th' + (/n/.test(c[2]) ? ' style="text-align:right"' : '') + '>' + c[0] + '</th>'; }).join('') + '</tr></thead>') +
+    return '<div class="pjtw"><table class="pltbl pjt">' + (head === false ? '' : '<thead><tr>' + cols.map(function (c) { var on = c[3] && PJ.wsort.k === c[3];
+        return '<th' + (/n/.test(c[2]) ? ' style="text-align:right"' : '') + '>' + (c[3] ? '<button class="pjsrt' + (on ? ' on' : '') + '" data-pjsort="' + c[3] + '" title="Упорядкувати">' + c[0] + '<i>' + (on ? (PJ.wsort.d > 0 ? '▲' : '▼') : '↕') + '</i></button>' : c[0]) + '</th>'; }).join('') + '</tr></thead>') +
       '<tbody>' + pjRowsHtml(L, cols, lim) + '</tbody></table></div>';
   }
   function pjNone(t) { return '<div class="nodata" style="height:80px">' + t + '</div>'; }
@@ -3317,17 +3318,23 @@
     var stale = W.filter(function (r) { return r.dl && r.dl < now; }).length, oldW = W.filter(function (r) { return r.y && r.y < CY; }).length;
     var stN = function (r) { return r.st.replace(/^\d+(\.\d+)?\.?\s*/, ''); };
     var cl0 = function (r) { return '<b>' + esc(cut(orgShort(r.cl), 70)) + '</b><span class="sm">' + esc((r.reg || r.reg0).replace(' обл.', '')) + '</span>' + (r.wip ? '<span class="pjtag">на пропрацюванні</span>' : '') + (r.y && r.y < CY ? '<span class="pjtag old">з ' + esc(r.y) + ' р. — оновіть статус</span>' : ''); };
-    var cW = [['№', function (r) { return '<b>' + esc(r.id) + '</b><br><small class="faint">' + (r.kind === 'direct' ? 'прямий' : 'партнер.') + (r.type ? ' · ' + esc(r.type) : '') + '</small>'; }, 'sm'],
-      ['Клієнт', cl0, 'w'], ['Менеджер', function (r) { return esc(r.mgr); }, 'sm'], ['Товар', function (r) { return esc(cut(r.br, 30)); }, 'sm'],
-      ['Статус', function (r) { return esc(cut(stN(r), 34)); }, 'sm'],
-      ['Сума КП', function (r) { return r.kp ? '<b>' + short(r.kp) + ' ₴</b>' : '<span class="late">немає КП</span>'; }, 'n num'],
+    var cW = [['№', function (r) { return '<b>' + esc(r.id) + '</b><br><small class="faint">' + (r.kind === 'direct' ? 'прямий' : 'партнер.') + (r.type ? ' · ' + esc(r.type) : '') + '</small>'; }, 'sm', 'id'],
+      ['Клієнт', cl0, 'w', 'cl'], ['Менеджер', function (r) { return esc(r.mgr); }, 'sm', 'mgr'], ['Товар', function (r) { return esc(cut(r.br, 30)); }, 'sm', 'br'],
+      ['Статус', function (r) { return esc(cut(stN(r), 34)); }, 'sm', 'st'],
+      ['Сума КП', function (r) { return r.kp ? '<b>' + short(r.kp) + ' ₴</b>' : '<span class="late">немає КП</span>'; }, 'n num', 'kp'],
       ['Строк подання', function (r) { return r.dl ? pjWhen(r.dl, 'строк минув') + (r.dl < now ? '<br><small class="late">оновіть статус</small>' : '') : '<span class="faint">не вказано</span>'; }, 'sm num'],
       ['Коментар', function (r) { return '<span class="sm" title="' + esc(r.note) + '">' + esc(cut(r.note, 90)) + '</span>'; }, '']];
-    var cWm = [cW[1], cW[2], cW[4], cW[5], ['Строк', cW[6][1], cW[6][2]]];
+    cW[6][3] = 'dl';
+    var cWm = [cW[1], cW[2], cW[4], cW[5], ['Строк', cW[6][1], cW[6][2], 'dl']];
     var SG = {}; W.forEach(function (r) { var k = stN(r) || r.st; SG[k] = (SG[k] || 0) + 1; });
     if (PJ.wst && PJ.wst !== '__old' && !SG[PJ.wst]) PJ.wst = '';
     var wF = function (r) { return !PJ.wst || (PJ.wst === '__old' ? r.y && r.y < CY : (stN(r) || r.st) === PJ.wst); };
     var WlF = Wl.filter(wF);
+    if (PJ.wsort.k) {   // сортування клікам по заголовку: №, клієнт, менеджер, товар, статус, сума, строк
+      var SK = { id: function (r) { return (+r.y || 0) * 1e5 + (parseInt(r.id, 10) || 0); }, kp: function (r) { return r.kp || 0; }, dl: function (r) { return r.dl || 9e15; },
+        cl: function (r) { return orgShort(r.cl).toLowerCase(); }, mgr: function (r) { return r.mgr.toLowerCase(); }, br: function (r) { return r.br.toLowerCase(); }, st: function (r) { return stN(r).toLowerCase(); } }[PJ.wsort.k];
+      if (SK) WlF = WlF.slice().sort(function (a, b) { var x = SK(a), y = SK(b); return (x < y ? -1 : x > y ? 1 : 0) * PJ.wsort.d; });
+    }
     var chip = function (k, t, n, cls) { return '<button class="pjchip' + (cls ? ' ' + cls : '') + (PJ.wst === k ? ' on' : '') + '" data-pjws="' + esc(k) + '" title="Показати в цьому блоці лише ці проєкти">' + esc(cut(t, 40)) + ' <b>' + n + '</b></button>'; };
     var sgc = chip('', 'Усі', W.length, 'all') + Object.keys(SG).sort(function (a, b) { return SG[b] - SG[a]; }).map(function (k) { return chip(k, k, SG[k]); }).join('') + (oldW ? chip('__old', 'з минулих років', oldW, 'old') : '');
     var wH = pjBox({ cls: 'pjw', blk: 'work', title: 'Пропрацювання',
@@ -3853,7 +3860,7 @@
       else if (md.onote) openNoteTarget(md.onote);
       return;
     }
-    var pjb = e.target.closest('[data-pjy],[data-pjk],[data-pjx],[data-pjs],[data-pjm],[data-pjb],[data-pjo],[data-pja],[data-pjr],[data-pje],[data-pjl],[data-pjc],[data-pjp],[data-pjws]');
+    var pjb = e.target.closest('[data-pjy],[data-pjk],[data-pjx],[data-pjs],[data-pjm],[data-pjb],[data-pjo],[data-pja],[data-pjr],[data-pje],[data-pjl],[data-pjc],[data-pjp],[data-pjws],[data-pjsort]');
     if (pjb && !e.target.closest('a[href]')) {
       var jd = pjb.dataset;
       if (jd.pjy) PJ.y = jd.pjy;
@@ -3861,6 +3868,7 @@
       else if (jd.pjx === 'all') ['mgr', 'reg', 'brand', 'stage', 'type', 'pt', 'blk', 'q', 'cl'].forEach(function (k) { PJ[k] = ''; });
       else if (jd.pjx) PJ[jd.pjx] = '';
       else if (jd.pjl) PJ.blk = PJ.blk === jd.pjl ? '' : jd.pjl;
+      else if (jd.pjsort) { var sk0 = jd.pjsort; PJ.wsort = PJ.wsort.k === sk0 ? (PJ.wsort.d === (sk0 === 'kp' ? -1 : 1) ? { k: sk0, d: -PJ.wsort.d } : { k: '', d: 1 }) : { k: sk0, d: sk0 === 'kp' ? -1 : 1 }; }
       else if (jd.pjws != null) PJ.wst = PJ.wst === jd.pjws ? '' : jd.pjws;
       else if (jd.pjp != null) { PJ.pt = PJ.pt === jd.pjp ? '' : jd.pjp; if (CBIG) closeCBig(); }
       else if (jd.pjc != null) { if (jd.pjcb) { var tog = PJ.cl === jd.pjc && PJ.brand === jd.pjcb; PJ.cl = tog ? '' : jd.pjc; PJ.brand = tog ? '' : jd.pjcb; } else PJ.cl = PJ.cl === jd.pjc ? '' : jd.pjc; if (CBIG) closeCBig(); }
