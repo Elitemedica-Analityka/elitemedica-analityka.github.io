@@ -418,6 +418,8 @@
   }
   function admWhen(t) { if (!t) return '—'; var d = new Date(t); return d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); }
   function admName(u) { return u.name || mgrName(u.email) !== u.email && mgrName(u.email) || ''; }
+  // «Відхилити» в списку спроб без доступу: пам'ятаємо кількість спроб; нова спроба знову показує людину
+  function admDenied(u) { return !u.allowed && u.denied > ((P.admHide || {})[u.email] || 0); }
   function adminView() {
     var h = '<div class="bar"><h1>Адмін</h1><span class="faint" style="font-size:12.5px">Хто користується сайтом. Цю вкладку бачать лише адміністратори.</span><span class="grow"></span>' +
       (TEAM.admin && F.S.url ? '<button class="f" data-act="invite" title="Посилання для версії на комп’ютері: адреса скрипта підставляється сама. Надішліть його співробітнику, якому дали доступ">Посилання: комп’ютер</button>' +
@@ -428,7 +430,7 @@
     if (ADM.st !== 'ok') { admPull(); return h + '<section class="card mb"><p class="empty">' + (ADM.err ? esc(ADM.err) : 'Завантажую список користувачів…') + '</p></section>'; }
     var now = Date.now(), t0 = sod(now), U = ADM.users, J = ADM.journal;
     var act = function (d) { return U.filter(function (u) { return u.allowed && u.last >= d; }).length; };
-    var allowed = U.filter(function (u) { return u.allowed; }), denied = U.filter(function (u) { return !u.allowed && u.denied > 0; });
+    var allowed = U.filter(function (u) { return u.allowed; }), denied = U.filter(admDenied);
     var never = allowed.filter(function (u) { return !u.last; }).length;
     // активність по днях: скільки різних людей заходило
     var days = []; for (var i = 29; i >= 0; i--) days.push({ t: t0 - i * DAY, who: {} });
@@ -461,11 +463,11 @@
       '<form class="adadd" data-adm-form><input id="admmail" type="email" placeholder="пошта@приклад.com або @домен.ua" autocomplete="off" aria-label="Пошта для доступу"><button class="f on" type="submit"' + (ADM.busy ? ' disabled' : '') + '>Надати доступ</button></form></div>' +
       '<div style="overflow:auto"><table class="adtbl">' + th + '<tbody>' + allowed.map(row).join('') + '</tbody></table></div>' +
       '<p class="note">Візит — це вхід або повернення на сайт після перерви понад 30 хвилин. Доступ через домен (наприклад, @firma.ua) прибирається лише в налаштуваннях скрипта.</p></section>';
-    if (denied.length) h += '<section class="card mb rise" style="animation-delay:.1s"><div class="mb-h"><h2>Намагались увійти без доступу<span>' + denied.length + '</span></h2><span class="faint sm">якщо це ваш співробітник — натисніть «Дозволити»</span></div>' +
+    if (denied.length) h += '<section class="card mb rise" style="animation-delay:.1s"><div class="mb-h"><h2>Намагались увійти без доступу<span>' + denied.length + '</span></h2><span class="faint sm">якщо це ваш співробітник — «Дозволити», якщо ні — «Відхилити»</span></div>' +
       '<div style="overflow:auto"><table class="adtbl"><thead><tr><th>Пошта</th><th>Остання спроба</th><th>Спроб</th><th></th></tr></thead><tbody>' +
       denied.sort(function (a, b) { return (b.first || 0) - (a.first || 0); }).map(function (u) {
         var lj = J.filter(function (j) { return j.email === u.email; })[0];
-        return '<tr><td><b>' + esc(u.email) + '</b></td><td>' + esc(lj ? admWhen(lj.at) : u.first ? dfull(u.first) : '—') + '</td><td class="num">' + u.denied + '</td><td class="r"><button class="f sm on" data-adm-on="' + esc(u.email) + '">Дозволити</button></td></tr>';
+        return '<tr><td><b>' + esc(u.email) + '</b></td><td>' + esc(lj ? admWhen(lj.at) : u.first ? dfull(u.first) : '—') + '</td><td class="num">' + u.denied + '</td><td class="r"><button class="f sm on" data-adm-on="' + esc(u.email) + '">Дозволити</button> <button class="f sm" data-adm-hide="' + esc(u.email) + '" title="Не давати доступ і прибрати зі списку. Якщо людина спробує увійти знову, вона з’явиться тут ще раз">Відхилити</button></td></tr>';
       }).join('') + '</tbody></table></div></section>';
     // журнал
     var JL = sel ? J.filter(function (j) { return j.email === sel; }) : J, names = {};
@@ -810,7 +812,7 @@
       (catOpen ? '<div class="navsub">' + cat.map(function (n) { return navBtn(n, 1); }).join('') + '</div>' : '') +
       [['em', 'Контрагенти', ICON.em, P.my.length], ['comp', 'Конкуренти', ICON.comp], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['fc', 'Прогноз', ICON.fc], ['price', 'Ціни', ICON.price],
         ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : '']]
-      .concat(TEAM.admin ? [['admin', 'Адмін', ICON.adm, ADM.st === 'ok' && ADM.users.some(function (u) { return !u.allowed && u.denied > 0; }) ? '<b class="nb">!</b>' : '']] : [])
+      .concat(TEAM.admin ? [['admin', 'Адмін', ICON.adm, ADM.st === 'ok' && ADM.users.some(admDenied) ? '<b class="nb">!</b>' : '']] : [])
       .map(function (n) { return navBtn(n); }).join('');
     var sets = P.sets.length ? P.sets.map(function (s, i) {
       var c = s.f.cats && s.f.cats.length === 1 ? catColor(s.f.cats[0]) : 'var(--accent)';
@@ -3060,10 +3062,11 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('a[href]')) return;
     if (PAL) { var pi = e.target.closest('[data-pi]'); if (pi) return palRun(+pi.dataset.pi); if (e.target.closest('[data-palx]')) return closePal(); if (e.target.closest('.pal')) return; }
-    var ad = e.target.closest('[data-adm-u],[data-adm-on],[data-adm-off]');
+    var ad = e.target.closest('[data-adm-u],[data-adm-on],[data-adm-off],[data-adm-hide]');
     if (ad) {
       var add = ad.dataset;
       if (add.admU != null) { UI.admU = UI.admU === add.admU ? '' : add.admU; render(); }
+      else if (add.admHide) { var hu = ADM.users.filter(function (u) { return u.email === add.admHide; })[0]; P.admHide = P.admHide || {}; P.admHide[add.admHide] = hu ? hu.denied : 1; saveP(); render(); toast('Відхилено. Якщо ' + add.admHide + ' спробує увійти знову, з’явиться тут ще раз'); }
       else if (add.admOn) admAccess(add.admOn, true);
       else if (add.admOff && confirm('Прибрати доступ для ' + add.admOff + '? Людина не зможе відкрити сайт, доки ви не дозволите знову.')) admAccess(add.admOff, false);
       return;
