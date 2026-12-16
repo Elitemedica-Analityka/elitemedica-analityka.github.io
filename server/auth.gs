@@ -175,6 +175,8 @@ function teamSheet_(name, head) {
   if (sh.getLastRow() === 0) { sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); sh.setFrozenRows(1); }
   return sh;
 }
+// Текст із запиту в клітинку — завжди як текст: рядок, що починається з = + - @, таблиця інакше виконала б як формулу
+function cellText_(v) { v = String(v == null ? '' : v); return /^[=+\-@\t\r]/.test(v) ? "'" + v : v; }
 function teamRows_(sh, n) { var last = sh.getLastRow(); return last < 2 ? [] : sh.getRange(2, 1, last - 1, n).getValues(); }
 // Ключ замовника на сайті: «e:<ЄДРПОУ>» (або «n:<назва>», якщо коду немає). У таблиці — просто код, щоб було зручно читати.
 function teamKeyOut_(k) { return /^e:\d+$/.test(k) ? k.slice(2) : k; }
@@ -204,7 +206,7 @@ function teamSave_(who, body) {
     for (var i = 0; i < rows.length; i++) if (teamKeyIn_(rows[i][0]) === k) { at = i + 2; break; }
     if (!m) { if (at > 0) sh.deleteRow(at); }
     else {
-      var row = [kv, String(body.name || '').slice(0, 300), m, man.name, new Date(), who && who.email || ''];
+      var row = [kv, cellText_(String(body.name || '').slice(0, 300)), m, cellText_(man.name), new Date(), who && who.email || ''];
       var r = at > 0 ? at : sh.getLastRow() + 1;
       sh.getRange(r, 1).setNumberFormat('@');                       // код як текст: нулі на початку не губляться
       sh.getRange(r, 1, 1, 6).setValues([row]);
