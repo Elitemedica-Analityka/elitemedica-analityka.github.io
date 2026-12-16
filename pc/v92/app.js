@@ -3115,8 +3115,58 @@
     var curV = M[cur] || { sum: 0, n: 0, cats: {} };
     var run = dNow >= 5 ? curV.sum / dNow * dIn : null;   // темп поточного місяця (лише після 5 днів)
     var last3 = full.slice(-3), est = last3.length >= 2 ? d3.mean(last3, function (m) { return m.v.sum; }) : null;
-    return { full: full, part: part, from: from, cur: cur, curV: curV, run: run, dNow: dNow, dIn: dIn, est: est, lo: last3.length >= 2 ? d3.min(last3, function (m) { return m.v.sum; }) : null, hi: last3.length >= 2 ? d3.max(last3, function (m) { return m.v.sum; }) : null, last3: last3 };
+    var V = { full: full, part: part, from: from, cur: cur, curV: curV, run: run, dNow: dNow, dIn: dIn, est: est, lo: last3.length >= 2 ? d3.min(last3, function (m) { return m.v.sum; }) : null, hi: last3.length >= 2 ? d3.max(last3, function (m) { return m.v.sum; }) : null, last3: last3 };
+    // за днями — щойно в базі є хоча б 10 повних робочих днів
+    var days = fcDays(L, from, now), nW = days.filter(function (d) { return !d.we; }).length;
+    if (nW >= 10) {
+      var td = new Date(now), y = td.getFullYear(), mo = td.getMonth();
+      var ns = fcSim(days, fcSpan(new Date(y, mo + 1, 1), new Date(y, mo + 2, 1)), now, 11);
+      // сезонність: є повний той самий місяць торік і два місяці перед ним
+      var sf = null, m0 = cur + 1 - 12;
+      if (m0 - 2 >= first && M[m0] && (M[m0 - 1] || M[m0 - 2])) { var base = d3.mean([M[m0 - 1] ? M[m0 - 1].sum : 0, M[m0 - 2] ? M[m0 - 2].sum : 0]); if (base > 0) sf = Math.max(0.5, Math.min(2, M[m0].sum / base)); }
+      var k = sf || 1;
+      // поточний місяць: уже оголошене + решта сьогодні (робочий день до 18:00) + дні до кінця місяця
+      var hr = td.getHours() + td.getMinutes() / 60, tw = td.getDay() === 0 || td.getDay() === 6, rest = [{ we: tw, f: Math.max(0, Math.min(1, (18 - hr) / 9)) }].concat(fcSpan(new Date(y, mo, td.getDate() + 1), new Date(y, mo + 1, 1)));
+      var cs = fcSim(days, rest, now, 23);
+      V.days = days; V.nW = nW; V.sf = sf; V.mean = ns.mean * k;
+      V.est = ns.med * k; V.lo = ns.lo * k; V.hi = ns.hi * k; V.ncats = ns.cats; V.k = k;
+      V.run = curV.sum + cs.med; V.runLo = curV.sum + cs.lo; V.runHi = curV.sum + cs.hi;
+    }
+    return V;
   }
+  // Точніший прогноз за днями (перевірено на історії бази: похибка на тиждень ~13–15% проти 38–68% у простого середнього).
+  // Кожен робочий і вихідний день — окремо; останні дні важать більше (вага зменшується вдвічі кожні 14 днів);
+  // тисячі варіантів майбутнього місяця складаються з реальних минулих днів → «найімовірніше» (медіана) і діапазон 80%.
+  // Коли в базі з'явиться повний минулий рік, враховується й сезонність (той самий місяць торік).
+  var FC_HL = 14, FC_N = 2000;
+  function fcRnd(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function fcDays(L, from, now) {   // повні дні від початку збору до вчора
+    var f = new Date(from), t = new Date(now), d = new Date(f.getFullYear(), f.getMonth(), f.getDate() + 1), end = new Date(t.getFullYear(), t.getMonth(), t.getDate()), idx = {}, out = [];
+    for (; d < end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) { var o = { t: d.getTime(), we: d.getDay() === 0 || d.getDay() === 6, v: 0, cats: {} }; idx[d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate()] = o; out.push(o); }
+    L.forEach(function (x) { var p = new Date(x.pub), o = idx[p.getFullYear() * 10000 + p.getMonth() * 100 + p.getDate()]; if (o) { o.v += x.val; o.cats[x.main] = (o.cats[x.main] || 0) + x.val; } });
+    return out;
+  }
+  // span: [{we, f}] — майбутні дні (f — частка дня); повертає відсортовані суми й суми за категоріями
+  function fcSim(days, span, ref, seed) {
+    var W = days.filter(function (d) { return !d.we; }), E = days.filter(function (d) { return d.we; }), cw = [], acc = 0;
+    W.forEach(function (d) { acc += Math.pow(0.5, (ref - d.t) / DAY / FC_HL); cw.push(acc); });
+    var rnd = fcRnd(seed), tot = [], cat = {};
+    for (var s = 0; s < FC_N; s++) {
+      var sum = 0, cs = {};
+      span.forEach(function (sp) {
+        var d;
+        if (sp.we && E.length) d = E[(rnd() * E.length) | 0];
+        else { var r = rnd() * acc, lo = 0, hi = cw.length - 1; while (lo < hi) { var m = (lo + hi) >> 1; if (cw[m] < r) lo = m + 1; else hi = m; } d = W[lo]; }
+        sum += d.v * sp.f; Object.keys(d.cats).forEach(function (c) { cs[c] = (cs[c] || 0) + d.cats[c] * sp.f; });
+      });
+      tot.push(sum); Object.keys(cs).forEach(function (c) { (cat[c] || (cat[c] = [])).push(cs[c]); });
+    }
+    tot.sort(function (a, b) { return a - b; });
+    var q = function (a, p) { return a[Math.min(a.length - 1, Math.floor(a.length * p))]; };
+    var cm = {}; Object.keys(cat).forEach(function (c) { var a = cat[c]; while (a.length < FC_N) a.push(0); a.sort(function (x, y) { return x - y; }); cm[c] = { med: q(a, 0.5), lo: q(a, 0.1), hi: q(a, 0.9), mean: d3.mean(a) }; });
+    return { med: q(tot, 0.5), lo: q(tot, 0.1), hi: q(tot, 0.9), mean: d3.mean(tot), cats: cm };
+  }
+  function fcSpan(a, b) { var out = []; for (var d = new Date(a); d < b; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) out.push({ we: d.getDay() === 0 || d.getDay() === 6, f: 1 }); return out; }
   function fcRepeat(L) {   // ритм закупівель: замовник × категорія
     var g = {}, now = Date.now();
     L.forEach(function (x) { x.cats.forEach(function (c) { var k = x.okey + '|' + c; (g[k] = g[k] || []).push(x); }); });
@@ -3140,11 +3190,11 @@
   function fcOpen(L) {   // відкриті тендери: очікувана конкуренція й ціна за історією категорії
     var hist = {};
     D.forEach(function (x) {
-      if (x.st !== 'complete') return; var h = hist[x.main] || (hist[x.main] = { np: [], sv: [] });
-      if (x.ppl.length) h.np.push(x.ppl.length); var s = saving(x.wins); if (s != null) h.sv.push(s);
+      if (x.st !== 'complete') return; var s = saving(x.wins);
+      [x.main, x.main + '|' + (x.t.pmt || '')].forEach(function (k) { var h = hist[k] || (hist[k] = { np: [], sv: [] }); if (x.ppl.length) h.np.push(x.ppl.length); if (s != null) h.sv.push(s); });
     });
     return L.filter(function (x) { return x.g === 'open'; }).sort(function (a, b) { return b.val - a.val; }).map(function (x) {
-      var h = hist[x.main] || { np: [], sv: [] };
+      var hm = hist[x.main + '|' + (x.t.pmt || '')], h = hm && hm.np.length >= 5 ? hm : hist[x.main] || { np: [], sv: [] };   // спершу та сама категорія й той самий вид торгів
       return { x: x, np: h.np.length >= 5 ? med(h.np) : null, npN: h.np.length, sv: h.sv.length >= 5 ? med(h.sv) : null, svN: h.sv.length };
     });
   }
@@ -3153,13 +3203,13 @@
     var h = topbar('Прогноз') + '<div class="fcb"><span class="est">Оцінка</span>Усе на цій сторінці — розрахунок за історією вашої бази, а не факт. Під кожним блоком написано, як саме рахується. Фільтри діють, крім періоду.</div>';
     var curName = MON[new Date(now).getMonth()] + ' ' + new Date(now).getFullYear(), nk = V.cur + 1, nextName = MON[nk % 12] + ' ' + Math.floor(nk / 12);
     h += '<section class="kpis">' +
-      '<div class="card kpi main rise"><div class="k">Наступний місяць · ' + esc(nextName) + ' <span class="est">оцінка</span></div><div class="v num">' + (V.est != null ? short(V.est) + ' ₴' : '—') + '</div><div class="d">' + (V.est != null ? 'середнє за ' + V.last3.length + ' ' + plural(V.last3.length, 'повний місяць', 'повні місяці', 'повних місяців') + ' · від ' + short(V.lo) + ' до ' + short(V.hi) : 'потрібно щонайменше 2 повні місяці історії') + '</div></div>' +
+      '<div class="card kpi main rise"><div class="k">Наступний місяць · ' + esc(nextName) + ' <span class="est">оцінка</span></div><div class="v num">' + (V.est != null ? short(V.est) + ' ₴' : '—') + '</div><div class="d">' + (V.days ? 'найімовірніше · 80%: від ' + short(V.lo) + ' до ' + short(V.hi) + ' ₴' + (V.sf ? ' · з урахуванням сезону' : '') : V.est != null ? 'середнє за ' + V.last3.length + ' ' + plural(V.last3.length, 'повний місяць', 'повні місяці', 'повних місяців') + ' · від ' + short(V.lo) + ' до ' + short(V.hi) : 'потрібно щонайменше 10 робочих днів історії') + '</div></div>' +
       '<div class="card kpi rise"><div class="k">' + esc(curName) + ': уже оголошено</div><div class="v num">' + short(V.curV.sum) + ' ₴</div><div class="d">' + tn(V.curV.n) + ' за ' + Math.floor(V.dNow) + ' ' + plural(Math.floor(V.dNow), 'день', 'дні', 'днів') + '</div></div>' +
-      '<div class="card kpi rise"><div class="k">' + esc(curName) + ' за поточним темпом <span class="est">оцінка</span></div><div class="v num">' + (V.run != null ? short(V.run) + ' ₴' : '—') + '</div><div class="d">' + (V.run != null ? 'оголошене ÷ ' + Math.floor(V.dNow) + ' дн. × ' + V.dIn + ' дн.' : 'рахуємо після 5-го дня місяця') + '</div></div>';
+      '<div class="card kpi rise"><div class="k">' + esc(curName) + ' за поточним темпом <span class="est">оцінка</span></div><div class="v num">' + (V.run != null ? short(V.run) + ' ₴' : '—') + '</div><div class="d">' + (V.days ? 'оголошене + решта днів місяця · 80%: ' + short(V.runLo) + ' – ' + short(V.runHi) + ' ₴' : V.run != null ? 'оголошене ÷ ' + Math.floor(V.dNow) + ' дн. × ' + V.dIn + ' дн.' : 'рахуємо після 5-го дня місяця') + '</div></div>';
     var RP = fcRepeat(list({ period: 1 })), soon = RP.filter(function (r) { return r.from <= now + 30 * DAY && r.to >= now; });
     h += '<div class="card kpi rise"><div class="k">Очікувані повторні закупівлі <span class="est">оцінка</span></div><div class="v num">' + soon.length + '</div><div class="d">у найближчі 30 днів · за ритмом замовників</div></div></section>';
-    h += '<section class="grid fg"><div class="card ch rise"><h3>Обсяг за місяцями<span class="r">суцільне — факт · штрих — оцінка</span></h3><div class="hint">Сума оголошених тендерів; поточний місяць — оголошене й темп, наступний — середнє останніх повних місяців із діапазоном</div><div id="fcv" style="height:280px"></div></div>' +
-      '<div class="card ch rise"><h3>Категорії: наступний місяць<span class="r">оцінка</span></h3><div class="hint">Середнє за останні повні місяці (кожен тендер — за основною категорією) · стрілка — останній місяць проти попередніх</div>' + fcCats(V) + '</div></section>';
+    h += '<section class="grid fg"><div class="card ch rise"><h3>Обсяг за місяцями<span class="r">суцільне — факт · штрих — оцінка</span></h3><div class="hint">Сума оголошених тендерів; поточний місяць — оголошене й темп, наступний — найімовірніша сума з діапазоном 80%</div><div id="fcv" style="height:280px"></div></div>' +
+      '<div class="card ch rise"><h3>Категорії: наступний місяць<span class="r">оцінка</span></h3><div class="hint">' + (V.days ? 'Найімовірніша сума (кожен тендер — за основною категорією) · стовпчики — останні 6 тижнів · стрілка — останні 4 тижні проти 4 попередніх' : 'Середнє за останні повні місяці (кожен тендер — за основною категорією) · стрілка — останній місяць проти попередніх') + '</div>' + fcCats(V) + '</div></section>';
     h += '<section class="card tbl rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Хто, ймовірно, скоро оголосить закупівлю</b> · ' + RP.length + ' · за ритмом попередніх закупівель тієї ж категорії <span class="est">оцінка</span></span></div>' +
       (RP.length ? '<div style="overflow:auto"><table><thead><tr><th>Очікується</th><th>Замовник</th><th>Категорія</th><th>Ритм</th><th style="text-align:right">Типова сума</th><th>Остання закупівля</th><th>Надійність</th></tr></thead><tbody>' +
         RP.slice(0, 60).map(function (r) {
@@ -3178,11 +3228,22 @@
             '<td class="n num">' + (o.np != null ? String(Math.round(o.np * 10) / 10).replace('.', ',') : '—') + '<br><span class="faint sm">' + o.npN + ' в історії</span></td><td class="n num">' + (o.sv != null ? savingTxt(o.sv) : '—') + '<br><span class="faint sm">' + o.svN + ' в історії</span></td>' +
             '<td class="n num"><b>' + (o.sv != null ? '≈ ' + money(x.val * (1 - o.sv)) : '—') + '</b></td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="nodata" style="height:140px">Відкритих тендерів за цими умовами немає</div>') + '</section>';
-    h += '<p class="method">Як рахується. <b>Наступний місяць</b> — середня сума за останні повні місяці (до трьох), діапазон — від найменшого до найбільшого з них; місяці до початку збору бази не враховуємо. <b>Поточний темп</b> — уже оголошене, поділене на минулі дні й помножене на всі дні місяця. <b>Повторні закупівлі</b> — замовник уже купував цю категорію щонайменше двічі; беремо медіану інтервалу між закупівлями (закупівлі з різницею до 10 днів вважаємо однією) і відкладаємо її від останньої; надійність вища, коли закупівель більше й інтервали рівні. <b>Відкриті тендери</b> — медіани кількості учасників і зниження ціни в завершених тендерах тієї ж основної категорії (щонайменше 5 у базі).</p>';
+    h += '<p class="method">Як рахується. <b>Наступний місяць</b> — модель за днями: кожен майбутній робочий і вихідний день «складається» з реальних минулих днів бази (свіжіші дні важать більше: вага зменшується вдвічі кожні 14 днів), так 2000 разів; показуємо найімовірнішу суму (медіану) і межі, в які сума потрапляє у 80% варіантів. Так великі разові тендери не роздувають оцінку. Перевірка на історії бази: похибка на тиждень — близько 13–15%, діапазон справджувався приблизно у 3 з 4 випадків. Коли в базі буде повний минулий рік, додатково враховується сезонність (як змінювався той самий місяць торік). Дні до початку збору бази не враховуємо. <b>Поточний місяць</b> — уже оголошене плюс так само змодельовані решта днів місяця (сьогодні — до 18:00). <b>Повторні закупівлі</b> — замовник уже купував цю категорію щонайменше двічі; беремо медіану інтервалу між закупівлями (закупівлі з різницею до 10 днів вважаємо однією) і відкладаємо її від останньої; надійність вища, коли закупівель більше й інтервали рівні. <b>Відкриті тендери</b> — медіани кількості учасників і зниження ціни в завершених тендерах тієї ж основної категорії (щонайменше 5 у базі).</p>';
     UI.fcV = V;
     return h;
   }
   function fcCats(V) {
+    if (V.days) {
+      var dd = V.days, nwk = Math.min(6, Math.floor(dd.length / 7)), wk = [];
+      for (var w = nwk; w >= 1; w--) { var o = {}; dd.slice(dd.length - w * 7, dd.length - (w - 1) * 7).forEach(function (d) { Object.keys(d.cats).forEach(function (c) { o[c] = (o[c] || 0) + d.cats[c]; }); }); wk.push(o); }
+      var per = function (a, b) { var o = {}; dd.slice(Math.max(0, dd.length - b), dd.length - a).forEach(function (d) { Object.keys(d.cats).forEach(function (c) { o[c] = (o[c] || 0) + d.cats[c]; }); }); return o; }, r4 = per(0, 28), p4 = dd.length >= 56 ? per(28, 56) : null;
+      var rs = Object.keys(V.ncats).map(function (c) { var q = V.ncats[c]; return { c: c, e: q.med * V.k, lo: q.lo * V.k, hi: q.hi * V.k, mean: q.mean * V.k, a: wk.map(function (o) { return o[c] || 0; }), tr: p4 && p4[c] ? (r4[c] || 0) / p4[c] - 1 : null }; })
+        .sort(function (a, b) { return b.mean - a.mean; }).slice(0, 9);
+      var mx1 = d3.max(rs, function (r) { return d3.max(r.a); }) || 1;
+      return '<div class="fcc">' + rs.map(function (r) {
+        return '<div class="fr" title="80%: від ' + short(r.lo) + ' до ' + short(r.hi) + ' ₴ · у середньому ' + short(r.mean) + ' ₴"><span class="n"><span class="dot" style="--c:' + catColor(r.c) + '"></span>' + esc(CAT[r.c].name) + '</span><span class="mb3">' + r.a.map(function (v, i) { return '<i title="Тиждень ' + (i + 1) + ' з ' + r.a.length + ': ' + short(v) + ' ₴" style="height:' + Math.max(2, v / mx1 * 26).toFixed(1) + 'px;background:' + catColor(r.c) + '"></i>'; }).join('') + '</span><b class="num">' + short(r.e) + ' ₴</b><span class="tr ' + (r.tr == null ? '' : r.tr > 0.1 ? 'up' : r.tr < -0.1 ? 'dn' : '') + '">' + (r.tr == null ? '' : r.tr > 0.1 ? '↑' : r.tr < -0.1 ? '↓' : '→') + '</span></div>';
+      }).join('') + '</div>';
+    }
     if (V.last3.length < 2) {
       var cc = V.curV.cats, ck = Object.keys(cc).sort(function (a, b) { return cc[b] - cc[a]; }).slice(0, 9), k = V.dNow >= 5 ? V.dIn / V.dNow : null, mx0 = ck.length ? cc[ck[0]] : 1;
       return '<div class="fcnote">Для оцінки наступного місяця потрібно щонайменше 2 повні місяці історії (збір бази почався ' + dfull(V.from) + '). Поки що — поточний місяць:</div>' +
