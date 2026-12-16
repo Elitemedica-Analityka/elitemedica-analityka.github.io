@@ -1273,5 +1273,10 @@ button.pjflt:hover{color:var(--v-proj);border-color:var(--v-proj)} button.pjflt.
 .pjrow2 .pjc.pjw{margin-top:0}
 .pjrow2 .pjw .pjchips{gap:4px} .pjrow2 .pjw .pjchip{font-size:11px;padding:1px 8px}
 .pjrow2 .plb{max-height:none;overflow:visible}
-.pjrow2 .pjw .pjmini .pjt td:nth-child(2){white-space:nowrap} .pjrow2 .pjw .pjmini .pjt td:nth-child(3){min-width:110px} .pjrow2 .pjw .pjmini .pjt td.w{min-width:240px}
+.pjrow2 .pjw .pjmini .pjt td:nth-child(2){white-space:nowrap} .pjrow2 .pjw .pjmini .pjt td:nth-child(3){min-width:110px} .pjrow2 .pjw .pjmini .pjt td.w{min-width:200px}
 .pjrow2 .pjw .pjmini .pjt td{padding-top:7px;padding-bottom:7px}
+button.pjchip{all:unset;cursor:pointer;font-size:11.5px;background:color-mix(in srgb,var(--v-proj) 12%,transparent);border-radius:999px;padding:2px 9px;color:var(--ink);border:1px solid transparent}
+button.pjchip:hover{border-color:var(--v-proj)} button.pjchip.on{background:var(--v-proj);color:#fff} button.pjchip.all{background:var(--surface2)} button.pjchip.all.on{background:var(--ink);color:var(--surface)}
+button.pjchip.old{background:var(--warn-bg);color:#B54708} button.pjchip.old.on{background:#B54708;color:#fff}
+.pjrow2 .pjw button.pjchip{font-size:11px;padding:1px 8px}
+.pjscroll{max-height:640px;overflow:auto;border-top:1px solid var(--line)} .pjscroll thead th{position:sticky;top:0;z-index:1}
