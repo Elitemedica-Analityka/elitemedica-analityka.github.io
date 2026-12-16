@@ -196,7 +196,7 @@
     return true;
   }
   function list(skip) {
-    if (!zOn()) return D.filter(function (x) { return pass(x, skip); });
+    if (!zOn()) return D.filter(function (x) { return pass(x, skip) && (!oOn() || x.t.pmt !== 'priceQuotation'); });
     var L = zcpD().filter(function (x) { return pass(x, skip); });
     if (!FL.cats.length || (skip && skip.cats)) return L;
     // вибрані категорії: сума — лише їхні позиції
@@ -899,7 +899,8 @@
     FL.cats.forEach(function (c) { p.push(['cat:' + c, CAT[c].name]); });
     if (FL.status) p.push(['status', GROUPS.filter(function (g) { return g[0] === FL.status; })[0][1]]);
     if (FL.q) { var qw = qWho(FL.q); p.push(['q', '«' + cut(FL.q, 30) + '»' + (qw ? ' · ' + qw.role + ' ' + cut(orgShort(qw.name), 44) : ''), qw ? qw.attr : '']); }
-    var zb = UI.view === 'over' ? '<button class="f zcpb' + (P.zcp ? ' on' : '') + '" data-act="zcp" title="Закупівлі «Запит ціни пропозицій»: суми по ваших категоріях за цінами переможців">' + ICON.list + 'ЗЦП по категоріях</button>' + (p.length ? '<span class="zsep"></span>' : '') : '';
+    var zb = UI.view === 'over' ? '<button class="f zcpb' + (P.zcp ? ' on' : '') + '" data-act="zcp" title="Закупівлі «Запит ціни пропозицій»: суми по ваших категоріях за цінами переможців">' + ICON.list + 'ЗЦП по категоріях</button>' +
+      '<button class="f zcpb' + (P.zopen && !P.zcp ? ' on' : '') + '" data-act="zopen" title="Усі торги, крім «Запиту ціни пропозицій»: суми з підписаним договором по ваших категоріях">' + ICON.list + 'Відкриті торги по категоріях</button>' + (p.length ? '<span class="zsep"></span>' : '') : '';
     if (!p.length) return '<div class="picks">' + zb + '</div>';
     return '<div class="picks">' + zb + p.map(function (x) { return '<span class="pk">' + (x[2] ? '<button class="pkl" ' + x[2] + ' title="Відкрити досьє">' + esc(x[1]) + '</button>' : esc(x[1])) + '<button data-unpick="' + esc(x[0]) + '" title="Прибрати">✕</button></span>'; }).join('') +
       (p.length > 1 ? '<button class="pk clear" data-unpick="all">Скинути все</button>' : '') + '</div>';
@@ -909,6 +910,8 @@
   // сума кожної закупівлі = ціна за одиницю з пропозиції переможця × кількість, лише позиції ваших категорій ----------
   var NOZ = false, ZC = { src: null, arr: [] };
   function zOn() { return !!P.zcp && UI.view === 'over' && !NOZ; }
+  // Режим «Відкриті торги по категоріях»: усі закупівлі, крім «Запиту ціни пропозицій»; суми — як звичайно
+  function oOn() { return !!P.zopen && !P.zcp && UI.view === 'over' && !NOZ; }
   function zcpD() {
     if (ZC.src === D) return ZC.arr;
     ZC.src = D; ZC.arr = D.filter(function (x) { return x.t.pmt === 'priceQuotation'; }).map(function (x) {
@@ -938,9 +941,9 @@
   function overview() {
     var L = list(), A = agg(L), cats = Object.keys(A.cat).sort(function (a, b) { return A.cat[b].sum - A.cat[a].sum; });
     var since = VISIT.prevIds ? 'з минулого візиту' : 'за добу', fresh = VISIT.prevIds ? A.fresh : A.day;
-    var h = topbar('Головна') + (zOn() ? zcpBanner(L) : '') +
+    var h = topbar('Головна') + (zOn() ? zcpBanner(L) : oOn() ? '<section class="card zban rise"><span class="zx">Лише <b>відкриті торги</b> — усі закупівлі, крім «Запиту ціни пропозицій». Суми — як звичайно, з підписаним договором</span><button class="f" data-act="zopen">Показати всі закупівлі</button></section>' : '') +
       '<section class="kpis">' +
-      '<div class="card kpi main rise"><div class="k">' + (zOn() ? 'Сума ЗЦП за цінами переможців · ' : 'Сума з підписаним договором · ') + esc(periodName().toLowerCase()) + '</div><div class="v num" id="k0"></div><div id="sp0"></div>' + (!zOn() && A.unsigned ? '<div class="d" title="Тендери без підписаного договору лишаються в кількості, списках і картках, але не додаються до сум огляду">ще <b>' + num(A.unsigned) + '</b> без договору — не в сумі</div>' : '') + '</div>' +
+      '<div class="card kpi main rise"><div class="k">' + (zOn() ? 'Сума ЗЦП за цінами переможців · ' : oOn() ? 'Відкриті торги · сума з договором · ' : 'Сума з підписаним договором · ') + esc(periodName().toLowerCase()) + '</div><div class="v num" id="k0"></div><div id="sp0"></div>' + (!zOn() && A.unsigned ? '<div class="d" title="Тендери без підписаного договору лишаються в кількості, списках і картках, але не додаються до сум огляду">ще <b>' + num(A.unsigned) + '</b> без договору — не в сумі</div>' : '') + '</div>' +
       '<div class="card kpi rise" style="animation-delay:.04s"><div class="k">Тендерів</div><div class="v num" id="k1"></div><div class="d"><b>+' + num(fresh) + '</b> ' + since + '</div></div>' +
       '<div class="card kpi rise" style="animation-delay:.08s"><div class="k">Приймають пропозиції</div><div class="v num" id="k2"></div><div class="d">' + (A.open ? 'подання ще відкрите' : 'відкритих немає') + '</div></div>' +
       '<div class="card kpi rise" style="animation-delay:.12s"><div class="k">Учасників на тендер</div><div class="v num" id="k3"></div><div class="d">' + (A.npN ? '<b>' + A.single.length + '</b> ' + plural(A.single.length, 'завершений', 'завершені', 'завершених') + ' з одним учасником' : 'пропозицій ще немає') + '</div></div></section>';
@@ -3170,7 +3173,8 @@
     if (d.delset != null) { P.sets.splice(+d.delset, 1); saveP(); render(); return; }
     var act = d.act;
     if (act === 'theme') { P.theme = P.theme === 'dark' ? 'light' : 'dark'; saveP(); applyTheme(); render(); }
-    else if (act === 'zcp') { P.zcp = !P.zcp; saveP(); render(); if (P.zcp) window.scrollTo(0, 0); }
+    else if (act === 'zcp') { P.zcp = !P.zcp; if (P.zcp) P.zopen = false; saveP(); render(); if (P.zcp) window.scrollTo(0, 0); }
+    else if (act === 'zopen') { P.zopen = !(P.zopen && !P.zcp); if (P.zopen) P.zcp = false; saveP(); render(); if (P.zopen) window.scrollTo(0, 0); }
     else if (act === 'calm') { P.calm = !P.calm; saveP(); applyTheme(); render(); toast(P.calm ? 'Анімації вимкнено' : 'Анімації увімкнено'); }
     else if (act === 'sync') sync();
     else if (act === 'authout') { if (confirm('Вийти? Збережені на цьому комп’ютері тендери буде стерто, після входу вони завантажаться знову.')) { F.authOut(); F.wipe().then(function () { rebuild(); UI.auth = 'AUTH'; UI.err = ''; render(); }); } }
