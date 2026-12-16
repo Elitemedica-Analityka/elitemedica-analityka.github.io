@@ -375,6 +375,11 @@
 
   // ---------- менеджери клінік: хто відповідальний за замовника (спільне, аркуші «Менеджери» й «Закріплення клінік») ----------
   var TEAM = { st: '', managers: [], assign: {}, t: 0, busy: false };   // st: '' — ще не питали, ok, old — скрипт без цієї функції, err
+  // Права (Адмін / План) запам'ятовуємо для цієї пошти, щоб вкладки з'являлись одразу, а не після відповіді скрипта.
+  // Це лише показ вкладок: дані все одно віддає тільки скрипт і лише тим, кому дозволено; відповідь скрипта оновлює права.
+  var RKEY = 'medtender-rights';
+  function rightsMail() { try { return String(F.authState().email || '').toLowerCase(); } catch (e) { return ''; } }
+  try { var rr = JSON.parse(localStorage.getItem(RKEY) || '{}'); if (rr.e === rightsMail()) { TEAM.admin = !!rr.a; TEAM.plan = !!rr.p; } } catch (e) { /* порожньо */ }
   function teamPull(force) {
     var u = gsUrl(); if (!u || TEAM.busy || TEAM.st === 'old') return;
     if (!force && Date.now() - TEAM.t < 60000) return;
@@ -387,7 +392,7 @@
       teamAdopt(j);
     }).catch(function () { TEAM.busy = false; if (TEAM.st !== 'ok') TEAM.st = 'err'; teamShow(); });
   }
-  function teamAdopt(j) { var wasA = TEAM.admin; TEAM.st = 'ok'; TEAM.t = Date.now(); TEAM.managers = j.managers || []; TEAM.assign = j.assign || {}; TEAM.admin = !!j.admin; TEAM.plan = !!j.plan; if (!TEAM.admin && UI.view === 'admin') UI.view = 'over'; if (!TEAM.plan && UI.view === 'plan') UI.view = 'over'; teamShow(); if (TEAM.admin && !wasA && UI.view === 'admin') render(); }
+  function teamAdopt(j) { var wasA = TEAM.admin; TEAM.st = 'ok'; TEAM.t = Date.now(); TEAM.managers = j.managers || []; TEAM.assign = j.assign || {}; TEAM.admin = !!j.admin; TEAM.plan = !!j.plan; try { localStorage.setItem(RKEY, JSON.stringify({ e: rightsMail(), a: TEAM.admin, p: TEAM.plan })); } catch (e) { /* немає місця */ } if (!TEAM.admin && UI.view === 'admin') UI.view = 'over'; if (!TEAM.plan && UI.view === 'plan') UI.view = 'over'; teamShow(); if (TEAM.admin && !wasA && UI.view === 'admin') render(); }
   // ---------- Адмін: хто користується сайтом (лише для пошт з AUTH_ADMINS у скрипті) ----------
   var ADM = { st: '', users: [], journal: [], domains: [], t: 0, busy: false, err: '' };   // st: '' — ще не питали, ok, no — не адмін, old — старий скрипт, err
   function admPull(force) {
