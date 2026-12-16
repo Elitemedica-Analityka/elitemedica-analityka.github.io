@@ -694,6 +694,7 @@
     N.forEach(function (d) { delete d.vx; delete d.vy; });
   }
   function bubbles(host, L, w, h) {
+    w = Math.max(240, w || 0); h = Math.max(200, h || 0);   // у вузькому вікні d3.pack не вміщає відступи й падає
     d3.select(host).selectAll('svg,.nodata').remove();
     var QS = !FL.sup && qSup(), sup = suppliers(L).filter(function (s) { return s.sum > 0 && (!QS || QS[s.key]); }).slice(0, host.id === 'bub2' ? 110 : w > 500 ? 36 : 24);
     if (!sup.length) { host.insertAdjacentHTML('beforeend', '<div class="nodata">' + (QS ? 'У знайдених тендерах цей постачальник не перемагав' : 'Переможців у вибірці ще немає') + '</div>'); return; }
@@ -2385,6 +2386,7 @@
     });
     var S = d3.stack().keys(keys)(rows);
     var ml = 50, mr = 10, mt = 10, mb = 24; h -= 28;   // знизу — легенда
+    w = Math.max(240, w || 0);   // у вузькому вікні малюємо щонайменше на 240 пікселів, SVG стискається під картку
     var x = d3.scalePoint().domain(d3.range(M.length)).range([ml, w - mr]);
     var max = share ? 1 : d3.max(M, function (m) { return m.sum; }) || 1;
     var y = d3.scaleLinear().domain([0, max]).nice(4).range([h - mb, mt]);
