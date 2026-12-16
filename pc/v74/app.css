@@ -814,9 +814,7 @@ main{background:radial-gradient(1100px 300px at 78% -120px,color-mix(in oklab,va
 .gh-top .mark{box-shadow:0 0 0 1px rgba(255,255,255,.2) inset,0 8px 24px -6px rgba(0,134,191,.8)}
 .gh-top em{font-style:normal;font-weight:500;font-size:11.5px;color:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:2px 9px;margin-left:4px}
 .gh-copy{margin-top:auto;max-width:560px;position:relative;z-index:2}
-.gh-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.72);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px 5px 8px;backdrop-filter:blur(8px)}
-.gh-eyebrow span{width:7px;height:7px;border-radius:50%;background:#C4D600;box-shadow:0 0 0 4px rgba(196,214,0,.18),0 0 12px #C4D600}
-.gh h1{font-size:clamp(34px,3.4vw,52px);line-height:1.06;font-weight:700;letter-spacing:-.035em;margin:18px 0 16px}
+.gh h1{font-size:clamp(34px,3.4vw,52px);line-height:1.06;font-weight:700;letter-spacing:-.035em;margin:0 0 16px}
 .gh h1 span{background:linear-gradient(90deg,#7FD3FF,#5FE3C8 45%,#D9EC5A);-webkit-background-clip:text;background-clip:text;color:transparent}
 .gh-copy p{font-size:15px;line-height:1.55;color:rgba(255,255,255,.66);max-width:470px}
 .gh-cards{position:relative;height:300px;margin:34px 0 6px}
