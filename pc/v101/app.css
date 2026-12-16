@@ -1243,3 +1243,19 @@ button.pjflt:hover{color:var(--v-proj);border-color:var(--v-proj)} button.pjflt.
 .pjmx td.pjx:hover i,.pjmx td.pjx.on i{box-shadow:0 0 0 2px var(--ink)}
 .pjmx tbody tr:hover td.cl,.pjmx tbody tr:hover td.n{background:var(--surface2)}
 @media (max-width:1300px){.pjps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Проєкти: партнери */
+.pjc.pjptn{margin-top:12px}
+.pjprs{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.pjpr{all:unset;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 8px;column-gap:12px;row-gap:4px;padding:6px 8px;border-radius:8px}
+.pjpr:hover,.pjpr.on{background:var(--surface2)} .pjpr.dim{opacity:.5}
+.pjpr .n{display:flex;flex-direction:column;min-width:0} .pjpr .n b{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .pjpr .n small{font-size:11.5px;color:var(--ink3)}
+.pjpr>b{align-self:center;font-size:13px} .pjpr .pbar{grid-column:1/-1;display:flex;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden} .pjpr .pbar i{display:block;height:100%}
+.pjconc{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin-top:4px} .pjconc i{display:block;height:100%}
+.pjps>div.w{background:var(--warn-bg)}
+.pjym td.n{font-size:11.5px;white-space:nowrap} .pjym th.n{width:110px} .pjym th.b{width:70px}
+.pjym .up{color:#2E9E6B;font-weight:600} .pjnew{color:#2E90FA;font-weight:600}
+.pjmx td.pjx.k i{color:#fff;font-size:10.5px}
+.pjprs.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+.pjpr>b{display:flex;flex-direction:column;align-items:flex-end;text-align:right} .pjpr>b small{font-size:11px;font-weight:500;color:#B54708}
+.pjpr .bar i+i{margin-left:0}
+.plbr .bar.pj2{gap:0}

@@ -3142,6 +3142,15 @@
   function pjPay() {
     var o = {}; PJ.R.forEach(function (r) { if (r.ship > 1) { var k = r.kind + '|' + r.y, x = o[k] || (o[k] = [0, 0]); x[0]++; if (r.paid > 0) x[1]++; } });
     PJ.np = Object.keys(o).filter(function (k) { return o[k][0] >= 3 && o[k][1] / o[k][0] < 0.5; });
+    // партнер: колонка «Партнер»; до 2025 року вона порожня — тоді беремо першого «Учасника». Назви зводимо без форми власності й регістру
+    var nm = {};
+    PJ.R.forEach(function (r) {
+      var raw = r.kind === 'partner' ? (r.pt || String(r.pa || '').split(/[\/\n;]/)[0]).replace(/\s+/g, ' ').trim() : '';
+      r.ptk = raw ? raw.toLowerCase().replace(/[«»"'`′’ʼ.,]/g, ' ').split(/\s+/).filter(function (w) { return w && !/^(тов|тзов|фоп|пп|нвп|тд|ооо|приватне|підприємство|товариство)$/.test(w); }).join(' ') : '';
+      r.ptOld = !r.pt && !!raw;
+      if (r.ptk) { var x = nm[r.ptk] || (nm[r.ptk] = {}); x[raw] = (x[raw] || 0) + 1; }
+    });
+    PJ.ptn = {}; Object.keys(nm).forEach(function (k) { PJ.ptn[k] = Object.keys(nm[k]).sort(function (a, b) { return nm[k][b] - nm[k][a]; })[0]; });
     PJ.R.forEach(function (r) { r.np = PJ.np.indexOf(r.kind + '|' + r.y) >= 0; if (r.np) r.debt = 0; });
   }
   // «актуально»: проєкти цього й минулого року або з датою (договір, поставка, відвантаження), що ще не минула
@@ -3220,7 +3229,7 @@
       if (!sk.brand && PJ.brand && r.brands.indexOf(PJ.brand) < 0) return false;
       if (!sk.stage && PJ.stage && r.sg !== PJ.stage) return false;
       if (!sk.type && PJ.type && pjType(r) !== PJ.type) return false;
-      if (!sk.pt && PJ.pt && r.pt !== PJ.pt) return false;
+      if (!sk.pt && PJ.pt && r.ptk !== PJ.pt) return false;
       if (!sk.blk && bf && !bf(r)) return false;
       if (q && (r.cl + ' ' + r.id + ' ' + r.br + ' ' + r.note + ' ' + r.pt + ' ' + r.pa).toLowerCase().indexOf(q) < 0) return false;
       return true;
@@ -3291,6 +3300,7 @@
         var L = RS.filter(function (r) { return r.sg === s[0]; }), v = pjSum(L); if (!L.length) return '';
         return '<button data-pjs="' + s[0] + '" class="' + (PJ.stage === s[0] ? 'on' : PJ.stage ? 'dim' : '') + '" style="--c:' + s[2] + ';flex:' + Math.max(0.04, v / tot).toFixed(3) + '" title="' + esc(s[1]) + ': ' + num(L.length) + ' · ' + money(v) + '"><b>' + esc(s[1]) + '</b><span>' + num(L.length) + ' · ' + short(v) + ' ₴</span></button>';
       }).join('') + '</div></section>';
+    if (PJ.kind === 'partner') h += pjPartners(R, A);
     // ---- менеджери (лише у вікні — кнопка «Менеджери» біля фільтрів)
     var M = {}, mo = function (k) { return M[k] || (M[k] = { n: 0, w: 0, ws: 0, ww: 0, l: 0, debt: 0, to: 0 }); };
     pjRows('mgr').forEach(function (r) { var o = mo(r.mgr); o.n++; if (r.sg === 'work' || r.sg === 'bid') { o.w++; o.ws += r.v; } if (r.sg === 'done' || r.sg === 'ship') { o.ww += r.v; } if (r.sg === 'lost') o.l++; });
@@ -3356,7 +3366,7 @@
       pjBox({ title: 'Вид процедури', right: '<span title="ВТ — відкриті торги, ЗПП — запит пропозицій, ПД — прямий договір">ВТ · ЗПП · ПД</span>', mini: thd + tk.slice(0, 4).map(trow).join('') + '</tbody></table></div>', more: tk.length > 4 ? 'Усі ' + tk.length : '', full: thd + tk.map(trow).join('') + '</tbody></table></div>' }) +
       '<div class="card ch rise"><h3>Роки<span class="r">з урахуванням фільтрів</span></h3><div class="hint">Сума виграних і реалізованих · конверсія завершених</div><div class="pjyr">' +
       yk.map(function (y) { var cv = pjConv(YR[y]); return '<button data-pjy="' + y + '" class="' + (PJ.y === y ? 'on' : '') + '"><span class="n">' + y + '</span><span class="b"><i style="width:' + Math.max(1, cv.ws / ymx * 100).toFixed(1) + '%"></i></span><b class="num">' + short(cv.ws) + ' ₴</b><span class="faint num">' + num(YR[y].length) + ' пр. · ' + (cv.p == null ? '—' : pct(cv.p)) + '</span></button>'; }).join('') + '</div></div></section>';
-    h += '<p class="method">Дані — аркуші «Проекти прямі» і «Проекти партнерські» з таблиці проєктів (копії й архіви не беруться). Кожен блок на сторінці показано коротко; кнопка ↗ у заголовку відкриває його повністю у вікні, «фільтр» — лишає на сторінці лише його проєкти. <b>Пропрацювання</b> — статуси 1–3 (запланований, розробка ТЗ, бронь, МТВ, очікування запуску), а також підготовка, кваліфікація, наша участь і «в розвиток»; у поточному році показуються й такі проєкти з минулих років — їм варто оновити статус. <b>Реалізовано</b> — повністю відвантажено або через партнера; <b>втрачено</b> — відмінено або тендер не відбувся. <b>Сума</b> — акцептована вартість для виграних, інакше сума КП. <b>Конверсія</b> — виграні серед завершених. <b>Гроші, які мають зайти</b> — актуально: «не оплачено» = відвантажено мінус оплачено, «ще відвантажити» = «Довантажити» у виграних' + (PJ.np.length ? '; роки без позначених оплат (' + esc(PJ.np.map(function (k) { var p = k.split('|'); return (p[0] === 'direct' ? 'прямі ' : 'партнерські ') + p[1]; }).join(', ')) + ') боргом не вважаються' : '') + '. <b>БГ</b> — колонка «БГ»; гарантія діє до «Подовження договору ДО» або «Договір діє ДО». <b>Присутність у клініках</b> — усі роки: клініка × бренд. Дані доступні лише адміністраторам.</p>';
+    h += '<p class="method">Дані — аркуші «Проекти прямі» і «Проекти партнерські» з таблиці проєктів (копії й архіви не беруться). Кожен блок на сторінці показано коротко; кнопка ↗ у заголовку відкриває його повністю у вікні, «фільтр» — лишає на сторінці лише його проєкти. <b>Пропрацювання</b> — статуси 1–3 (запланований, розробка ТЗ, бронь, МТВ, очікування запуску), а також підготовка, кваліфікація, наша участь і «в розвиток»; у поточному році показуються й такі проєкти з минулих років — їм варто оновити статус. <b>Реалізовано</b> — повністю відвантажено або через партнера; <b>втрачено</b> — відмінено або тендер не відбувся. <b>Сума</b> — акцептована вартість для виграних, інакше сума КП. <b>Конверсія</b> — виграні серед завершених. <b>Гроші, які мають зайти</b> — актуально: «не оплачено» = відвантажено мінус оплачено, «ще відвантажити» = «Довантажити» у виграних' + (PJ.np.length ? '; роки без позначених оплат (' + esc(PJ.np.map(function (k) { var p = k.split('|'); return (p[0] === 'direct' ? 'прямі ' : 'партнерські ') + p[1]; }).join(', ')) + ') боргом не вважаються' : '') + '. <b>БГ</b> — колонка «БГ»; гарантія діє до «Подовження договору ДО» або «Договір діє ДО». <b>Присутність у клініках</b> — усі роки: клініка × бренд. <b>Партнери</b> (вкладка «Партнерські») — колонка «Партнер»; де вона порожня (переважно до 2025 року), береться перший «Учасник»; назви зводяться без форми власності (ТОВ, ФОП, ПП). Дані доступні лише адміністраторам.</p>';
     return h;
   }
   function pjFilters() {
@@ -3378,7 +3388,7 @@
       opt('reg', 'Регіон', function (r) { return r.reg; }, function (k) { return k.replace(' обл.', ''); }) +
       opt('brand', 'Бренд', function (r) { return r.brands; }) +
       opt('type', 'Процедура', pjType) +
-      (PJ.kind !== 'direct' ? opt('pt', 'Партнер', function (r) { return r.pt; }) : '') +
+      (PJ.kind !== 'direct' ? opt('pt', 'Партнер', function (r) { return r.ptk; }, function (k) { return PJ.ptn[k] || k; }) : '') +
       (PJ.cl ? '<button class="f on" data-pjx="cl" title="Прибрати фільтр клініки">Клініка: <b>' + esc(cut(orgShort(cln || ''), 40)) + '</b> ✕</button>' : '') +
       (PJ.blk && PJ_BLK[PJ.blk] ? '<button class="f on" data-pjx="blk" title="Прибрати фільтр блоку">Блок: <b>' + esc(PJ_BLK[PJ.blk][0]) + '</b> ✕</button>' : '') +
       (any ? '<button class="f" data-pjx="all">Скинути всі фільтри</button>' : '') + '</div>';
@@ -3464,6 +3474,76 @@
     return pjBox({ title: 'Чому втрачаємо', right: num(L.length) + ' · ' + short(pjSum(L)) + ' ₴', blk: 'lost',
       mini: ks.length ? '<div class="pjpad">' + bars(4) + '</div>' : pjNone('Втрачених немає'), more: ks.length ? 'Усі причини й проєкти' : '',
       full: ks.length ? '<div class="pjpad">' + bars(99) + '</div>' + pjTable(LL, [cMv[0], ['Причина', function (r) { return '<small>' + esc(pjLostWhy(r)) + '</small>'; }, 'sm'], ['Сума', cMv[2][1], 'n num']]) : pjNone('Втрачених немає') });
+  }
+  // ---- партнери (вкладка «Партнерські»)
+  function pjPartners(R, A) {
+    var CY = String(new Date().getFullYear()), PY = String(+CY - 1), nmF = function (k) { return PJ.ptn[k] || k; };
+    var agg = function (L) {
+      var o = {};
+      L.forEach(function (r) {
+        if (!r.ptk) return;
+        var x = o[r.ptk] || (o[r.ptk] = { k: r.ptk, n: 0, wn: 0, ws: 0, kn: 0, ks: 0, ln: 0, ship: 0, paid: 0, debt: 0, to: 0, cl: {}, mg: {}, rg: {}, br: {}, ys: {}, old: 0 });
+        x.n++; if (r.ptOld) x.old++;
+        if (r.sg === 'done' || r.sg === 'ship') { x.wn++; x.ws += r.v; } else if (r.sg === 'work' || r.sg === 'bid') { x.kn++; x.ks += r.v; } else if (r.sg === 'lost') x.ln++;
+        x.cl[r.edr || r.cl] = 1; x.mg[r.mgr] = 1; if (r.reg) x.rg[r.reg.replace(' обл.', '')] = 1; r.brands.forEach(function (b) { x.br[b] = 1; }); if (r.y) x.ys[r.y] = 1;
+      });
+      return o;
+    };
+    var P = agg(R), ks = Object.keys(P).sort(function (a, b) { return (P[b].ws + P[b].ks * 0.5) - (P[a].ws + P[a].ks * 0.5); });
+    var noP = R.filter(function (r) { return !r.ptk; }).length;
+    if (!ks.length) return pjBox({ cls: 'pjptn', title: 'Партнери', mini: pjNone('Немає проєктів із вказаним партнером') });
+    var cv = function (x) { return x.wn + x.ln ? x.wn / (x.wn + x.ln) : null; }, nk = function (o) { return Object.keys(o).length; };
+    var mx = d3.max(ks, function (k) { return P[k].ws + P[k].ks; }) || 1;
+    var row = function (k) { var x = P[k], c = cv(x), on = PJ.pt === k;
+      return '<button class="pjpr' + (on ? ' on' : '') + (PJ.pt && !on ? ' dim' : '') + '" data-pjp="' + esc(k) + '"><span class="n"><b>' + esc(cut(nmF(k), 40)) + '</b><small>' + num(x.n) + ' пр. · ' + num(nk(x.cl)) + ' ' + plural(nk(x.cl), 'клієнт', 'клієнти', 'клієнтів') + (c != null ? ' · конверсія ' + pct(c) : '') + '</small></span>' +
+        '<b class="num">' + (x.ws ? short(x.ws) + ' ₴' : '—') + (x.ks ? '<small>+ ' + short(x.ks) + ' ₴ у роботі</small>' : '') + '</b><span class="pbar"><i style="width:' + (x.ws / mx * 100).toFixed(1) + '%;background:#2E9E6B"></i><i style="width:' + (x.ks / mx * 100).toFixed(1) + '%;background:#E08A1E"></i></span></button>'; };
+    var tot = d3.sum(ks, function (k) { return P[k].ws; }) || 1, top5 = d3.sum(ks.slice(0, 5), function (k) { return P[k].ws; });
+    var conc = '<div class="pjconc" title="Частка партнерів у виграних і реалізованих">' + ks.slice(0, 5).map(function (k, i) { return '<i style="flex:' + P[k].ws + ';background:' + ['#2E9E6B', '#47B881', '#6CCB9A', '#94DBB4', '#BCE9CF'][i] + '" title="' + esc(nmF(k) + ': ' + pct(P[k].ws / tot)) + '"></i>'; }).join('') + '<i style="flex:' + Math.max(0, tot - top5) + ';background:var(--line2)" title="Інші"></i></div>';
+    var hdr = '<div class="pjps">' +
+      '<div><b class="num">' + num(ks.length) + '</b><span>' + plural(ks.length, 'партнер', 'партнери', 'партнерів') + ' у вибраному періоді</span></div>' +
+      '<div><b class="num">' + pct(top5 / tot) + '</b><span>частка топ-5 у виграних і реалізованих</span></div>' +
+      '<div><b class="num">' + short(tot) + ' ₴</b><span>виграно й реалізовано через партнерів</span></div>' +
+      '<div class="' + (noP ? 'w' : '') + '"><b class="num">' + num(noP) + '</b><span>проєктів без вказаного партнера</span></div></div>' + conc;
+    var cols = '<thead><tr><th>Партнер</th><th style="text-align:right">Проєктів</th><th style="text-align:right">Клієнтів</th><th style="text-align:right">Виграно / реалізовано</th><th style="text-align:right">Пропрацювання</th><th style="text-align:right">Втрачено</th><th style="text-align:right">Конверсія</th><th>Менеджери</th><th>Регіони</th><th>Бренди</th></tr></thead>';
+    var trow = function (k) { var x = P[k], c = cv(x);
+      return '<tr class="' + (PJ.pt === k ? 'on' : '') + '" data-pjp="' + esc(k) + '"><td><b>' + esc(nmF(k)) + '</b>' + (x.old === x.n ? '<br><small class="faint">з колонки «Учасник»</small>' : '') + '</td><td class="n num">' + num(x.n) + '</td><td class="n num">' + num(nk(x.cl)) + '</td><td class="n num">' + (x.wn ? num(x.wn) + ' · <b>' + short(x.ws) + ' ₴</b>' : '—') + '</td><td class="n num">' + (x.kn ? num(x.kn) + ' · ' + short(x.ks) + ' ₴' : '—') + '</td><td class="n num">' + (x.ln || '—') + '</td>' +
+        '<td class="n num">' + (c == null ? '—' : '<span class="pjcv" style="--p:' + Math.round(c * 100) + '%">' + pct(c) + '</span>') + '</td><td class="sm">' + esc(cut(Object.keys(x.mg).join(', '), 60)) + '</td><td class="sm">' + esc(cut(Object.keys(x.rg).join(', '), 60)) + '</td><td class="sm">' + esc(cut(Object.keys(x.br).join(', '), 60)) + '</td></tr>'; };
+    var h = pjBox({ cls: 'pjptn', title: 'Партнери', right: 'клік — фільтр сторінки',
+      mini: '<div class="pjpad">' + hdr + '<div class="hint" style="margin-top:8px"><i class="pjsw" style="--c:#2E9E6B"></i>виграно / реалізовано <i class="pjsw" style="--c:#E08A1E"></i>пропрацювання (сума КП)</div><div class="pjprs two">' + ks.slice(0, 10).map(row).join('') + '</div></div>',
+      more: 'Таблиця всіх ' + num(ks.length) + ' партнерів',
+      full: '<div class="pjpad">' + hdr + '</div><div class="pjtw"><table class="pltbl pjt">' + cols + '<tbody>' + ks.map(trow).join('') + '</tbody></table></div>' });
+    // розрахунки: актуально, усі роки
+    var Q = {}; A.forEach(function (r) {
+      if (!r.ptk || !(r.sg === 'done' || r.sg === 'ship') || !pjFresh(r) || r.np) return;
+      var x = Q[r.ptk] || (Q[r.ptk] = { ship: 0, paid: 0, debt: 0, to: 0, n: 0 }); x.ship += r.ship; x.paid += Math.min(r.paid, r.ship); x.debt += r.debt; x.to += r.sg === 'ship' ? r.to : 0; x.n++;
+    });
+    var qk = Object.keys(Q).filter(function (k) { return Q[k].debt > 1 || Q[k].to > 1; }).sort(function (a, b) { return Q[b].debt - Q[a].debt || Q[b].to - Q[a].to; });
+    var qmx = d3.max(qk, function (k) { return Q[k].ship + Q[k].to; }) || 1, qd = d3.sum(qk, function (k) { return Q[k].debt; }), qt = d3.sum(qk, function (k) { return Q[k].to; });
+    var qrow = function (k) { var x = Q[k];
+      return '<button class="pjpr' + (PJ.pt === k ? ' on' : '') + '" data-pjp="' + esc(k) + '"><span class="n"><b>' + esc(cut(nmF(k), 40)) + '</b><small>відвантажено ' + short(x.ship) + ' · оплачено ' + (x.ship ? pct(x.paid / x.ship) : '—') + '</small></span>' +
+        '<b class="num' + (x.debt > 1 ? ' late' : '') + '">' + (x.debt > 1 ? short(x.debt) + ' ₴' : '—') + '</b><span class="pbar"><i style="width:' + (x.paid / qmx * 100).toFixed(1) + '%;background:#2E9E6B"></i><i style="width:' + (x.debt / qmx * 100).toFixed(1) + '%;background:#D92D20"></i><i style="width:' + (x.to / qmx * 100).toFixed(1) + '%;background:#2E90FA"></i></span></button>'; };
+    var lg = '<div class="hint"><i class="pjsw" style="--c:#2E9E6B"></i>оплачено <i class="pjsw" style="--c:#D92D20"></i>борг <i class="pjsw" style="--c:#2E90FA"></i>ще відвантажити · праворуч — борг</div>';
+    var pay = pjBox({ cls: 'pjptq', title: 'Розрахунки з партнерами', right: 'актуально · борг ' + short(qd) + ' ₴',
+      mini: qk.length ? '<div class="pjpad">' + lg + '<div class="pjprs">' + qk.slice(0, 7).map(qrow).join('') + '</div></div>' : pjNone('Боргів і невідвантаженого немає'),
+      more: qk.length > 7 ? 'Усі ' + num(qk.length) : '',
+      full: '<div class="pjpad"><div class="pjps"><div><b class="num late">' + short(qd) + ' ₴</b><span>борг партнерів: відвантажено, не оплачено</span></div><div><b class="num">' + short(qt) + ' ₴</b><span>ще відвантажити партнерам</span></div></div>' + lg + '<div class="pjprs">' + qk.map(qrow).join('') + '</div></div>' });
+    // динаміка за роками
+    var ys = Object.keys(A.reduce(function (o, r) { if (r.kind === 'partner' && /^20\d\d$/.test(r.y)) o[r.y] = 1; return o; }, {})).sort();
+    var Y = {}; A.forEach(function (r) { if (!r.ptk || !/^20\d\d$/.test(r.y)) return; var x = Y[r.ptk] || (Y[r.ptk] = { t: 0, y: {} }), c = x.y[r.y] || (x.y[r.y] = { n: 0, ws: 0 }); c.n++; if (r.sg === 'done' || r.sg === 'ship') { c.ws += r.v; x.t += r.v; } });
+    var yk = Object.keys(Y).sort(function (a, b) { return Y[b].t - Y[a].t; }), ymx = d3.max(yk, function (k) { return d3.max(ys, function (y) { return Y[k].y[y] ? Y[k].y[y].ws : 0; }); }) || 1;
+    var act = function (y) { return yk.filter(function (k) { return Y[k].y[y]; }); };
+    var nowA = act(CY), prevA = act(PY), newP = nowA.filter(function (k) { return !ys.some(function (y) { return y < CY && Y[k].y[y]; }); }), gone = prevA.filter(function (k) { return !Y[k].y[CY]; });
+    var yrow = function (k) { var x = Y[k], a = x.y[PY] ? x.y[PY].ws : 0, b = x.y[CY] ? x.y[CY].ws : 0, tr = !x.y[CY] && x.y[PY] ? '<span class="late">не повернувся</span>' : !x.y[PY] && x.y[CY] && newP.indexOf(k) >= 0 ? '<span class="pjnew">новий</span>' : a && b ? (b >= a ? '<span class="up">▲ ' + pct(b / a - 1) + '</span>' : '<span class="late">▼ ' + pct(1 - b / a) + '</span>') : '';
+      return '<tr class="' + (PJ.pt === k ? 'on' : '') + '"><td class="cl" data-pjp="' + esc(k) + '"><b>' + esc(cut(nmF(k), 38)) + '</b></td>' + ys.map(function (y) { var c = x.y[y]; if (!c) return '<td class="pjx0"></td>';
+        var al = c.ws ? Math.round(22 + 78 * Math.sqrt(c.ws / ymx)) : 0;
+        return '<td class="pjx ' + (c.ws ? 'w' : 'k') + (al >= 60 ? ' pjdk' : '') + '" data-pjp="' + esc(k) + '" title="' + esc(nmF(k) + ' · ' + y + '\n' + c.n + ' пр. · виграно ' + money(c.ws)) + '"><i style="--a:' + (al || 100) + '%">' + (c.ws ? short(c.ws) : c.n + ' пр.') + '</i></td>'; }).join('') + '<td class="n">' + tr + '</td></tr>'; };
+    var yt = function (L) { return '<div class="pjtw"><table class="pjmx pjym"><thead><tr><th class="cl">Партнер</th>' + ys.map(function (y) { return '<th class="b">' + y + '</th>'; }).join('') + '<th class="n" title="Зміна виграного: ' + PY + ' → ' + CY + '">Зміна</th></tr></thead><tbody>' + L.map(yrow).join('') + '</tbody></table></div>'; };
+    var ystat = '<div class="pjps"><div><b class="num">' + num(nowA.length) + '</b><span>активних партнерів у ' + CY + '</span></div><div><b class="num">' + num(newP.length) + '</b><span>нових у ' + CY + ' (раніше не працювали)</span></div><div class="' + (gone.length ? 'w' : '') + '"><b class="num">' + num(gone.length) + '</b><span>були в ' + PY + ', у ' + CY + ' — немає</span></div><div><b class="num">' + num(prevA.length) + '</b><span>активних у ' + PY + '</span></div></div>' +
+      '<div class="pjlg"><span><i class="pjx w"></i>виграно / реалізовано — що темніше, то більше</span><span><i class="pjx k"></i>були проєкти без виграшу</span></div>';
+    var dyn = pjBox({ cls: 'pjpty', title: 'Партнери за роками', right: 'усі роки · до 2025 — з колонки «Учасник»',
+      mini: '<div class="pjpad">' + ystat + '</div>' + yt(yk.slice(0, 10)), more: 'Усі ' + num(yk.length) + ' партнерів',
+      full: '<div class="pjpad">' + ystat + (gone.length ? '<div class="hint">Не повернулись у ' + CY + ': ' + esc(gone.map(nmF).join(', ')) + '</div>' : '') + '</div>' + yt(yk) });
+    return h + '<section class="grid pjg pj2c" style="margin-top:12px">' + pay + dyn + '</section>';
   }
   // ---- присутність у клініках: клініка × бренд
   function pjClKey(r) { return r.edr || r.cl; }
@@ -3767,7 +3847,7 @@
       else if (md.onote) openNoteTarget(md.onote);
       return;
     }
-    var pjb = e.target.closest('[data-pjy],[data-pjk],[data-pjx],[data-pjs],[data-pjm],[data-pjb],[data-pjo],[data-pja],[data-pjr],[data-pje],[data-pjl],[data-pjc]');
+    var pjb = e.target.closest('[data-pjy],[data-pjk],[data-pjx],[data-pjs],[data-pjm],[data-pjb],[data-pjo],[data-pja],[data-pjr],[data-pje],[data-pjl],[data-pjc],[data-pjp]');
     if (pjb && !e.target.closest('a[href]')) {
       var jd = pjb.dataset;
       if (jd.pjy) PJ.y = jd.pjy;
@@ -3775,6 +3855,7 @@
       else if (jd.pjx === 'all') ['mgr', 'reg', 'brand', 'stage', 'type', 'pt', 'blk', 'q', 'cl'].forEach(function (k) { PJ[k] = ''; });
       else if (jd.pjx) PJ[jd.pjx] = '';
       else if (jd.pjl) PJ.blk = PJ.blk === jd.pjl ? '' : jd.pjl;
+      else if (jd.pjp != null) { PJ.pt = PJ.pt === jd.pjp ? '' : jd.pjp; if (CBIG) closeCBig(); }
       else if (jd.pjc != null) { if (jd.pjcb) { var tog = PJ.cl === jd.pjc && PJ.brand === jd.pjcb; PJ.cl = tog ? '' : jd.pjc; PJ.brand = tog ? '' : jd.pjcb; } else PJ.cl = PJ.cl === jd.pjc ? '' : jd.pjc; if (CBIG) closeCBig(); }
       else if (jd.pjs) PJ.stage = PJ.stage === jd.pjs ? '' : jd.pjs;
       else if (jd.pjm != null) { PJ.mgr = PJ.mgr === jd.pjm ? '' : jd.pjm; if (CBIG) closeCBig(); }
