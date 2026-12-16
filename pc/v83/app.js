@@ -1122,7 +1122,7 @@
     var bars = [38, 56, 44, 72, 60, 88, 70].map(function (h, i) { return '<i style="height:' + h + '%;animation-delay:' + (0.6 + i * 0.07).toFixed(2) + 's"></i>'; }).join('');
     return '<div class="gh">' +
       '<div class="gh-aur"><b class="a1"></b><b class="a2"></b><b class="a3"></b><b class="a4"></b></div><div class="gh-grid"></div><div class="gh-grain"></div>' +
-      '<div class="gh-top"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><span>TenderBase</span><em>Elite Medica</em></div>' +
+      '<div class="gh-top"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><span>TenderBase</span><em>EliteMedica</em></div>' +
       '<div class="gh-copy">' +
       '<h1>Ринок медичних<br>закупівель&nbsp;—<br><span>на одному екрані</span></h1>' +
       '<p>Тендери, замовники, конкуренти й ціни переможців. Сигнали про нові закупівлі та прогноз — для вашої команди.</p></div>' +
