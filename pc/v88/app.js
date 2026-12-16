@@ -2951,20 +2951,60 @@
       if (UI.view === 'plan') render();
     }).catch(function () { PL.busy = false; if (PL.st !== 'ok') PL.st = 'err'; PL.err = 'Не вдалося отримати План. Перевірте інтернет і спробуйте ще раз.'; if (UI.view === 'plan') render(); });
   }
-  // Прогноз наступного року за двома останніми роками-аркушами (назви — роки, напр. 2025 і 2026).
-  // Кожен рядок «регіон × бренд × споживач» останнього року × (1 + темп бренду), темп — зміна обороту бренду по Україні між двома роками, обмежена ±30%.
-  // Хто купував лише в передостанньому році, у прогноз не потрапляє; повернення (мінус) переносимо без змін.
-  var PL_CAP = 0.3;
+  // Прогноз наступного року. Модель навчається на переходах «рік → наступний рік» у самих даних
+  // (з кожною новою парою аркушів-років стає точнішою):
+  //  1) для пари «регіон × споживач × бренд» очікуваний оборот = торішній × коефіцієнт його розміру —
+  //     як у середньому змінювались такі самі за розміром пари (з урахуванням тих, хто більше не купив);
+  //  2) поправка бренду: наскільки постійні клієнти бренду купували більше/менше, ніж передбачає розмір;
+  //     зважена на кількість клієнтів і вдвічі приглушена, бо різкі стрибки брендів рідко повторюються;
+  //  3) нові клієнти: скільки нових пар з'являлось за рік, по бренду й регіону;
+  //  4) повернення (мінусові суми) не переносяться; діапазон — бутстреп по клієнтах (80%).
+  var PL_BK = [1e4, 5e4, 2e5, 1e6, 5e6];      // межі розміру, ₴: 10 тис., 50 тис., 200 тис., 1 млн, 5 млн ₴
+  var PL_NEW = 'Нові клієнти (оцінка)';
+  function plBk(v) { for (var i = 0; i < PL_BK.length; i++) if (v < PL_BK[i]) return i; return PL_BK.length; }
+  function plKey(r) { return r.reg + '\u0001' + r.cons + '\u0001' + r.brand; }
+  function plAgg(Y) { var m = {}; Y.rows.forEach(function (r) { var k = plKey(r); if (!m[k]) m[k] = { reg: r.reg, cons: r.cons, brand: r.brand, v: 0 }; m[k].v += r.v; }); return m; }
   function planForecast() {
     var real = PL.years.filter(function (y) { return /^\d{4}$/.test(y.name); });
     if (real.length < 2) return null;
-    var A = real[real.length - 2], B = real[real.length - 1], ga = {}, gb = {}, rate = {};
-    A.rows.forEach(function (r) { ga[r.brand] = (ga[r.brand] || 0) + r.v; });
-    B.rows.forEach(function (r) { gb[r.brand] = (gb[r.brand] || 0) + r.v; });
-    var ta = planSum(A.rows), tb = planSum(B.rows), tot = ta > 0 ? Math.max(-PL_CAP, Math.min(PL_CAP, tb / ta - 1)) : 0;
-    Object.keys(gb).forEach(function (k) { rate[k] = ga[k] > 0 && gb[k] > 0 ? Math.max(-PL_CAP, Math.min(PL_CAP, gb[k] / ga[k] - 1)) : tot; });   // новий бренд — загальний темп
-    return { name: String(Number(B.name) + 1), fc: true, base: B.name, prev: A.name, rate: rate, tot: tot,
-      rows: B.rows.map(function (r) { return { reg: r.reg, brand: r.brand, cons: r.cons, v: r.v > 0 ? r.v * (1 + rate[r.brand]) : r.v }; }) };
+    var M = real.map(plAgg), T = [], i;
+    for (i = 1; i < M.length; i++) Object.keys(M[i - 1]).forEach(function (k) { var a = M[i - 1][k]; if (a.v > 0) T.push({ reg: a.reg, cons: a.cons, brand: a.brand, a: a.v, b: Math.max(0, M[i][k] ? M[i][k].v : 0), bk: plBk(a.v), last: i === M.length - 1 }); });
+    // 1) коефіцієнт розміру (сусідні розміри зливаються, якщо в групі замало пар)
+    var S = PL_BK.map(function () { return { a: 0, b: 0, n: 0, rep: 0 }; }).concat([{ a: 0, b: 0, n: 0, rep: 0 }]);
+    T.forEach(function (t) { var s = S[t.bk]; s.a += t.a; s.b += t.b; s.n++; if (t.b > 0) s.rep++; });
+    var all = S.reduce(function (o, s) { return { a: o.a + s.a, b: o.b + s.b, n: o.n + s.n, rep: o.rep + s.rep }; }, { a: 0, b: 0, n: 0, rep: 0 });
+    var mul = S.map(function (s, j) { var a = s.a, b = s.b, n = s.n, rep = s.rep, d = 1;
+      while (n < 25 && d < S.length) { [j - d, j + d].forEach(function (x) { if (S[x]) { a += S[x].a; b += S[x].b; n += S[x].n; rep += S[x].rep; } }); d++; }
+      return { m: a > 0 ? Math.max(0.3, Math.min(2, b / a)) : (all.a ? all.b / all.a : 1), p: n ? rep / n : 0 }; });
+    // 2) поправка бренду
+    var BE = {};
+    T.forEach(function (t) { var e = BE[t.brand] || (BE[t.brand] = { act: 0, exp: 0, n: 0 }); e.act += t.b; e.exp += t.a * mul[t.bk].m; e.n++; });
+    var adj = {};
+    Object.keys(BE).forEach(function (k) { var e = BE[k], raw = e.exp > 0 ? e.act / e.exp : 1, w = e.n / (e.n + 60); adj[k] = Math.max(0.6, Math.min(1.4, 1 + (raw - 1) * w * 0.5)); });
+    // 3) нові пари за останній рік (по бренду й регіону), згладжені до середньої частки нових
+    var P = M[M.length - 2], L = M[M.length - 1], NB = {}, LB = {}, nTot = 0, lTot = 0;
+    Object.keys(L).forEach(function (k) { var o = L[k]; if (o.v <= 0) return;
+      var lb = LB[o.brand] || (LB[o.brand] = { v: 0, n: 0, reg: {} }); lb.v += o.v; lb.n++; lb.reg[o.reg] = (lb.reg[o.reg] || 0) + o.v; lTot += o.v;
+      if (!P[k] || P[k].v <= 0) { var nb = NB[o.brand] || (NB[o.brand] = { v: 0, reg: {} }); nb.v += o.v; nb.reg[o.reg] = (nb.reg[o.reg] || 0) + o.v; nTot += o.v; } });
+    var share = lTot ? nTot / lTot : 0, rows = [], newTot = 0;
+    Object.keys(L).forEach(function (k) { var o = L[k]; if (o.v <= 0) return; var q = mul[plBk(o.v)];
+      rows.push({ reg: o.reg, brand: o.brand, cons: o.cons, v: o.v * q.m * (adj[o.brand] || 1), p: q.p }); });
+    Object.keys(LB).forEach(function (b) { var lb = LB[b], nb = NB[b] || { v: 0, reg: {} }, w = lb.n / (lb.n + 60), amt = w * nb.v + (1 - w) * lb.v * share;
+      if (amt <= 0) return; newTot += amt;
+      Object.keys(lb.reg).forEach(function (r) { var sh = 0.5 * (nb.v ? (nb.reg[r] || 0) / nb.v : lb.reg[r] / lb.v) + 0.5 * lb.reg[r] / lb.v;
+        if (sh > 0) rows.push({ reg: r, brand: b, cons: PL_NEW, v: amt * sh, nw: true }); }); });
+    return { name: String(Number(real[real.length - 1].name) + 1), fc: true, base: real[real.length - 1].name, first: real[0].name, pairs: M.length - 1,
+      T: T, mul: mul, adj: adj, newTot: newTot, share: share, rows: rows };
+  }
+  // діапазон прогнозу для вибраних фільтрів: бутстреп по парах «споживач × бренд» (10-й і 90-й перцентилі)
+  function planRange(Y, tot) {
+    var T = Y.T.filter(function (t) { return (!PL.reg || t.reg === PL.reg) && (!PL.brand || t.brand === PL.brand) && (!PL.cons || t.cons === PL.cons); });
+    if (T.length < 3) return null;
+    var a0 = 0, b0 = 0; T.forEach(function (t) { a0 += t.a; b0 += t.b; }); if (!b0) return null;
+    var seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, R = [];
+    for (var s = 0; s < 400; s++) { var a = 0, b = 0; for (var j = 0; j < T.length; j++) { var t = T[(rnd() * T.length) | 0]; a += t.a; b += t.b; } R.push(a ? b / a : 0); }
+    R.sort(function (x, y) { return x - y; }); var c = b0 / a0;
+    return { lo: tot * R[Math.floor(R.length * 0.1)] / c, hi: tot * R[Math.floor(R.length * 0.9)] / c };
   }
   function planYear(name) { return PL.years.filter(function (y) { return y.name === name; })[0] || null; }
   // skip — вимір, який не фільтруємо (щоб у його власному блоці було видно всі варіанти)
@@ -2989,7 +3029,7 @@
   }
   function planView() {
     var h = '<div class="bar"><h1>План</h1>';
-    if (PL.st === 'ok' && PL.years.length) h += '<span class="seg">' + PL.years.map(function (y) { return '<button data-ply="' + esc(y.name) + '" class="' + (y.name === PL.y ? 'on' : '') + '"' + (y.fc ? ' title="Прогноз за ' + esc(y.prev) + '–' + esc(y.base) + ' роки"' : '') + '>' + esc(y.name) + (y.fc ? ' · прогноз' : '') + '</button>'; }).join('') + '</span>';
+    if (PL.st === 'ok' && PL.years.length) h += '<span class="seg">' + PL.years.map(function (y) { return '<button data-ply="' + esc(y.name) + '" class="' + (y.name === PL.y ? 'on' : '') + '"' + (y.fc ? ' title="Прогноз за даними ' + esc(y.first) + '–' + esc(y.base) + '"' : '') + '>' + esc(y.name) + (y.fc ? ' · прогноз' : '') + '</button>'; }).join('') + '</span>';
     var pk = [['reg', 'Регіон', PL.reg && PL.reg.replace(' обл.', '')], ['brand', 'Бренд', PL.brand], ['cons', 'Споживач', PL.cons && cut(orgShort(PL.cons), 40)]].filter(function (p) { return p[2]; });
     h += pk.map(function (p) { return '<button class="f on" data-plx="' + p[0] + '" title="Прибрати фільтр">' + p[1] + ': <b>' + esc(p[2]) + '</b> ✕</button>'; }).join('') +
       '<span class="grow"></span><label class="search">' + ICON.find + '<input id="plq" placeholder="Кінцевий споживач…" value="' + esc(PL.q) + '" autocomplete="off"></label>' +
@@ -3002,11 +3042,12 @@
     if (!PL.years.length) return h + '<section class="card nodata rise" style="height:220px">У таблиці Плану не знайдено даних</section>';
     var yi = PL.years.map(function (y) { return y.name; }).indexOf(PL.y), Y = PL.years[yi], PY = yi > 0 ? PL.years[yi - 1] : null;
     var R = planRows(Y), PR = PY ? planRows(PY) : null, tot = planSum(R), ptot = PR ? planSum(PR) : null;
-    if (Y.fc) h += '<div class="fcb"><span class="est">Прогноз</span>' + esc(Y.name) + ' — оцінка, а не факт. Оборот кожного споживача за ' + esc(Y.base) + ' рік × темп його бренду (як змінився оборот бренду з ' + esc(Y.prev) + ' до ' + esc(Y.base) + ', не більше ±' + Math.round(PL_CAP * 100) + '%). Загальний темп ринку: ' + (Y.tot >= 0 ? '+' : '−') + pct(Math.abs(Y.tot)) + '. Хто купував лише в ' + esc(Y.prev) + ', у прогноз не входить.</div>';
+    if (Y.fc) h += '<div class="fcb"><span class="est">Прогноз</span><span>' + esc(Y.name) + ' — оцінка, а не факт. Модель навчена на тому, як реально змінювались закупівлі клієнтів ' + esc(Y.first) + '–' + esc(Y.base) + ': великі разові закупівлі рідко повторюються, дрібні клієнти частіше ростуть, частина клієнтів іде, а приходять нові (рядок «' + PL_NEW + '», ' + pct(Y.share) + ' обороту за рік). ' + (Y.pairs < 2 ? 'Зараз модель бачить лише одну зміну рік→рік; якщо додати в таблицю аркуші за попередні роки, прогноз стане точнішим.' : 'Враховано ' + Y.pairs + ' зміни рік→рік.') + '</span></div>';
+    var rng = Y.fc ? planRange(Y, tot) : null;
     var byC = planBy(R, 'cons'), byB = planBy(R, 'brand'), byR = planBy(R, 'reg');
     var nC = Object.keys(byC).length, nB = Object.keys(byB).length, nR = Object.keys(byR).length;
     h += '<section class="kpis">' +
-      '<div class="card kpi main rise"><div class="k">Оборот з ПДВ · ' + esc(Y.name) + (Y.fc ? ' <span class="est">прогноз</span>' : '') + '</div><div class="v num">' + short(tot) + ' ₴</div><div class="d">' + (PY ? 'до ' + esc(PY.name) + ': ' + short(ptot) + ' ₴ ' + planDelta(tot, ptot) : money(tot)) + '</div></div>' +
+      '<div class="card kpi main rise"><div class="k">Оборот з ПДВ · ' + esc(Y.name) + (Y.fc ? ' <span class="est">прогноз</span>' : '') + '</div><div class="v num">' + short(tot) + ' ₴</div><div class="d">' + (PY ? 'до ' + esc(PY.name) + ': ' + short(ptot) + ' ₴ ' + planDelta(tot, ptot) : money(tot)) + (rng ? '<br>імовірно (80%) від ' + short(rng.lo) + ' до ' + short(rng.hi) + ' ₴' : '') + '</div></div>' +
       '<div class="card kpi rise"><div class="k">Кінцевих споживачів</div><div class="v num">' + num(nC) + '</div><div class="d">' + (PR ? 'у ' + esc(PY.name) + ': ' + num(Object.keys(planBy(PR, 'cons')).length) : 'з оборотом за рік') + '</div></div>' +
       '<div class="card kpi rise"><div class="k">Брендів</div><div class="v num">' + num(nB) + '</div><div class="d">' + (nB ? 'найбільший: ' + esc(cut(Object.keys(byB).sort(function (a, b) { return byB[b].v - byB[a].v; })[0], 26)) : '') + '</div></div>' +
       '<div class="card kpi rise"><div class="k">Регіонів</div><div class="v num">' + num(nR) + '</div><div class="d">середньо на регіон ' + short(nR ? tot / nR : 0) + ' ₴</div></div></section>';
@@ -3020,18 +3061,20 @@
     // споживачі (усі фільтри, крім самого споживача)
     var RC = planRows(Y, 'cons'), C = planBy(RC, 'cons'), PC = PY ? planBy(planRows(PY, 'cons'), 'cons') : null, ctot = planSum(RC);
     var q = PL.q.toLowerCase(), ck = Object.keys(C).filter(function (k) { return !q || k.toLowerCase().indexOf(q) >= 0; });
+    var PP = {}; if (Y.fc) RC.forEach(function (r) { if (r.p == null) return; var o = PP[r.cons] || (PP[r.cons] = { v: 0, p: 0 }), w = r.v > 0 ? r.v : 0; o.v += w; o.p += w * r.p; });
     var srt = PL.sort;
     ck.sort(function (a, b) { if (srt === 'name') return a.localeCompare(b, 'uk'); if (srt === 'd' && PC) { var da = C[a].v - (PC[a] ? PC[a].v : 0), db = C[b].v - (PC[b] ? PC[b].v : 0); return db - da; } return C[b].v - C[a].v; });
     // ті, хто купував торік, а цього року — ні (лише без пошуку за назвою споживача)
-    var lost = PC && !PL.cons ? Object.keys(PC).filter(function (k) { return !C[k] && PC[k].v > 0 && (!q || k.toLowerCase().indexOf(q) >= 0); }).sort(function (a, b) { return PC[b].v - PC[a].v; }) : [];
+    var lost = PC && !PL.cons && !Y.fc ? Object.keys(PC).filter(function (k) { return !C[k] && PC[k].v > 0 && (!q || k.toLowerCase().indexOf(q) >= 0); }).sort(function (a, b) { return PC[b].v - PC[a].v; }) : [];
     var size = 50, pages = Math.max(1, Math.ceil(ck.length / size)); PL.page = Math.min(PL.page, pages - 1);
     var sb = function (k, n) { return '<button data-pls="' + k + '" class="' + (srt === k ? 'on' : '') + '">' + n + '</button>'; };
     h += '<section class="card tbl rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Кінцеві споживачі</b> · ' + num(ck.length) + (q ? ' за пошуком' : '') + ' · ' + short(ctot) + ' ₴</span><span class="grow"></span><span class="seg">' + sb('sum', 'за оборотом') + (PC ? sb('d', 'за зростанням') : '') + sb('name', 'за назвою') + '</span></div>' +
-      (ck.length ? '<div style="overflow:auto"><table class="pltbl"><thead><tr><th>#</th><th>Споживач</th><th>Регіон</th><th>Бренди</th><th style="text-align:right">Оборот ' + esc(Y.name) + '</th><th style="text-align:right">Частка</th>' + (PC ? '<th style="text-align:right">' + esc(PY.name) + '</th><th style="text-align:right">Зміна</th>' : '') + '</tr></thead><tbody>' +
+      (ck.length ? '<div style="overflow:auto"><table class="pltbl"><thead><tr><th>#</th><th>Споживач</th><th>Регіон</th><th>Бренди</th><th style="text-align:right">Оборот ' + esc(Y.name) + '</th><th style="text-align:right">Частка</th>' + (Y.fc ? '<th style="text-align:right" title="Як часто такі самі за розміром клієнти купували знову наступного року">Шанс повтору</th>' : '') + (PC ? '<th style="text-align:right">' + esc(PY.name) + '</th><th style="text-align:right">Зміна</th>' : '') + '</tr></thead><tbody>' +
         ck.slice(PL.page * size, PL.page * size + size).map(function (k, i) {
           var o = C[k], bs = Object.keys(o.brands).sort(function (a, b) { return o.brands[b] - o.brands[a]; }), rg = Object.keys(o.reg).sort(function (a, b) { return o.reg[b] - o.reg[a]; }), pv = PC ? (PC[k] ? PC[k].v : 0) : null;
-          return '<tr class="' + (PL.cons === k ? 'on' : '') + '" data-plc="' + esc(k) + '"><td class="faint num">' + (PL.page * size + i + 1) + '</td><td class="w"><b>' + esc(cut(k, 110)) + '</b></td><td class="sm">' + esc(rg.map(function (r) { return r.replace(' обл.', ''); }).join(', ')) + '</td>' +
+          return '<tr class="' + (PL.cons === k ? 'on' : '') + (k === PL_NEW ? ' nw' : '') + '" data-plc="' + esc(k) + '"><td class="faint num">' + (PL.page * size + i + 1) + '</td><td class="w"><b>' + esc(cut(k, 110)) + '</b></td><td class="sm">' + (k === PL_NEW && rg.length > 3 ? rg.length + ' регіонів · див. карту' : esc(rg.map(function (r) { return r.replace(' обл.', ''); }).join(', '))) + '</td>' +
             '<td class="sm">' + esc(bs.slice(0, 3).join(', ')) + (bs.length > 3 ? ' <span class="faint">+' + (bs.length - 3) + '</span>' : '') + '</td><td class="n num"><b>' + money(o.v) + '</b></td><td class="n num faint">' + pct(ctot ? o.v / ctot : 0, 1) + '</td>' +
+            (Y.fc ? '<td class="n num faint">' + (k === PL_NEW ? '—' : pct(PP[k] && PP[k].v ? PP[k].p / PP[k].v : 0)) + '</td>' : '') +
             (PC ? '<td class="n num faint">' + (pv ? money(pv) : '—') + '</td><td class="n num">' + planDelta(o.v, pv) + '</td>' : '') + '</tr>';
         }).join('') + '</tbody></table></div>' + (pages > 1 ? '<div class="pager"><span>Сторінка ' + (PL.page + 1) + ' з ' + pages + '</span><span class="grow"></span><button class="f" data-plp="-1"' + (PL.page ? '' : ' disabled') + '>← Назад</button><button class="f" data-plp="1"' + (PL.page < pages - 1 ? '' : ' disabled') + '>Далі →</button></div>' : '')
         : '<div class="nodata" style="height:140px">Нікого не знайдено</div>') + '</section>';
