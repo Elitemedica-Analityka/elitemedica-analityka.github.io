@@ -3106,8 +3106,21 @@
   // ---------- прогноз (оцінка) ----------
   function monthKey(t) { var d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); }
   function monthStart(k) { return new Date(Math.floor(k / 12), k % 12, 1).getTime(); }
+  // Коли база почала збирати тендери в нинішньому обсязі: шукаємо різкий стрибок кількості тендерів за робочий день
+  // (медіана 10 днів після щонайменше втричі більша за медіану 20 днів до). Дані до стрибка неповні — у прогноз не беруться.
+  function fcBreak(from, now) {
+    var cnt = {}; D.forEach(function (x) { var p = new Date(x.pub); if (x.pub >= from) { var k = new Date(p.getFullYear(), p.getMonth(), p.getDate()).getTime(); cnt[k] = (cnt[k] || 0) + 1; } });
+    var f = new Date(from), t = new Date(now), wd = [];
+    for (var d = new Date(f.getFullYear(), f.getMonth(), f.getDate() + 1); d < new Date(t.getFullYear(), t.getMonth(), t.getDate()); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) if (d.getDay() % 6) wd.push({ t: d.getTime(), n: cnt[d.getTime()] || 0 });
+    var best = null, br = 3;
+    for (var j = 20; j + 10 <= wd.length; j++) {
+      var b = med(wd.slice(j - 20, j).map(function (o) { return o.n; })), a = med(wd.slice(j, j + 10).map(function (o) { return o.n; })), r = a / Math.max(1, b);
+      if (a >= 10 && r >= br) { br = r; best = wd[j].t; }
+    }
+    return best;
+  }
   function fcVolume(L) {   // помісячні суми: повні місяці від початку збору + поточний місяць
-    var B = baseStats(), now = Date.now(), from = isFinite(B.from) ? B.from : now, cur = monthKey(now), first = monthKey(from) + (new Date(from).getDate() > 1 ? 1 : 0);
+    var B = baseStats(), now = Date.now(), from0 = isFinite(B.from) ? B.from : now, brk = fcBreak(from0, now), from = brk ? brk - DAY : from0, cur = monthKey(now), first = monthKey(from) + (new Date(from).getDate() > 1 ? 1 : 0);
     var M = {}; L.forEach(function (x) { var k = monthKey(x.pub); var o = M[k] || (M[k] = { sum: 0, n: 0, cats: {} }); o.sum += x.val; o.n++; o.cats[x.main] = (o.cats[x.main] || 0) + x.val; });
     var full = []; for (var k = Math.max(first, cur - 12); k < cur; k++) full.push({ k: k, v: M[k] || { sum: 0, n: 0, cats: {} } });
     var part = []; for (var k2 = Math.max(cur - 12, Math.min.apply(null, Object.keys(M).map(Number).concat([cur]))); k2 < Math.min(first, cur); k2++) if (M[k2]) part.push({ k: k2, v: M[k2] });   // до початку збору — неповні
@@ -3115,7 +3128,7 @@
     var curV = M[cur] || { sum: 0, n: 0, cats: {} };
     var run = dNow >= 5 ? curV.sum / dNow * dIn : null;   // темп поточного місяця (лише після 5 днів)
     var last3 = full.slice(-3), est = last3.length >= 2 ? d3.mean(last3, function (m) { return m.v.sum; }) : null;
-    var V = { full: full, part: part, from: from, cur: cur, curV: curV, run: run, dNow: dNow, dIn: dIn, est: est, lo: last3.length >= 2 ? d3.min(last3, function (m) { return m.v.sum; }) : null, hi: last3.length >= 2 ? d3.max(last3, function (m) { return m.v.sum; }) : null, last3: last3 };
+    var V = { brk: brk, full: full, part: part, from: from, cur: cur, curV: curV, run: run, dNow: dNow, dIn: dIn, est: est, lo: last3.length >= 2 ? d3.min(last3, function (m) { return m.v.sum; }) : null, hi: last3.length >= 2 ? d3.max(last3, function (m) { return m.v.sum; }) : null, last3: last3 };
     // за днями — щойно в базі є хоча б 10 повних робочих днів
     var days = fcDays(L, from, now), nW = days.filter(function (d) { return !d.we; }).length;
     if (nW >= 10) {
@@ -3203,12 +3216,12 @@
     var h = topbar('Прогноз') + '<div class="fcb"><span class="est">Оцінка</span>Усе на цій сторінці — розрахунок за історією вашої бази, а не факт. Під кожним блоком написано, як саме рахується. Фільтри діють, крім періоду.</div>';
     var curName = MON[new Date(now).getMonth()] + ' ' + new Date(now).getFullYear(), nk = V.cur + 1, nextName = MON[nk % 12] + ' ' + Math.floor(nk / 12);
     h += '<section class="kpis">' +
-      '<div class="card kpi main rise"><div class="k">Наступний місяць · ' + esc(nextName) + ' <span class="est">оцінка</span></div><div class="v num">' + (V.est != null ? short(V.est) + ' ₴' : '—') + '</div><div class="d">' + (V.days ? 'найімовірніше · 80%: від ' + short(V.lo) + ' до ' + short(V.hi) + ' ₴' + (V.sf ? ' · з урахуванням сезону' : '') : V.est != null ? 'середнє за ' + V.last3.length + ' ' + plural(V.last3.length, 'повний місяць', 'повні місяці', 'повних місяців') + ' · від ' + short(V.lo) + ' до ' + short(V.hi) : 'потрібно щонайменше 10 робочих днів історії') + '</div></div>' +
+      '<div class="card kpi main rise"><div class="k">Наступний місяць · ' + esc(nextName) + ' <span class="est">оцінка</span></div><div class="v num">' + (V.est != null ? short(V.est) + ' ₴' : '—') + '</div><div class="d">' + (V.days ? 'найімовірніше · 80%: від ' + short(V.lo) + ' до ' + short(V.hi) + ' ₴' + (V.sf ? ' · з урахуванням сезону' : ' · без урахування сезону') : V.est != null ? 'середнє за ' + V.last3.length + ' ' + plural(V.last3.length, 'повний місяць', 'повні місяці', 'повних місяців') + ' · від ' + short(V.lo) + ' до ' + short(V.hi) : 'потрібно щонайменше 10 робочих днів історії') + '</div></div>' +
       '<div class="card kpi rise"><div class="k">' + esc(curName) + ': уже оголошено</div><div class="v num">' + short(V.curV.sum) + ' ₴</div><div class="d">' + tn(V.curV.n) + ' за ' + Math.floor(V.dNow) + ' ' + plural(Math.floor(V.dNow), 'день', 'дні', 'днів') + '</div></div>' +
       '<div class="card kpi rise"><div class="k">' + esc(curName) + ' за поточним темпом <span class="est">оцінка</span></div><div class="v num">' + (V.run != null ? short(V.run) + ' ₴' : '—') + '</div><div class="d">' + (V.days ? 'оголошене + решта днів місяця · 80%: ' + short(V.runLo) + ' – ' + short(V.runHi) + ' ₴' : V.run != null ? 'оголошене ÷ ' + Math.floor(V.dNow) + ' дн. × ' + V.dIn + ' дн.' : 'рахуємо після 5-го дня місяця') + '</div></div>';
     var RP = fcRepeat(list({ period: 1 })), soon = RP.filter(function (r) { return r.from <= now + 30 * DAY && r.to >= now; });
     h += '<div class="card kpi rise"><div class="k">Очікувані повторні закупівлі <span class="est">оцінка</span></div><div class="v num">' + soon.length + '</div><div class="d">у найближчі 30 днів · за ритмом замовників</div></div></section>';
-    h += '<section class="grid fg"><div class="card ch rise"><h3>Обсяг за місяцями<span class="r">суцільне — факт · штрих — оцінка</span></h3><div class="hint">Сума оголошених тендерів; поточний місяць — оголошене й темп, наступний — найімовірніша сума з діапазоном 80%</div><div id="fcv" style="height:280px"></div></div>' +
+    h += '<section class="grid fg"><div class="card ch rise"><h3>Обсяг за місяцями<span class="r">суцільне — факт · штрих — оцінка</span></h3><div class="hint">Сума оголошених тендерів; поточний місяць — оголошене й темп, наступний — найімовірніша сума з діапазоном 80%' + (V.brk ? '. Світлі стовпчики — неповні дані: до ' + dfull(V.brk) + ' база збирала значно менше тендерів' : '') + '</div><div id="fcv" style="height:280px"></div></div>' +
       '<div class="card ch rise"><h3>Категорії: наступний місяць<span class="r">оцінка</span></h3><div class="hint">' + (V.days ? 'Найімовірніша сума (кожен тендер — за основною категорією) · стовпчики — останні 6 тижнів · стрілка — останні 4 тижні проти 4 попередніх' : 'Середнє за останні повні місяці (кожен тендер — за основною категорією) · стрілка — останній місяць проти попередніх') + '</div>' + fcCats(V) + '</div></section>';
     h += '<section class="card tbl rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Хто, ймовірно, скоро оголосить закупівлю</b> · ' + RP.length + ' · за ритмом попередніх закупівель тієї ж категорії <span class="est">оцінка</span></span></div>' +
       (RP.length ? '<div style="overflow:auto"><table><thead><tr><th>Очікується</th><th>Замовник</th><th>Категорія</th><th>Ритм</th><th style="text-align:right">Типова сума</th><th>Остання закупівля</th><th>Надійність</th></tr></thead><tbody>' +
@@ -3269,7 +3282,7 @@
       svg.append('text').attr('class', 'ax').attr('x', bx + bw / 2).attr('y', h - 6).attr('text-anchor', 'middle').text(lab);
       var g = svg.append('g').on('mousemove', function (ev) {
         showTip('<b>' + MON[b.k % 12] + ' ' + Math.floor(b.k / 12) + (b.kind === 'est' ? ' · оцінка' : b.kind === 'cur' ? ' · поточний' : '') + '</b><span>' + (b.kind === 'est' ? '≈ ' : '') + money(b.v) + '</span>' +
-          (b.kind === 'part' ? '<span class="m">Неповні дані: збір бази почався ' + dfull(V.from) + '; у прогнозі не враховано</span>' : '') +
+          (b.kind === 'part' ? '<span class="m">' + (V.brk ? 'Неповні дані: до ' + dfull(V.brk) + ' база збирала значно менше тендерів, ніж зараз; порівнювати з новими місяцями не можна, у прогнозі не враховано' : 'Неповні дані: збір бази почався ' + dfull(V.from) + '; у прогнозі не враховано') + '</span>' : '') +
           (b.kind === 'cur' && b.run ? '<span class="m">За темпом до кінця місяця ≈ ' + short(b.run) + ' ₴</span>' : '') + (b.kind === 'est' ? '<span class="m">Діапазон ' + short(b.lo) + ' – ' + short(b.hi) + ' ₴</span>' : ''), ev);
       }).on('mouseleave', hideTip);
       g.append('rect').attr('class', 'hitb').attr('x', bx - 4).attr('y', mt).attr('width', bw + 8).attr('height', h - mb - mt);
