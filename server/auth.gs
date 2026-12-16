@@ -39,6 +39,7 @@
  * і сума в другому стовпці; кожен аркуш — окремий рік (назва аркуша = назва року). Сайт отримує лише регіон, бренд,
  * кінцевого споживача (контрагента) й суму; номенклатура й решта до сайту не потрапляють.
  *   PLAN_SHEET_ID  ідентифікатор таблиці (частина посилання між /d/ і /edit)
+ *   PROJ_SHEET_ID  таблиця тендерних проєктів (вкладка «Проєкти», лише адміністратори)
  *   PLAN_EMAILS    хто, крім адміністраторів, бачить План (пошти через кому; порожньо — лише адміністратори).
  *                  Зручніше вмикати на сайті: вкладка «Адмін» → стовпець «План».
  */
@@ -54,6 +55,7 @@ function doGet(e) {
   if (p.action === 'access') return authJson_(adminAccess_(who, p));
   if (p.action === 'plan') return authJson_(planGet_(who));
   if (p.action === 'planAccess') return authJson_(planAccess_(who, p));
+  if (p.action === 'projects') return authJson_(projGet_(who));
   if (p.action === 'saveTeam') return authJson_(teamSave_(who, p));   // через GET: POST може загубити вміст при кількох акаунтах Google
   return doGetMain_(e);
 }
@@ -386,3 +388,24 @@ function planGet_(who) {
   return { ok: true, app: 'medtender', action: 'plan', years: years, at: Date.now() };
 }
 
+
+// ---------------------------------------------------------------------------
+// Проєкти: таблиця тендерних проєктів (властивість PROJ_SHEET_ID). Бачать лише адміністратори.
+// Беремо аркуші «Проекти прямі» і «Проекти партнерські» (без копій і архівів) — як текст, як його видно в таблиці.
+// ---------------------------------------------------------------------------
+function projGet_(who) {
+  if (!authIsAdmin_(who && who.email)) return { ok: false, app: 'medtender', error: 'PROJ_DENIED', message: 'Проєкти бачать лише адміністратори.' };
+  var id = String(PropertiesService.getScriptProperties().getProperty('PROJ_SHEET_ID') || '').trim();
+  if (!id) return { ok: false, app: 'medtender', error: 'PROJ_NO_SHEET', message: 'У скрипті не вказано таблицю проєктів (властивість PROJ_SHEET_ID).' };
+  var ss; try { ss = SpreadsheetApp.openById(id); } catch (err) { return { ok: false, app: 'medtender', error: 'PROJ_OPEN', message: 'Скрипт не відкрив таблицю проєктів: перевірте PROJ_SHEET_ID і що таблиця доступна власнику скрипта.' }; }
+  var out = [];
+  ss.getSheets().forEach(function (sh) {
+    var n = sh.getName(), kind = /^проекти\s+прям/i.test(n) ? 'direct' : /^проекти\s+партнер/i.test(n) ? 'partner' : '';
+    if (!kind) return;
+    var last = sh.getLastRow(), lc = sh.getLastColumn(); if (last < 2 || lc < 2) return;
+    var v = sh.getRange(1, 1, last, lc).getDisplayValues();
+    var rows = v.slice(1).filter(function (r) { return String(r[0] || '').trim() && r.some(function (c, i) { return i > 0 && String(c).trim(); }); });
+    out.push({ kind: kind, name: n, head: v[0], rows: rows });
+  });
+  return { ok: true, app: 'medtender', action: 'projects', sheets: out, at: Date.now() };
+}
