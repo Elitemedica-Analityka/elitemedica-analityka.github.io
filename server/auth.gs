@@ -164,9 +164,15 @@ function authJson_(o) { return ContentService.createTextOutput(JSON.stringify(o)
 var TEAM_M = 'Менеджери', TEAM_M_H = ['ПІБ', 'Пошта'];
 var TEAM_A = 'Закріплення клінік', TEAM_A_H = ['ЄДРПОУ замовника', 'Замовник', 'Менеджер (пошта)', 'Менеджер', 'Змінено', 'Ким змінено'];
 
+// Аркуш з заголовком. Стійко до одночасних запитів: якщо аркуш щойно створив інший запит — беремо його;
+// якщо аркуш є, але порожній (заголовок не встиг записатися) — дописуємо заголовок.
 function teamSheet_(name, head) {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(name);
-  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  if (!sh) {
+    try { sh = ss.insertSheet(name); }
+    catch (err) { SpreadsheetApp.flush(); sh = ss.getSheetByName(name); if (!sh) throw err; }
+  }
+  if (sh.getLastRow() === 0) { sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); sh.setFrozenRows(1); }
   return sh;
 }
 function teamRows_(sh, n) { var last = sh.getLastRow(); return last < 2 ? [] : sh.getRange(2, 1, last - 1, n).getValues(); }
