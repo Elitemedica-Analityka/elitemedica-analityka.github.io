@@ -769,6 +769,7 @@
     em: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="3.5"/><path d="M8 5v6M5 8h6" stroke-width="1.9"/></svg>',
     expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
     over: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1.5"/><rect x="9" y="2" width="5" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg>',
+    cat: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/></svg>',
     list: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4h10M3 8h10M3 12h6"/></svg>',
     star: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>',
     bell: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.2 1.5H2.8zM6.5 14a1.6 1.6 0 0 0 3 0"/></svg>',
@@ -797,9 +798,17 @@
 
   function sidebar() {
     NOZ = true; var a = agg(list()); NOZ = false;
-    var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['em', 'Контрагенти', ICON.em, P.my.length], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : ''], ['price', 'Ціни', ICON.price], ['fc', 'Прогноз', ICON.fc]].concat(TEAM.admin ? [['admin', 'Адмін', ICON.adm, ADM.st === 'ok' && ADM.users.some(function (u) { return !u.allowed && u.denied > 0; }) ? '<b class="nb">!</b>' : '']] : []).map(function (n) {
-      return '<button class="nav' + (UI.view === n[0] ? ' on' : '') + '" data-view="' + n[0] + '" style="--nc:var(--v-' + n[0] + ')">' + n[2] + n[1] + (n[3] ? '<span class="n">' + n[3] + '</span>' : '') + '</button>';
-    }).join('');
+    // Порядок меню. «Каталог» розкривається на місці: Тендери, Замовники, Постачальники (розкритий сам, коли відкрито один із них)
+    var CATV = ['list', 'org', 'sup'], catIn = CATV.indexOf(UI.view) >= 0, catOpen = catIn ? !UI.catShut : !!P.catOpen;
+    var navBtn = function (n, sub) { return '<button class="nav' + (sub ? ' sub' : '') + (UI.view === n[0] ? ' on' : '') + '" data-view="' + n[0] + '" style="--nc:var(--v-' + n[0] + ')">' + n[2] + n[1] + (n[3] ? '<span class="n">' + n[3] + '</span>' : '') + '</button>'; };
+    var cat = [['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup]];
+    var nav = navBtn(['over', 'Головна', ICON.over]) +
+      '<button class="nav grp' + (catIn ? ' in' : '') + '" data-act="catalog" aria-expanded="' + catOpen + '" style="--nc:var(--v-list)">' + ICON.cat + 'Каталог<span class="n chev' + (catOpen ? ' open' : '') + '">' + ICON.down + '</span></button>' +
+      (catOpen ? '<div class="navsub">' + cat.map(function (n) { return navBtn(n, 1); }).join('') + '</div>' : '') +
+      [['em', 'Контрагенти', ICON.em, P.my.length], ['comp', 'Конкуренти', ICON.comp], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['fc', 'Прогноз', ICON.fc], ['price', 'Ціни', ICON.price],
+        ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : '']]
+      .concat(TEAM.admin ? [['admin', 'Адмін', ICON.adm, ADM.st === 'ok' && ADM.users.some(function (u) { return !u.allowed && u.denied > 0; }) ? '<b class="nb">!</b>' : '']] : [])
+      .map(function (n) { return navBtn(n); }).join('');
     var sets = P.sets.length ? P.sets.map(function (s, i) {
       var c = s.f.cats && s.f.cats.length === 1 ? catColor(s.f.cats[0]) : 'var(--accent)';
       var wt = !!watchOf('set', s.name);
@@ -929,7 +938,7 @@
   function overview() {
     var L = list(), A = agg(L), cats = Object.keys(A.cat).sort(function (a, b) { return A.cat[b].sum - A.cat[a].sum; });
     var since = VISIT.prevIds ? 'з минулого візиту' : 'за добу', fresh = VISIT.prevIds ? A.fresh : A.day;
-    var h = topbar('Огляд') + (zOn() ? zcpBanner(L) : '') +
+    var h = topbar('Головна') + (zOn() ? zcpBanner(L) : '') +
       '<section class="kpis">' +
       '<div class="card kpi main rise"><div class="k">' + (zOn() ? 'Сума ЗЦП за цінами переможців · ' : 'Сума з підписаним договором · ') + esc(periodName().toLowerCase()) + '</div><div class="v num" id="k0"></div><div id="sp0"></div>' + (!zOn() && A.unsigned ? '<div class="d" title="Тендери без підписаного договору лишаються в кількості, списках і картках, але не додаються до сум огляду">ще <b>' + num(A.unsigned) + '</b> без договору — не в сумі</div>' : '') + '</div>' +
       '<div class="card kpi rise" style="animation-delay:.04s"><div class="k">Тендерів</div><div class="v num" id="k1"></div><div class="d"><b>+' + num(fresh) + '</b> ' + since + '</div></div>' +
@@ -2208,7 +2217,7 @@
   var PAL = null;
   function actions() {
     var A = [
-      ['Огляд', 'Перейти', ICON.over, function () { go('over'); }], ['Тендери', 'Перейти', ICON.list, function () { go('list'); }],
+      ['Головна', 'Перейти', ICON.over, function () { go('over'); }], ['Тендери', 'Перейти', ICON.list, function () { go('list'); }],
       ['Замовники', 'Перейти', ICON.org, function () { go('org'); }], ['Постачальники', 'Перейти', ICON.sup, function () { go('sup'); }],
       ['Конкуренти', 'Перейти', ICON.comp, function () { go('comp'); }], ['Сигнали', 'Перейти', ICON.sig, function () { go('sigs'); }],
       ['Моє: обране, нотатки, стеження', 'Перейти', ICON.star, function () { go('my'); }], ['Сплячі клієнти: список дзвінків', 'Перейти', ICON.zz, function () { go('sleep'); }],
@@ -3183,6 +3192,7 @@
     else if (act === 'sigmore') { UI.sigLim = (UI.sigLim || 120) + 200; render(); }
     else if (act === 'csv') csv();
     else if (act === 'custom') { FL.period = 'custom'; FL.from = document.getElementById('pfrom').value; FL.to = document.getElementById('pto').value; UI.pop = ''; changed(); }
+    else if (act === 'catalog') { var co = el.getAttribute('aria-expanded') !== 'true'; if (['list', 'org', 'sup'].indexOf(UI.view) >= 0) UI.catShut = !co; else { P.catOpen = co; UI.catShut = false; } saveP(); render(); }
     else if (act === 'saveset') {
       var parts = [];
       if (FL.cats.length) parts.push(FL.cats.length === 1 ? CAT[FL.cats[0]].name : FL.cats.length + ' категорії');

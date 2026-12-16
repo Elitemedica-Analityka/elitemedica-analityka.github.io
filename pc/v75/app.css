@@ -1113,3 +1113,12 @@ details.mgrg .ctiles{padding:0 0 12px}
 .adj-e.e-in{background:color-mix(in oklab,var(--accent) 14%,transparent);color:var(--accent-ink)}
 .adj-e.e-v{background:var(--line);color:var(--ink2)}
 .adj-e.e-no{background:var(--crit-bg);color:var(--crit)}
+/* Каталог у меню: група, що розкривається */
+.nav.grp{padding:5px 10px 5px 6px}
+.nav.grp svg{width:28px;height:28px;padding:6px;border-radius:8px;opacity:1;color:var(--nc);background:color-mix(in oklab,var(--nc) 13%,transparent)}
+.nav.grp:hover{background:color-mix(in oklab,var(--nc) 8%,transparent)}
+.nav.grp.in{color:var(--ink)}
+.nav.grp .chev svg{width:14px;height:14px;padding:0;background:none;color:var(--ink3);transition:transform .15s}
+.nav.grp .chev.open svg{transform:rotate(180deg)}
+.navsub{margin:2px 0 4px 20px;padding-left:8px;border-left:1px solid var(--line2)}
+.nav.sub[data-view] svg{width:24px;height:24px;padding:5px}
