@@ -26,6 +26,7 @@
  * Щоб змусити всіх увійти заново, видаліть властивість AUTH_SECRET.
  *
  * Менеджери клінік: аркуш «Менеджери» (ПІБ | Пошта) — список, з якого на сайті вибирають відповідального;
+ * Інші співробітники: аркуш «Співробітники» (ПІБ | Пошта | Посада) — ім'я й посада у вкладці «Адмін» (за клініками їх не закріплюють).
  * аркуш «Закріплення клінік» — хто за яким замовником закріплений (заповнює сайт, можна правити й вручну).
  * Обидва аркуші створюються самі при першому зверненні сайту.
  *
@@ -163,6 +164,8 @@ function authJson_(o) { return ContentService.createTextOutput(JSON.stringify(o)
 // ---------------------------------------------------------------------------
 var TEAM_M = 'Менеджери', TEAM_M_H = ['ПІБ', 'Пошта'];
 var TEAM_A = 'Закріплення клінік', TEAM_A_H = ['ЄДРПОУ замовника', 'Замовник', 'Менеджер (пошта)', 'Менеджер', 'Змінено', 'Ким змінено'];
+// Співробітники, які не закріплюються за клініками (керівник, бренд-менеджери, тендерний відділ): ім'я й посада для вкладки «Адмін»
+var TEAM_S = 'Співробітники', TEAM_S_H = ['ПІБ', 'Пошта', 'Посада'];
 
 // Аркуш з заголовком. Стійко до одночасних запитів: якщо аркуш щойно створив інший запит — беремо його;
 // якщо аркуш є, але порожній (заголовок не встиг записатися) — дописуємо заголовок.
@@ -184,6 +187,10 @@ function teamKeyIn_(v) { v = String(v).trim(); return /^\d+$/.test(v) ? 'e:' + v
 function teamManagers_() {
   return teamRows_(teamSheet_(TEAM_M, TEAM_M_H), 2).map(function (r) { return { name: String(r[0]).trim(), email: String(r[1]).trim().toLowerCase() }; })
     .filter(function (m) { return m.email && m.name; });
+}
+function teamStaff_() {
+  return teamRows_(teamSheet_(TEAM_S, TEAM_S_H), 3).map(function (r) { return { name: String(r[0]).trim(), email: String(r[1]).trim().toLowerCase(), role: String(r[2] || '').trim() }; })
+    .filter(function (m) { return m.email; });
 }
 function teamGet_(who) {
   var assign = {};
@@ -261,6 +268,8 @@ function adminUsers_(who) {
   if (!authIsAdmin_(who && who.email)) return adminNo_();
   var cfg = authCfg_(), admins = authAdmins_(), names = {};
   teamManagers_().forEach(function (m) { names[m.email] = m.name; });
+  var roles = {};
+  teamStaff_().forEach(function (m) { if (m.name) names[m.email] = m.name; if (m.role) roles[m.email] = m.role; });
   var seen = {}, users = [];
   teamRows_(teamSheet_(LOG_U, LOG_U_H), 6).forEach(function (r) {
     var e = String(r[0]).toLowerCase(); if (!e || seen[e]) return; seen[e] = 1;
@@ -268,7 +277,7 @@ function adminUsers_(who) {
   });
   cfg.list.forEach(function (e) { if (e.charAt(0) !== '@' && !seen[e]) { seen[e] = 1; users.push({ email: e, first: 0, last: 0, visits: 0, dev: '', denied: 0 }); } });
   users.forEach(function (u) {
-    u.name = names[u.email] || ''; u.admin = authAllowed_(u.email, admins); u.allowed = authAllowed_(u.email, cfg.list);
+    u.name = names[u.email] || ''; u.role = roles[u.email] || ''; u.admin = authAllowed_(u.email, admins); u.allowed = authAllowed_(u.email, cfg.list);
     u.exact = cfg.list.indexOf(u.email) >= 0;                  // доступ саме за цією поштою (а не за доменом)
   });
   var sj = teamSheet_(LOG_J, LOG_J_H), last = sj.getLastRow(), from = Math.max(2, last - 799), journal = [];

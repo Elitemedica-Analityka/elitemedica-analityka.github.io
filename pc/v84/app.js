@@ -450,7 +450,7 @@
     var sel = UI.admU || '';
     allowed.sort(function (a, b) { return (b.last || 0) - (a.last || 0) || a.email.localeCompare(b.email); });
     function row(u) {
-      var nm = admName(u), role = (u.admin ? '<span class="tag adm">адмін</span>' : '') + (TEAM.managers.some(function (m) { return m.email === u.email; }) ? '<span class="tag">менеджер</span>' : '');
+      var nm = admName(u), role = (u.admin ? '<span class="tag adm">адмін</span>' : '') + (u.role ? '<span class="tag">' + esc(u.role) + '</span>' : '') + (TEAM.managers.some(function (m) { return m.email === u.email; }) ? '<span class="tag">менеджер</span>' : '');
       var fresh = u.last && now - u.last < 15 * 60000;
       var acc = u.allowed ? (u.exact ? '<span class="ok">✓ є</span>' : '<span class="ok" title="Доступ дає домен, а не окрема пошта">✓ через домен</span>') : '<span class="no">✕ немає</span>';
       var btn = u.admin ? '' : u.allowed ? (u.exact ? '<button class="f sm" data-adm-off="' + esc(u.email) + '">Прибрати доступ</button>' : '') : '<button class="f sm on" data-adm-on="' + esc(u.email) + '">Дозволити</button>';
