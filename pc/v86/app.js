@@ -387,7 +387,7 @@
       teamAdopt(j);
     }).catch(function () { TEAM.busy = false; if (TEAM.st !== 'ok') TEAM.st = 'err'; teamShow(); });
   }
-  function teamAdopt(j) { var wasA = TEAM.admin; TEAM.st = 'ok'; TEAM.t = Date.now(); TEAM.managers = j.managers || []; TEAM.assign = j.assign || {}; TEAM.admin = !!j.admin; if (!TEAM.admin && UI.view === 'admin') UI.view = 'over'; teamShow(); if (TEAM.admin && !wasA && UI.view === 'admin') render(); }
+  function teamAdopt(j) { var wasA = TEAM.admin; TEAM.st = 'ok'; TEAM.t = Date.now(); TEAM.managers = j.managers || []; TEAM.assign = j.assign || {}; TEAM.admin = !!j.admin; TEAM.plan = !!j.plan; if (!TEAM.admin && UI.view === 'admin') UI.view = 'over'; if (!TEAM.plan && UI.view === 'plan') UI.view = 'over'; teamShow(); if (TEAM.admin && !wasA && UI.view === 'admin') render(); }
   // ---------- Адмін: хто користується сайтом (лише для пошт з AUTH_ADMINS у скрипті) ----------
   var ADM = { st: '', users: [], journal: [], domains: [], t: 0, busy: false, err: '' };   // st: '' — ще не питали, ok, no — не адмін, old — старий скрипт, err
   function admPull(force) {
@@ -629,7 +629,7 @@
     var paths = g.insert('g', '.labels').selectAll('path').data(M.locations).enter().append('path').attr('class', 'reg').attr('d', function (d) { return d.path; })
       .on('mousemove', function (ev, d) { var v = values[d.id]; showTip('<b>' + esc(REG_NAME[d.id]) + '</b>' + (v && VAL(v) ? TIP(v) : '<span class="m">Тендерів немає</span>') + '<span class="h">' + (cur === d.id ? 'Клік — показати всю Україну' : 'Клік — показати лише цю область') + '</span>', ev); })
       .on('mouseleave', hideTip)
-      .on('click', function (ev, d) { hideTip(); var name = REG_NAME[d.id]; FL.region = FL.region === name ? '' : (d.id === 'crimea' ? 'АР Крим' : name); changed(); });
+      .on('click', function (ev, d) { hideTip(); var name = REG_NAME[d.id]; if (opt.click) { opt.click(d.id === 'crimea' ? 'АР Крим' : name); return; } FL.region = FL.region === name ? '' : (d.id === 'crimea' ? 'АР Крим' : name); changed(); });
     function zoom(id) {
       paths.classed('dim', function (d) { return id && d.id !== id; }).classed('sel', function (d) { return d.id === id; });
       var tr = 'translate(0,0) scale(1)';
@@ -785,6 +785,7 @@
     comp: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="6" r="3"/><circle cx="11" cy="10" r="3"/></svg>',
     price: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12l4-4 3 3 5-6"/></svg>',
     sig: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l6 11H2L8 2zM8 7v3"/></svg>',
+    plan: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 13.5h11M4 11V8M7 11V5M10 11V7M13 11V3"/></svg>',
     fc: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8a6 6 0 1 0 2-4.5M2 2v3h3"/></svg>',
     down: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 4.5 3 3 3-3"/></svg>',
     sync: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.5 8A5.5 5.5 0 1 1 11.6 3.8M13.5 2v3h-3"/></svg>',
@@ -810,8 +811,8 @@
     var nav = navBtn(['over', 'Головна', ICON.over]) +
       '<button class="nav grp' + (catIn ? ' in' : '') + '" data-act="catalog" aria-expanded="' + catOpen + '" style="--nc:var(--v-list)">' + ICON.cat + 'Каталог<span class="n chev' + (catOpen ? ' open' : '') + '">' + ICON.down + '</span></button>' +
       (catOpen ? '<div class="navsub">' + cat.map(function (n) { return navBtn(n, 1); }).join('') + '</div>' : '') +
-      [['em', 'Контрагенти', ICON.em, P.my.length], ['comp', 'Конкуренти', ICON.comp], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['fc', 'Прогноз', ICON.fc], ['price', 'Ціни', ICON.price],
-        ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : '']]
+      [['em', 'Контрагенти', ICON.em, P.my.length], ['comp', 'Конкуренти', ICON.comp], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['fc', 'Прогноз', ICON.fc]].concat(TEAM.plan ? [['plan', 'План', ICON.plan]] : []).concat([['price', 'Ціни', ICON.price],
+        ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : '']])
       .concat(TEAM.admin ? [['admin', 'Адмін', ICON.adm, ADM.st === 'ok' && ADM.users.some(admDenied) ? '<b class="nb">!</b>' : '']] : [])
       .map(function (n) { return navBtn(n); }).join('');
     var sets = P.sets.length ? P.sets.map(function (s, i) {
@@ -1077,7 +1078,7 @@
     NOZ = true; UI.sigN = signalsOf(list()).length; UI.unseen = unseen(); NOZ = false;
     sideEl.innerHTML = sidebar();
     document.body.setAttribute('data-v', UI.view);
-    var fid = document.activeElement && /^(q|pq|myq|ptq|gq-.+)$/.test(document.activeElement.id) ? document.activeElement.id : '', focus = fid ? document.activeElement.selectionStart : -1;
+    var fid = document.activeElement && /^(q|pq|myq|ptq|plq|gq-.+)$/.test(document.activeElement.id) ? document.activeElement.id : '', focus = fid ? document.activeElement.selectionStart : -1;
     if (UI.view === 'over') {
       // карта лишається на місці, щоб наближення й зміна кольорів були плавними
       var keep = MAP && MAP.node.isConnected ? MAP.node : null;
@@ -1088,9 +1089,10 @@
       if (keep && host) host.insertBefore(keep, host.firstChild); else MAP = null;
       if (!calm() && Date.now() - UI.lastRender < 1500) mainEl.querySelectorAll('.rise').forEach(function (e) { e.classList.remove('rise'); });
       drawOverview();
-    } else { MAP = null; dropCBig(); mainEl.innerHTML = UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'admin' ? adminView() : UI.view === 'my' ? myView() : UI.view === 'sleep' ? sleepView() : UI.view === 'em' ? emView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
+    } else { MAP = null; dropCBig(); mainEl.innerHTML = UI.view === 'plan' ? planView() : UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'admin' ? adminView() : UI.view === 'my' ? myView() : UI.view === 'sleep' ? sleepView() : UI.view === 'em' ? emView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
       if (UI.view === 'comp') { var sc = document.getElementById('scat'); if (sc) scatter(sc, list(), sc.clientWidth, 330); }
       if (UI.view === 'price') { var ps = document.getElementById('pstrip'); if (ps) strip(ps, UI.pR || [], UI.pM, ps.clientWidth, 300); }
+      if (UI.view === 'plan') planDraw();
       if (UI.view === 'fc') { var fv = document.getElementById('fcv'); if (fv) fcChart(fv, UI.fcV, fv.clientWidth, 280); }
       if (UI.view === 'em') { var em = document.getElementById('emmap'); if (em) mountMap(em, EMMAP).update(UI.emRG || {}, FL.region); var ep = document.getElementById('empie'); if (ep) emPie(ep, ep.clientWidth, ep.clientHeight); } }
     addExpand(); reCBig();
@@ -2927,6 +2929,115 @@
     if (!calm()) g.transition().duration(500).delay(function (r, i) { return Math.min(600, i * 4); }).attr('r', 4.5);
   }
 
+  // ---------- План: звіт продажів з окремої Google-таблиці (через скрипт; лише адміністратори й пошти PLAN_EMAILS) ----------
+  // Дані тримаємо лише в пам’яті сторінки: на пристрої не зберігаються.
+  var PL = { st: '', years: [], err: '', busy: false, t: 0, y: '', reg: '', brand: '', cons: '', q: '', sort: 'sum', page: 0 };
+  function planPull(force) {
+    var u = gsUrl(); if (!u || PL.busy) return;
+    if (!force && PL.st === 'ok' && Date.now() - PL.t < 10 * 60000) return;
+    PL.busy = true; PL.err = ''; if (UI.view === 'plan') render();
+    F.authReady().then(function () { return F.fetch(u + '?action=plan&limit=1' + F.authQ(), { redirect: 'follow', cache: 'no-store' }); }).then(gsJson).then(function (j) {
+      PL.busy = false;
+      if (!j || j.app !== 'medtender') throw new Error('x');
+      if (j.error) { PL.st = /^AUTH_/.test(j.error) ? 'err' : 'no'; PL.err = j.message || j.error; }
+      else if (j.action !== 'plan') { PL.st = 'old'; }
+      else {
+        PL.st = 'ok'; PL.t = Date.now();
+        PL.years = (j.years || []).map(function (y) { return { name: String(y.name), rows: (y.rows || []).map(function (r) { return { reg: String(r[0] || ''), brand: String(r[1] || '').trim() || 'Без бренду', cons: String(r[2] || '').trim(), v: Number(r[3]) || 0 }; }) }; })
+          .sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+        if (!PL.years.some(function (y) { return y.name === PL.y; })) PL.y = PL.years.length ? PL.years[PL.years.length - 1].name : '';
+      }
+      if (UI.view === 'plan') render();
+    }).catch(function () { PL.busy = false; if (PL.st !== 'ok') PL.st = 'err'; PL.err = 'Не вдалося отримати План. Перевірте інтернет і спробуйте ще раз.'; if (UI.view === 'plan') render(); });
+  }
+  function planYear(name) { return PL.years.filter(function (y) { return y.name === name; })[0] || null; }
+  // skip — вимір, який не фільтруємо (щоб у його власному блоці було видно всі варіанти)
+  function planRows(y, skip) {
+    if (!y) return [];
+    var q = PL.q.toLowerCase();
+    return y.rows.filter(function (r) {
+      if (skip !== 'reg' && PL.reg && r.reg !== PL.reg) return false;
+      if (skip !== 'brand' && PL.brand && r.brand !== PL.brand) return false;
+      if (skip !== 'cons' && PL.cons && r.cons !== PL.cons) return false;
+      if (skip !== 'cons' && q && r.cons.toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+  function planBy(R, k) { var m = {}; R.forEach(function (r) { var o = m[r[k]] || (m[r[k]] = { k: r[k], v: 0, n: 0, cons: {}, brands: {}, reg: {} }); o.v += r.v; o.n++; o.cons[r.cons] = 1; o.brands[r.brand] = (o.brands[r.brand] || 0) + r.v; o.reg[r.reg] = (o.reg[r.reg] || 0) + r.v; }); return m; }
+  function planSum(R) { return R.reduce(function (a, r) { return a + r.v; }, 0); }
+  function planDelta(cur, prev) {
+    if (prev == null) return '';
+    if (!prev) return cur > 0 ? '<span class="pd up">нове</span>' : '';
+    var d = cur / prev - 1;
+    return '<span class="pd ' + (d >= 0 ? 'up' : 'dn') + '">' + (d >= 0 ? '+' : '−') + pct(Math.abs(d)) + '</span>';
+  }
+  function planView() {
+    var h = '<div class="bar"><h1>План</h1>';
+    if (PL.st === 'ok' && PL.years.length) h += '<span class="seg">' + PL.years.map(function (y) { return '<button data-ply="' + esc(y.name) + '" class="' + (y.name === PL.y ? 'on' : '') + '">' + esc(y.name) + '</button>'; }).join('') + '</span>';
+    var pk = [['reg', 'Регіон', PL.reg && PL.reg.replace(' обл.', '')], ['brand', 'Бренд', PL.brand], ['cons', 'Споживач', PL.cons && cut(orgShort(PL.cons), 40)]].filter(function (p) { return p[2]; });
+    h += pk.map(function (p) { return '<button class="f on" data-plx="' + p[0] + '" title="Прибрати фільтр">' + p[1] + ': <b>' + esc(p[2]) + '</b> ✕</button>'; }).join('') +
+      '<span class="grow"></span><label class="search">' + ICON.find + '<input id="plq" placeholder="Кінцевий споживач…" value="' + esc(PL.q) + '" autocomplete="off"></label>' +
+      '<button class="f" data-plr="1"' + (PL.busy ? ' disabled' : '') + '>' + (PL.busy ? 'Оновлюю…' : 'Оновити') + '</button></div>';
+    if (PL.st !== 'ok') {
+      planPull();
+      var msg = PL.busy || !PL.st ? 'Завантажую План…' : PL.st === 'old' ? 'Скрипт на сервері ще старий: оновіть файл auth у Apps Script і зробіть нове розгортання.' : esc(PL.err || 'Не вдалося отримати План.');
+      return h + '<section class="card nodata rise" style="height:220px">' + msg + '</section>';
+    }
+    if (!PL.years.length) return h + '<section class="card nodata rise" style="height:220px">У таблиці Плану не знайдено даних</section>';
+    var yi = PL.years.map(function (y) { return y.name; }).indexOf(PL.y), Y = PL.years[yi], PY = yi > 0 ? PL.years[yi - 1] : null;
+    var R = planRows(Y), PR = PY ? planRows(PY) : null, tot = planSum(R), ptot = PR ? planSum(PR) : null;
+    var byC = planBy(R, 'cons'), byB = planBy(R, 'brand'), byR = planBy(R, 'reg');
+    var nC = Object.keys(byC).length, nB = Object.keys(byB).length, nR = Object.keys(byR).length;
+    h += '<section class="kpis">' +
+      '<div class="card kpi main rise"><div class="k">Оборот з ПДВ · ' + esc(Y.name) + '</div><div class="v num">' + short(tot) + ' ₴</div><div class="d">' + (PY ? 'до ' + esc(PY.name) + ': ' + short(ptot) + ' ₴ ' + planDelta(tot, ptot) : money(tot)) + '</div></div>' +
+      '<div class="card kpi rise"><div class="k">Кінцевих споживачів</div><div class="v num">' + num(nC) + '</div><div class="d">' + (PR ? 'у ' + esc(PY.name) + ': ' + num(Object.keys(planBy(PR, 'cons')).length) : 'з оборотом за рік') + '</div></div>' +
+      '<div class="card kpi rise"><div class="k">Брендів</div><div class="v num">' + num(nB) + '</div><div class="d">' + (nB ? 'найбільший: ' + esc(cut(Object.keys(byB).sort(function (a, b) { return byB[b].v - byB[a].v; })[0], 26)) : '') + '</div></div>' +
+      '<div class="card kpi rise"><div class="k">Регіонів</div><div class="v num">' + num(nR) + '</div><div class="d">середньо на регіон ' + short(nR ? tot / nR : 0) + ' ₴</div></div></section>';
+    // карта (без фільтра регіону) і бренди (без фільтра бренду)
+    var RB = planRows(Y, 'brand'), PB = PY ? planBy(planRows(PY, 'brand'), 'brand') : null, B = planBy(RB, 'brand'), bk = Object.keys(B).sort(function (a, b) { return B[b].v - B[a].v; }), bmx = bk.length ? Math.max(1, B[bk[0]].v) : 1, btot = planSum(RB);
+    h += '<section class="grid fg"><div class="card ch rise"><h3>Регіони<span class="r">' + (PL.reg ? 'клік по області — уся Україна' : 'клік по області — фільтр') + '</span></h3><div class="hint">Насиченість кольору = оборот' + (PL.brand || PL.cons ? ' за вибраним брендом / споживачем' : '') + '</div><div class="mapw plmap" id="plmap"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>' +
+      '<div class="card ch rise"><h3>Бренди<span class="r">клік — фільтр</span></h3><div class="hint">Оборот за брендом' + (PY ? ' · зміна до ' + esc(PY.name) : '') + '</div><div class="plb">' +
+      (bk.length ? bk.map(function (k) { var o = B[k], on = PL.brand === k;
+        return '<button class="plbr' + (on ? ' on' : '') + (PL.brand && !on ? ' dim' : '') + '" data-plb="' + esc(k) + '"><span class="n">' + esc(k) + '<small>' + num(Object.keys(o.cons).length) + ' ' + plural(Object.keys(o.cons).length, 'споживач', 'споживачі', 'споживачів') + ' · ' + pct(btot ? o.v / btot : 0, 1) + '</small></span><b class="num">' + short(o.v) + ' ₴' + (PB ? planDelta(o.v, PB[k] ? PB[k].v : 0) : '') + '</b><span class="bar"><i style="width:' + Math.max(1, o.v / bmx * 100).toFixed(1) + '%"></i></span></button>';
+      }).join('') : '<div class="nodata">Немає даних</div>') + '</div></div></section>';
+    // споживачі (усі фільтри, крім самого споживача)
+    var RC = planRows(Y, 'cons'), C = planBy(RC, 'cons'), PC = PY ? planBy(planRows(PY, 'cons'), 'cons') : null, ctot = planSum(RC);
+    var q = PL.q.toLowerCase(), ck = Object.keys(C).filter(function (k) { return !q || k.toLowerCase().indexOf(q) >= 0; });
+    var srt = PL.sort;
+    ck.sort(function (a, b) { if (srt === 'name') return a.localeCompare(b, 'uk'); if (srt === 'd' && PC) { var da = C[a].v - (PC[a] ? PC[a].v : 0), db = C[b].v - (PC[b] ? PC[b].v : 0); return db - da; } return C[b].v - C[a].v; });
+    // ті, хто купував торік, а цього року — ні (лише без пошуку за назвою споживача)
+    var lost = PC && !PL.cons ? Object.keys(PC).filter(function (k) { return !C[k] && PC[k].v > 0 && (!q || k.toLowerCase().indexOf(q) >= 0); }).sort(function (a, b) { return PC[b].v - PC[a].v; }) : [];
+    var size = 50, pages = Math.max(1, Math.ceil(ck.length / size)); PL.page = Math.min(PL.page, pages - 1);
+    var sb = function (k, n) { return '<button data-pls="' + k + '" class="' + (srt === k ? 'on' : '') + '">' + n + '</button>'; };
+    h += '<section class="card tbl rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Кінцеві споживачі</b> · ' + num(ck.length) + (q ? ' за пошуком' : '') + ' · ' + short(ctot) + ' ₴</span><span class="grow"></span><span class="seg">' + sb('sum', 'за оборотом') + (PC ? sb('d', 'за зростанням') : '') + sb('name', 'за назвою') + '</span></div>' +
+      (ck.length ? '<div style="overflow:auto"><table class="pltbl"><thead><tr><th>#</th><th>Споживач</th><th>Регіон</th><th>Бренди</th><th style="text-align:right">Оборот ' + esc(Y.name) + '</th><th style="text-align:right">Частка</th>' + (PC ? '<th style="text-align:right">' + esc(PY.name) + '</th><th style="text-align:right">Зміна</th>' : '') + '</tr></thead><tbody>' +
+        ck.slice(PL.page * size, PL.page * size + size).map(function (k, i) {
+          var o = C[k], bs = Object.keys(o.brands).sort(function (a, b) { return o.brands[b] - o.brands[a]; }), rg = Object.keys(o.reg).sort(function (a, b) { return o.reg[b] - o.reg[a]; }), pv = PC ? (PC[k] ? PC[k].v : 0) : null;
+          return '<tr class="' + (PL.cons === k ? 'on' : '') + '" data-plc="' + esc(k) + '"><td class="faint num">' + (PL.page * size + i + 1) + '</td><td class="w"><b>' + esc(cut(k, 110)) + '</b></td><td class="sm">' + esc(rg.map(function (r) { return r.replace(' обл.', ''); }).join(', ')) + '</td>' +
+            '<td class="sm">' + esc(bs.slice(0, 3).join(', ')) + (bs.length > 3 ? ' <span class="faint">+' + (bs.length - 3) + '</span>' : '') + '</td><td class="n num"><b>' + money(o.v) + '</b></td><td class="n num faint">' + pct(ctot ? o.v / ctot : 0, 1) + '</td>' +
+            (PC ? '<td class="n num faint">' + (pv ? money(pv) : '—') + '</td><td class="n num">' + planDelta(o.v, pv) + '</td>' : '') + '</tr>';
+        }).join('') + '</tbody></table></div>' + (pages > 1 ? '<div class="pager"><span>Сторінка ' + (PL.page + 1) + ' з ' + pages + '</span><span class="grow"></span><button class="f" data-plp="-1"' + (PL.page ? '' : ' disabled') + '>← Назад</button><button class="f" data-plp="1"' + (PL.page < pages - 1 ? '' : ' disabled') + '>Далі →</button></div>' : '')
+        : '<div class="nodata" style="height:140px">Нікого не знайдено</div>') + '</section>';
+    if (lost.length) h += '<section class="card tbl rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Купували в ' + esc(PY.name) + ', а в ' + esc(Y.name) + ' — ні</b> · ' + num(lost.length) + ' · ' + short(lost.reduce(function (a, k) { return a + PC[k].v; }, 0)) + ' ₴ торішнього обороту</span></div><div style="overflow:auto"><table class="pltbl"><tbody>' +
+      lost.slice(0, 30).map(function (k) { var o = PC[k], bs = Object.keys(o.brands).sort(function (a, b) { return o.brands[b] - o.brands[a]; });
+        return '<tr><td class="w"><b>' + esc(cut(k, 110)) + '</b></td><td class="sm">' + esc(Object.keys(o.reg).join(', ').replace(/ обл\./g, '')) + '</td><td class="sm">' + esc(bs.slice(0, 3).join(', ')) + '</td><td class="n num">' + money(o.v) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' + (lost.length > 30 ? '<p class="note">Показано 30 найбільших з ' + num(lost.length) + '.</p>' : '') + '</section>';
+    h += '<p class="method">Дані — звіт продажів із Google-таблиці (кожен аркуш — рік). Використовуються лише регіон, бренд, кінцевий споживач і сума обороту з ПДВ. Зміна рахується до попереднього аркуша-року за тими самими фільтрами. Ці дані на пристрої не зберігаються, бачать їх лише адміністратори та люди, яким це дозволено в скрипті.</p>';
+    return h;
+  }
+  var PLMAP = {
+    val: function (v) { return Math.max(0, v.sum); },
+    lab: function (v) { return short(v.sum); },
+    tip: function (v) { return '<span>' + money(v.sum) + '</span><span class="m">' + num(v.n) + ' ' + plural(v.n, 'споживач', 'споживачі', 'споживачів') + '</span>'; },
+    click: function (name) { PL.reg = PL.reg === name ? '' : name; PL.page = 0; render(); }
+  };
+  function planDraw() {
+    var host = document.getElementById('plmap'); if (!host || PL.st !== 'ok') return;
+    var Y = planYear(PL.y), R = planRows(Y, 'reg'), vals = {};
+    R.forEach(function (r) { var id = REG_ID[r.reg]; if (!id) return; var o = vals[id] || (vals[id] = { sum: 0, n: 0, c: {} }); o.sum += r.v; if (!o.c[r.cons]) { o.c[r.cons] = 1; o.n++; } });
+    mountMap(host, PLMAP).update(vals, PL.reg);
+  }
+
   // ---------- прогноз (оцінка) ----------
   function monthKey(t) { var d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); }
   function monthStart(k) { return new Date(Math.floor(k / 12), k % 12, 1).getTime(); }
@@ -3083,6 +3194,19 @@
       else if (md.setwatch) { var st = P.sets[+md.setwatch]; toggleWatch('set', st.name, st.name, st.f); render(); }
       else if (md.onote) openNoteTarget(md.onote);
       return;
+    }
+    var plb = e.target.closest('[data-ply],[data-plx],[data-plb],[data-plc],[data-pls],[data-plp],[data-plr]');
+    if (plb) {
+      var pd = plb.dataset;
+      if (pd.ply) PL.y = pd.ply;
+      else if (pd.plx) PL[pd.plx] = '';
+      else if (pd.plb != null) PL.brand = PL.brand === pd.plb ? '' : pd.plb;
+      else if (pd.plc != null) PL.cons = PL.cons === pd.plc ? '' : pd.plc;
+      else if (pd.pls) PL.sort = pd.pls;
+      else if (pd.plp) { PL.page = Math.max(0, PL.page + Number(pd.plp)); render(); window.scrollTo(0, 0); return; }
+      else if (pd.plr) { planPull(true); return; }
+      if (!pd.plp) PL.page = 0;
+      render(); return;
     }
     var slb = e.target.closest('[data-slq],[data-sltl],[data-slcsv]');
     if (slb) {
@@ -3253,6 +3377,7 @@
       clearTimeout(qT); var tv = e.target.value, tg = e.target;
       qT = setTimeout(function () { if (tg.id === 'myq') UI.myq = tv.trim(); else if (tg.id === 'ptq') UI.ptq = tv.trim(); else UI.gq = { id: tg.dataset.gq, q: tv.trim() }; render(); }, 220); return;
     }
+    if (e.target.id === 'plq') { clearTimeout(qT); var lv = e.target.value; qT = setTimeout(function () { PL.q = lv.trim(); PL.page = 0; render(); }, 220); return; }
     if (e.target.id === 'pq') { clearTimeout(qT); var pv = e.target.value; qT = setTimeout(function () { UI.pq = pv.trim(); UI.page = 0; render(); }, 260); return; }
     if (e.target.id !== 'q') return; clearTimeout(qT); var v = e.target.value; qT = setTimeout(function () { FL.q = v; render(); }, 220); });
   document.addEventListener('submit', function (e) {

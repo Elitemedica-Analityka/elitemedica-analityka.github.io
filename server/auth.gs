@@ -34,6 +34,12 @@
  * Адміністратор бачить на сайті вкладку «Адмін»: хто й коли заходив, з якого пристрою, хто намагався увійти без доступу,
  * і може сам надавати або прибирати доступ (сайт змінює AUTH_EMAILS). Відвідування пишуться в аркуші
  * «Користувачі сайту» (підсумок по кожній пошті) і «Журнал відвідувань» (останні ~5000 подій); вони створюються самі.
+ *
+ * План (вкладка «План» на сайті): звіт продажів з окремої Google-таблиці — ієрархія Регіон → Бренд → Контрагент → Номенклатура
+ * і сума в другому стовпці; кожен аркуш — окремий рік (назва аркуша = назва року). Сайт отримує лише регіон, бренд,
+ * кінцевого споживача (контрагента) й суму; номенклатура й решта до сайту не потрапляють.
+ *   PLAN_SHEET_ID  ідентифікатор таблиці (частина посилання між /d/ і /edit)
+ *   PLAN_EMAILS    хто, крім адміністраторів, бачить План (пошти через кому; порожньо — лише адміністратори)
  */
 
 function doGet(e) {
@@ -45,6 +51,7 @@ function doGet(e) {
   if (p.action === 'team') return authJson_(teamGet_(who));
   if (p.action === 'users') return authJson_(adminUsers_(who));
   if (p.action === 'access') return authJson_(adminAccess_(who, p));
+  if (p.action === 'plan') return authJson_(planGet_(who));
   if (p.action === 'saveTeam') return authJson_(teamSave_(who, p));   // через GET: POST може загубити вміст при кількох акаунтах Google
   return doGetMain_(e);
 }
@@ -198,7 +205,7 @@ function teamGet_(who) {
     var k = teamKeyIn_(r[0]), m = String(r[2]).trim().toLowerCase();
     if (k && m) assign[k] = { m: m, n: String(r[1]), at: r[4] instanceof Date ? r[4].getTime() : 0, by: String(r[5] || '') };
   });
-  return { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '', admin: authIsAdmin_(who && who.email) };
+  return { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '', admin: authIsAdmin_(who && who.email), plan: planCan_(who) };
 }
 // body: { org: ключ замовника, name: назва, m: пошта менеджера або '' (зняти) }
 function teamSave_(who, body) {
@@ -306,3 +313,59 @@ function adminAccess_(who, p) {
   } finally { lock.releaseLock(); }
   return adminUsers_(who);
 }
+
+
+// ---------------------------------------------------------------------------
+// План: звіт продажів з окремої таблиці (властивість PLAN_SHEET_ID). Бачать адміністратори й пошти з PLAN_EMAILS.
+// ---------------------------------------------------------------------------
+function planCan_(who) {
+  var e = who && who.email; if (!e) return false;               // без входу через Google План не віддаємо ніколи
+  if (authIsAdmin_(e)) return true;
+  var list = String(PropertiesService.getScriptProperties().getProperty('PLAN_EMAILS') || '').toLowerCase().split(/[\s,;]+/).filter(String);
+  return authAllowed_(e, list);
+}
+// Сума з клітинки: число або текст «2 354 529,75» → копійки (ціле), інакше null
+function planNum_(v) {
+  if (typeof v === 'number') return Math.round(v * 100);
+  v = String(v == null ? '' : v).replace(/[\s\u00a0]/g, '').replace(',', '.');
+  return /^-?\d+(\.\d+)?$/.test(v) ? Math.round(parseFloat(v) * 100) : null;
+}
+// Ієрархію розпізнаємо за сумами: сума рядка дорівнює сумі рядків рівнем нижче (так 1С будує звіт)
+function planParse_(rows) {
+  var i = 0;
+  while (i < rows.length && planNum_(rows[i][1]) === null) i++;   // шапка звіту
+  function take(level, target) {
+    var acc = 0, nodes = [];
+    while (i < rows.length) {
+      var name = String(rows[i][0] == null ? '' : rows[i][0]).trim(), v = planNum_(rows[i][1]);
+      i++;
+      if (v === null) continue;
+      var node = { n: name, v: v };
+      if (level < 2) node.c = take(level + 1, v);
+      else if (level === 2) take(3, v);                          // номенклатуру пропускаємо
+      if (level < 3) nodes.push(node);
+      acc += v;
+      if (target !== undefined && acc === target) break;
+    }
+    return nodes;
+  }
+  return take(0);
+}
+function planGet_(who) {
+  if (!planCan_(who)) return { ok: false, app: 'medtender', error: 'PLAN_DENIED', message: 'План бачать лише адміністратори й люди зі списку PLAN_EMAILS у скрипті.' };
+  var id = String(PropertiesService.getScriptProperties().getProperty('PLAN_SHEET_ID') || '').trim();
+  if (!id) return { ok: false, app: 'medtender', error: 'PLAN_NO_SHEET', message: 'У скрипті не вказано таблицю Плану (властивість PLAN_SHEET_ID).' };
+  var ss; try { ss = SpreadsheetApp.openById(id); } catch (err) { return { ok: false, app: 'medtender', error: 'PLAN_OPEN', message: 'Скрипт не відкрив таблицю Плану: перевірте PLAN_SHEET_ID і що таблиця доступна власнику скрипта.' }; }
+  var years = [];
+  ss.getSheets().forEach(function (sh) {
+    var last = sh.getLastRow(); if (last < 2 || sh.getLastColumn() < 2) return;
+    var rows = sh.getRange(1, 1, last, 2).getValues(), recs = [];
+    planParse_(rows).forEach(function (r) {
+      if (/^(разом|итого|всього|усього|total)$/i.test(r.n)) return;
+      (r.c || []).forEach(function (b) { (b.c || []).forEach(function (c) { recs.push([r.n, b.n, c.n, c.v / 100]); }); });
+    });
+    if (recs.length) years.push({ name: sh.getName(), rows: recs });
+  });
+  return { ok: true, app: 'medtender', action: 'plan', years: years, at: Date.now() };
+}
+
