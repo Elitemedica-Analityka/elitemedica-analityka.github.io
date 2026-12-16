@@ -25,6 +25,7 @@
   --accent:#0086BF; --accent-ink:#00709F; --accent-soft:rgba(0,134,191,.09);
   --brand:#0086BF; --lime:#C4D600; --magenta:#CE0F69; --cgray:#B1B3B3;   /* Elite Medica: Pantone 7460 C, 382 C, 214 C, Cool Gray 5 C */
   --s0:#B1B3B3; --s1:#0086BF; --s2:#A8BC00; --s3:#CE0F69; --s4:#F08A24; --s5:#7A5AD6; --s6:#00A39A; --s7:#D4A000; --s8:#3D5DA8;
+  --s9:#5BC2E7; --s10:#004F71; --s11:#6F8F00; --s12:#C9D23A; --s13:#8A0B47; --s14:#F07BAE; --s15:#00738A; --s16:#6CCFC4; --s17:#9C3D8F;   /* відтінки кольорів компанії */
   --q0:#eef1f2; --q1:#D3EBF6; --q2:#A6D6EC; --q3:#6DBBDF; --q4:#2E9CCF; --q5:#0079AD; --q6:#00557A;
   --good:#6B8E00; --warn:#c98a00; --warn-bg:rgba(251,179,21,.16); --crit:#CE0F69; --crit-bg:rgba(206,15,105,.10);
   --sh1:0 1px 2px rgba(14,17,22,.04);
@@ -38,6 +39,7 @@
   --ink:#f1f2f4; --ink2:#a2a8b3; --ink3:#6f7580; --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.13);
   --accent:#2DA6DC; --accent-ink:#6CC4EA; --accent-soft:rgba(45,166,220,.14);
   --s0:#5F6262; --s1:#1A9AD6; --s2:#94A600; --s3:#E0347F; --s4:#DC7614; --s5:#8C70E0; --s6:#00A39A; --s7:#BE8E00; --s8:#5A7CC8;
+  --s9:#6FCBEB; --s10:#2E86B3; --s11:#7E9E10; --s12:#D4DC55; --s13:#B8326E; --s14:#F28FBB; --s15:#159CB0; --s16:#5FC7BC; --s17:#B65AA8;
   --q0:#1a1d21; --q1:#0F2E3D; --q2:#0D4560; --q3:#0A5F86; --q4:#0B7DB0; --q5:#3AA6D8; --q6:#8FD0EE;
   --good:#B5C800; --warn:#fbb315; --warn-bg:rgba(251,179,21,.14); --crit:#F0559A; --crit-bg:rgba(224,52,127,.18);
   --sh1:0 1px 0 rgba(255,255,255,.03) inset;
@@ -688,7 +690,7 @@ html.noscroll{overflow:hidden}
 /* верхня панель вміщається в один рядок і на ноутбуках */
 .bar .search{flex:0 1 210px;min-width:110px}
 @media (max-width:1480px){.bar .f{padding:0 9px;gap:4px}.bar{gap:6px}.bar h1{font-size:20px}}
-@media (max-width:1400px){.bar .search{flex-basis:160px;min-width:96px}.bar .search .kbd{display:none}.bar .f{padding:0 8px}}
+@media (max-width:1560px){.bar .search{flex-basis:160px;min-width:96px}.bar .search .kbd{display:none}.bar .f{padding:0 8px}}
 /* стан спільних груп (Google-таблиця) */
 .gsb{display:inline-flex;align-items:center;gap:6px;margin-right:10px;padding:0 10px;height:24px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap;color:var(--ink2);background:var(--surface2)}
 .gsb::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.85}
