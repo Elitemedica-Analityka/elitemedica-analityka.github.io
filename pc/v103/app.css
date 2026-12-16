@@ -1270,3 +1270,8 @@ button.pjflt:hover{color:var(--v-proj);border-color:var(--v-proj)} button.pjflt.
 .pjtop .pjreg .mapw{display:flex;flex-direction:column;justify-content:center}
 .pj3c .pjyr button{grid-template-columns:44px minmax(40px,1fr) 78px 96px;gap:8px}
 .pj3c .pjmini .pltbl th:nth-child(5),.pj3c .pjmini .pltbl td:nth-child(5){display:none}
+.pjrow2 .pjc.pjw{margin-top:0}
+.pjrow2 .pjw .pjchips{gap:4px} .pjrow2 .pjw .pjchip{font-size:11px;padding:1px 8px}
+.pjrow2 .plb{max-height:none;overflow:visible}
+.pjrow2 .pjw .pjmini .pjt td:nth-child(2){white-space:nowrap} .pjrow2 .pjw .pjmini .pjt td:nth-child(3){min-width:110px} .pjrow2 .pjw .pjmini .pjt td.w{min-width:240px}
+.pjrow2 .pjw .pjmini .pjt td{padding-top:7px;padding-bottom:7px}
