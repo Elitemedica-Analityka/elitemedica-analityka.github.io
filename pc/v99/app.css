@@ -1199,3 +1199,6 @@ body[data-v="proj"]{--vc:var(--v-proj)}
 .pjbs>div.w{background:var(--warn-bg)} .pjbs>div.e{background:color-mix(in srgb,var(--crit) 10%,transparent)}
 .pjold{all:unset;cursor:pointer;grid-column:1/-1;font-size:11.5px;color:#B54708;background:var(--warn-bg);border-radius:8px;padding:5px 10px} .pjold:hover,.pjold.on{box-shadow:inset 0 0 0 1px #B54708}
 :root[data-theme=dark] .pjold{color:var(--warn)}
+.pjmg:not(.bigm){display:none}
+.pjmb{color:var(--ink);font-weight:600} .pjmb svg{width:14px;height:14px}
+.pjmg.bigm table tr[data-pjm]{cursor:pointer}

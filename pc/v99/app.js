@@ -3286,7 +3286,7 @@
     pjRows('mgr').forEach(function (r) { var o = mo(r.mgr); o.n++; if (r.sg === 'work' || r.sg === 'bid') { o.w++; o.ws += r.v; } if (r.sg === 'done' || r.sg === 'ship') { o.ww += r.v; } if (r.sg === 'lost') o.l++; });
     pjRows('mgr,y').forEach(function (r) { if (r.debt > 0 || r.to > 1) { var o = mo(r.mgr); o.debt += r.debt; o.to += r.to; } });
     var mk = Object.keys(M).sort(function (a, b) { return M[b].ww + M[b].ws - (M[a].ww + M[a].ws); });
-    h += '<section class="card tbl rise" style="margin-top:12px"><div class="pager" style="border-bottom:1px solid var(--line)"><span><b>Менеджери</b> · клік — фільтр</span><span class="grow"></span><span class="faint sm">* гроші — актуально, з усіх років</span></div><div style="overflow:auto"><table class="pltbl"><thead><tr><th>Менеджер</th><th style="text-align:right">Проєктів</th><th style="text-align:right">Пропрацювання</th><th style="text-align:right">Виграно / реалізовано</th><th style="text-align:right">Конверсія</th><th style="text-align:right" title="Усі роки — актуально на сьогодні">Ще відвантажити*</th><th style="text-align:right" title="Усі роки — актуально на сьогодні">Не оплачено*</th></tr></thead><tbody>' +
+    h += '<section class="card ch tbl pjmg"><h3>Менеджери<span class="r">клік по рядку — фільтр сторінки · * гроші — актуально, з усіх років</span></h3><div style="overflow:auto"><table class="pltbl"><thead><tr><th>Менеджер</th><th style="text-align:right">Проєктів</th><th style="text-align:right">Пропрацювання</th><th style="text-align:right">Виграно / реалізовано</th><th style="text-align:right">Конверсія</th><th style="text-align:right" title="Усі роки — актуально на сьогодні">Ще відвантажити*</th><th style="text-align:right" title="Усі роки — актуально на сьогодні">Не оплачено*</th></tr></thead><tbody>' +
       mk.map(function (k) { var o = M[k], w = pjRows('mgr').filter(function (r) { return r.mgr === k; }), cv = pjConv(w);
         return '<tr class="' + (PJ.mgr === k ? 'on' : '') + '" data-pjm="' + esc(k) + '"><td><b>' + esc(k) + '</b></td><td class="n num">' + num(o.n) + '</td><td class="n num">' + (o.w ? num(o.w) + ' · <b>' + short(o.ws) + ' ₴</b>' : '—') + '</td><td class="n num">' + (cv.w ? num(cv.w) + ' · <b>' + short(o.ww) + ' ₴</b>' : '—') + '</td>' +
           '<td class="n num">' + (cv.p == null ? '—' : '<span class="pjcv" style="--p:' + Math.round(cv.p * 100) + '%">' + pct(cv.p) + '</span>') + '</td><td class="n num">' + (o.to > 1 ? short(o.to) + ' ₴' : '—') + '</td><td class="n num">' + (o.debt > 1 ? '<span class="late">' + short(o.debt) + ' ₴</span>' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
@@ -3351,6 +3351,7 @@
       opt('brand', 'Бренд', function (r) { return r.brands; }) +
       opt('type', 'Процедура', pjType) +
       (PJ.kind !== 'direct' ? opt('pt', 'Партнер', function (r) { return r.pt; }) : '') +
+      '<button class="f pjmb" data-act="pjmgr" title="Відкрити таблицю менеджерів"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 14c0-2.5 2-4.2 4.5-4.2s4.5 1.7 4.5 4.2"/><path d="M10.5 3.3a2.3 2.3 0 0 1 0 4.4M12 9.9c1.5.5 2.5 2 2.5 4.1"/></svg>Менеджери</button>' +
       (PJ.blk && PJ_BLK[PJ.blk] ? '<button class="f on" data-pjx="blk" title="Прибрати фільтр блоку">Блок: <b>' + esc(PJ_BLK[PJ.blk][0]) + '</b> ✕</button>' : '') +
       (any ? '<button class="f" data-pjx="all">Скинути всі фільтри</button>' : '') + '</div>';
   }
@@ -3691,7 +3692,7 @@
       else if (jd.pjx) PJ[jd.pjx] = '';
       else if (jd.pjl) PJ.blk = PJ.blk === jd.pjl ? '' : jd.pjl;
       else if (jd.pjs) PJ.stage = PJ.stage === jd.pjs ? '' : jd.pjs;
-      else if (jd.pjm != null) PJ.mgr = PJ.mgr === jd.pjm ? '' : jd.pjm;
+      else if (jd.pjm != null) { PJ.mgr = PJ.mgr === jd.pjm ? '' : jd.pjm; if (CBIG) closeCBig(); }
       else if (jd.pjb != null) PJ.brand = PJ.brand === jd.pjb ? '' : jd.pjb;
       else if (jd.pjo != null) PJ.open = PJ.open === jd.pjo ? '' : jd.pjo;
       else if (jd.pja) PJ.all = !PJ.all;
@@ -3822,6 +3823,7 @@
     else if (act === 'supclose') closeBig();
     else if (act === 'cbig') { var cc = e.target.closest('.card.ch'); if (cc) openCBig(cc, true); }
     else if (act === 'cclose') closeCBig();
+    else if (act === 'pjmgr') { var pm = mainEl.querySelector('.pjmg'); if (pm) openCBig(pm, true); }
     else if (act === 'emlist') { var ml = mainEl.querySelector('.card[data-xk="em|' + (P.emG && grpById(P.emG) ? 'grp' : 'my') + '"]'); if (ml) openCBig(ml, true); }
     else if (act === 'pres') { UI.pop = ''; render(); openPres(); }
     else if (act === 'printdw') printDrawer();
