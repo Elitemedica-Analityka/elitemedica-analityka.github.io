@@ -667,7 +667,7 @@
       p.sum += wn.a; p.ids[x.id] = 1; p.cats[x.main] = (p.cats[x.main] || 0) + wn.a; }); });
     var P2 = Object.keys(m).map(function (k) { var p = m[k]; p.n = Object.keys(p.ids).length; p.cat = Object.keys(p.cats).sort(function (a, b) { return p.cats[b] - p.cats[a]; })[0]; return p; }).sort(function (a, b) { return b.sum - a.sum; });
     if (!P2.length) { host.innerHTML = '<div class="nodata">У вибірці ще немає визначених переможців</div>'; return; }
-    var big = !!host.closest('.pres-root'), top = P2.slice(0, host.closest('.bigm') ? 30 : 10), mx = top[0].sum;
+    var big = !!host.closest('.pres-root'), wide = !!host.closest('.bigm'), top = P2.slice(0, wide ? 100 : 10), mx = top[0].sum;   // у розгорнутому вікні — до 100 пар з прокруткою
     host.innerHTML = '<div class="flows' + (big ? ' big' : '') + '">' + top.map(function (p) {
       var c = catColor(p.cat);
       return '<div class="fr2"><button class="o" data-open-org="' + esc(p.okey) + '" title="' + esc(p.org) + ' — досьє замовника">' + esc(orgShort(p.org)) + '</button>' +
@@ -680,7 +680,7 @@
     var fl = host.firstChild, ft = fl.querySelector('.ft'), rows = fl.querySelectorAll('.fr2'), k = rows.length;
     function foot() { var sh = top.slice(0, k).reduce(function (a, p) { return a + p.sum; }, 0); ft.textContent = (P2.length > k ? 'Ще ' + num(P2.length - k) + ' ' + plural(P2.length - k, 'пара', 'пари', 'пар') + ' · ' : '') + 'показані пари — ' + pct(sh / tot) + ' суми перемог'; }
     foot();
-    while (k > 2 && fl.scrollHeight > host.clientHeight + 1) { rows[--k].remove(); foot(); }
+    if (!wide) while (k > 2 && fl.scrollHeight > host.clientHeight + 1) { rows[--k].remove(); foot(); }
   }
 
 
