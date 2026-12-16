@@ -379,7 +379,94 @@
       teamAdopt(j);
     }).catch(function () { TEAM.busy = false; if (TEAM.st !== 'ok') TEAM.st = 'err'; teamShow(); });
   }
-  function teamAdopt(j) { TEAM.st = 'ok'; TEAM.t = Date.now(); TEAM.managers = j.managers || []; TEAM.assign = j.assign || {}; teamShow(); }
+  function teamAdopt(j) { var wasA = TEAM.admin; TEAM.st = 'ok'; TEAM.t = Date.now(); TEAM.managers = j.managers || []; TEAM.assign = j.assign || {}; TEAM.admin = !!j.admin; if (!TEAM.admin && UI.view === 'admin') UI.view = 'over'; teamShow(); if (TEAM.admin && !wasA && UI.view === 'admin') render(); }
+  // ---------- Адмін: хто користується сайтом (лише для пошт з AUTH_ADMINS у скрипті) ----------
+  var ADM = { st: '', users: [], journal: [], domains: [], t: 0, busy: false, err: '' };   // st: '' — ще не питали, ok, no — не адмін, old — старий скрипт, err
+  function admPull(force) {
+    var u = gsUrl(); if (!u || ADM.busy || !TEAM.admin) return;
+    if (!force && Date.now() - ADM.t < 60000) return;
+    ADM.busy = true; ADM.err = '';
+    F.authReady().then(function () { return F.fetch(u + '?action=users&limit=1' + F.authQ(), { redirect: 'follow', cache: 'no-store' }); }).then(gsJson).then(function (j) {
+      ADM.busy = false; admAdopt(j);
+    }).catch(function () { ADM.busy = false; ADM.st = ADM.st === 'ok' ? 'ok' : 'err'; ADM.err = 'Не вдалося отримати дані. Перевірте інтернет і спробуйте ще раз.'; if (UI.view === 'admin') render(); });
+  }
+  function admAdopt(j) {
+    if (!j || j.app !== 'medtender') throw new Error('x');
+    if (/^AUTH_/.test(j.error || '')) { ADM.st = 'err'; ADM.err = j.message || 'Потрібно увійти ще раз.'; F.authOut && j.error === 'AUTH_REQUIRED' && render(); }
+    else if (j.error === 'NOT_ADMIN') { ADM.st = 'no'; TEAM.admin = false; teamShow(); }
+    else if (j.error) { ADM.err = j.message || j.error; toast(ADM.err); }
+    else if (j.action !== 'users') ADM.st = 'old';
+    else { ADM.st = 'ok'; ADM.t = Date.now(); ADM.users = j.users || []; ADM.journal = j.journal || []; ADM.domains = j.domains || []; ADM.me = j.me || ''; }
+    if (UI.view === 'admin') render();
+  }
+  function admAccess(email, on) {
+    var u = gsUrl(); if (!u || ADM.busy) return;
+    ADM.busy = true; if (UI.view === 'admin') render();
+    F.authReady().then(function () { return F.fetch(u + '?action=access&limit=1&email=' + encodeURIComponent(email) + '&on=' + (on ? 1 : 0) + F.authQ(), { redirect: 'follow', cache: 'no-store' }); }).then(gsJson).then(function (j) {
+      ADM.busy = false;
+      if (j && j.ok) toast(on ? 'Доступ надано: ' + email + '. Людина може увійти через Google.' : 'Доступ прибрано: ' + email + '.');
+      admAdopt(j);
+    }).catch(function () { ADM.busy = false; toast('Не вдалося змінити доступ. Спробуйте ще раз.'); if (UI.view === 'admin') render(); });
+  }
+  function admWhen(t) { if (!t) return '—'; var d = new Date(t); return d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }); }
+  function admName(u) { return u.name || mgrName(u.email) !== u.email && mgrName(u.email) || ''; }
+  function adminView() {
+    var h = '<div class="bar"><h1>Адмін</h1><span class="faint" style="font-size:12.5px">Хто користується сайтом. Цю вкладку бачать лише адміністратори.</span><span class="grow"></span>' +
+      '<button class="f" data-act="admrefresh"' + (ADM.busy ? ' disabled' : '') + '>' + (ADM.busy ? 'Оновлюю…' : 'Оновити') + '</button></div>';
+    if (!TEAM.admin) return h + '<section class="card mb"><p class="empty">Ця вкладка доступна лише адміністратору.</p></section>';
+    if (ADM.st === 'old') return h + '<section class="card mb"><p class="empty">Скрипт на сервері ще старий. Оновіть файл auth у Apps Script і зробіть нове розгортання.</p></section>';
+    if (ADM.st !== 'ok') { admPull(); return h + '<section class="card mb"><p class="empty">' + (ADM.err ? esc(ADM.err) : 'Завантажую список користувачів…') + '</p></section>'; }
+    var now = Date.now(), t0 = sod(now), U = ADM.users, J = ADM.journal;
+    var act = function (d) { return U.filter(function (u) { return u.allowed && u.last >= d; }).length; };
+    var allowed = U.filter(function (u) { return u.allowed; }), denied = U.filter(function (u) { return !u.allowed && u.denied > 0; });
+    var never = allowed.filter(function (u) { return !u.last; }).length;
+    // активність по днях: скільки різних людей заходило
+    var days = []; for (var i = 29; i >= 0; i--) days.push({ t: t0 - i * DAY, who: {} });
+    J.forEach(function (j) { if (j.ev === 'відмова') return; var k = Math.floor((j.at - (t0 - 29 * DAY)) / DAY); if (k >= 0 && k < 30) days[k].who[j.email] = 1; });
+    var mx = Math.max.apply(null, days.map(function (d) { return Object.keys(d.who).length; }).concat([1]));
+    h += '<div class="adk rise">' +
+      '<div class="card adt"><span class="l">Мають доступ</span><b class="num">' + allowed.length + '</b><span class="s">' + (ADM.domains.length ? 'і весь домен ' + esc(ADM.domains.join(', ')) : never ? never + ' ще не входили' : 'усі вже входили') + '</span></div>' +
+      '<div class="card adt"><span class="l">Сьогодні</span><b class="num">' + act(t0) + '</b><span class="s">' + plural(act(t0), 'людина заходила', 'людини заходили', 'людей заходило') + '</span></div>' +
+      '<div class="card adt"><span class="l">За 7 днів</span><b class="num">' + act(t0 - 6 * DAY) + '</b><span class="s">активних користувачів</span></div>' +
+      '<div class="card adt"><span class="l">За 30 днів</span><b class="num">' + act(t0 - 29 * DAY) + '</b><span class="s">активних користувачів</span></div>' +
+      '<div class="card adt' + (denied.length ? ' warn' : '') + '"><span class="l">Без доступу</span><b class="num">' + denied.length + '</b><span class="s">намагались увійти</span></div></div>';
+    h += '<section class="card mb rise" style="animation-delay:.04s"><div class="mb-h"><h2>Активність · 30 днів</h2><span class="faint sm">скільки різних людей заходило щодня</span></div><div class="adbars">' +
+      days.map(function (d, i) { var n = Object.keys(d.who).length, dt = new Date(d.t), we = dt.getDay() === 0 || dt.getDay() === 6;
+        return '<span class="adb' + (we ? ' we' : '') + (i === 29 ? ' td' : '') + '" title="' + esc(dt.toLocaleDateString('uk-UA', { weekday: 'short', day: 'numeric', month: 'long' }) + ': ' + n + ' ' + plural(n, 'людина', 'людини', 'людей')) + '"><i style="height:' + (n ? Math.max(6, n / mx * 100) : 2).toFixed(0) + '%"></i>' + (i % 7 === 2 || i === 29 ? '<small>' + dt.getDate() + '.' + String(dt.getMonth() + 1).padStart(2, '0') + '</small>' : '') + '</span>';
+      }).join('') + '</div></section>';
+    // користувачі
+    var sel = UI.admU || '';
+    allowed.sort(function (a, b) { return (b.last || 0) - (a.last || 0) || a.email.localeCompare(b.email); });
+    function row(u) {
+      var nm = admName(u), role = (u.admin ? '<span class="tag adm">адмін</span>' : '') + (TEAM.managers.some(function (m) { return m.email === u.email; }) ? '<span class="tag">менеджер</span>' : '');
+      var fresh = u.last && now - u.last < 15 * 60000;
+      var acc = u.allowed ? (u.exact ? '<span class="ok">✓ є</span>' : '<span class="ok" title="Доступ дає домен, а не окрема пошта">✓ через домен</span>') : '<span class="no">✕ немає</span>';
+      var btn = u.admin ? '' : u.allowed ? (u.exact ? '<button class="f sm" data-adm-off="' + esc(u.email) + '">Прибрати доступ</button>' : '') : '<button class="f sm on" data-adm-on="' + esc(u.email) + '">Дозволити</button>';
+      return '<tr class="' + (sel === u.email ? 'on' : '') + '"><td><button class="adu" data-adm-u="' + esc(u.email) + '" title="Показати журнал цієї людини"><span class="av' + (fresh ? ' live' : '') + '">' + esc((nm || u.email).split(/[\s.@]+/).filter(Boolean).slice(0, 2).map(function (s) { return s.charAt(0).toUpperCase(); }).join('')) + '</span><span><b>' + esc(nm || u.email) + '</b>' + (nm ? '<small>' + esc(u.email) + '</small>' : '') + '</span></button></td>' +
+        '<td>' + role + '</td><td>' + (u.last ? '<b>' + esc(fresh ? 'зараз на сайті' : ago(u.last)) + '</b><small>' + esc(admWhen(u.last)) + '</small>' : '<span class="faint">ще не входили</span>') + '</td>' +
+        '<td class="num">' + (u.visits || '—') + '</td><td>' + esc(u.dev || '—') + '</td><td>' + (u.first ? esc(dfull(u.first)) : '—') + '</td><td>' + acc + '</td><td class="r">' + btn + '</td></tr>';
+    }
+    var th = '<thead><tr><th>Користувач</th><th>Роль</th><th>Останній візит</th><th>Візитів</th><th>Пристрій</th><th>Перший вхід</th><th>Доступ</th><th></th></tr></thead>';
+    h += '<section class="card mb rise" style="animation-delay:.08s"><div class="mb-h"><h2>Користувачі<span>' + allowed.length + '</span></h2>' +
+      '<form class="adadd" data-adm-form><input id="admmail" type="email" placeholder="пошта@приклад.com або @домен.ua" autocomplete="off" aria-label="Пошта для доступу"><button class="f on" type="submit"' + (ADM.busy ? ' disabled' : '') + '>Надати доступ</button></form></div>' +
+      '<div style="overflow:auto"><table class="adtbl">' + th + '<tbody>' + allowed.map(row).join('') + '</tbody></table></div>' +
+      '<p class="note">Візит — це вхід або повернення на сайт після перерви понад 30 хвилин. Доступ через домен (наприклад, @firma.ua) прибирається лише в налаштуваннях скрипта.</p></section>';
+    if (denied.length) h += '<section class="card mb rise" style="animation-delay:.1s"><div class="mb-h"><h2>Намагались увійти без доступу<span>' + denied.length + '</span></h2><span class="faint sm">якщо це ваш співробітник — натисніть «Дозволити»</span></div>' +
+      '<div style="overflow:auto"><table class="adtbl"><thead><tr><th>Пошта</th><th>Остання спроба</th><th>Спроб</th><th></th></tr></thead><tbody>' +
+      denied.sort(function (a, b) { return (b.first || 0) - (a.first || 0); }).map(function (u) {
+        var lj = J.filter(function (j) { return j.email === u.email; })[0];
+        return '<tr><td><b>' + esc(u.email) + '</b></td><td>' + esc(lj ? admWhen(lj.at) : u.first ? dfull(u.first) : '—') + '</td><td class="num">' + u.denied + '</td><td class="r"><button class="f sm on" data-adm-on="' + esc(u.email) + '">Дозволити</button></td></tr>';
+      }).join('') + '</tbody></table></div></section>';
+    // журнал
+    var JL = sel ? J.filter(function (j) { return j.email === sel; }) : J, names = {};
+    U.forEach(function (u) { names[u.email] = admName(u); });
+    h += '<section class="card mb rise" style="animation-delay:.12s"><div class="mb-h"><h2>Журнал' + (sel ? ' · ' + esc(names[sel] || sel) : '') + '<span>' + JL.length + '</span></h2>' + (sel ? '<button class="lnk sm" data-adm-u="">Показати всіх</button>' : '<span class="faint sm">натисніть на людину в таблиці, щоб побачити лише її</span>') + '</div>' +
+      (JL.length ? '<div class="adj">' + JL.slice(0, 150).map(function (j) {
+        return '<div class="adj-i"><span class="adj-t">' + esc(admWhen(j.at)) + '</span><span class="adj-e e-' + (j.ev === 'вхід' ? 'in' : j.ev === 'відмова' ? 'no' : 'v') + '">' + esc(j.ev) + '</span><span class="adj-w">' + esc(names[j.email] || j.email) + (names[j.email] ? ' <small>' + esc(j.email) + '</small>' : '') + '</span><span class="adj-d">' + esc(j.dev || '') + '</span></div>';
+      }).join('') + (JL.length > 150 ? '<p class="note">Показано останні 150. Увесь журнал — в аркуші «Журнал відвідувань» Google-таблиці.</p>' : '') + '</div>' : '<p class="empty">Подій поки немає.</p>') + '</section>';
+    return h;
+  }
+
   function teamShow() {
     if (sideEl && mainEl && app.contains(sideEl)) sideEl.innerHTML = sidebar();
     if ((UI.view === 'my' || UI.view === 'sleep') && mainEl && !document.querySelector('.mgrsel:focus')) render();
@@ -689,6 +776,7 @@
     sync: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.5 8A5.5 5.5 0 1 1 11.6 3.8M13.5 2v3h-3"/></svg>',
     moon: '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5Z"/></svg>',
     sun: '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/></svg>',
+    adm: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8 2.8 3.8v4c0 3.2 2.2 5.4 5.2 6.4 3-1 5.2-3.2 5.2-6.4v-4z"/><circle cx="8" cy="6.8" r="1.6"/><path d="M5.4 11c.6-1.3 1.5-2 2.6-2s2 .7 2.6 2"/></svg>',
     zz: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 2.5h5l-5 5h5M2.5 8.5h4l-4 4.5h4"/></svg>',
     wave: '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 10c2-4 4-4 7 0s5 4 7 0"/></svg>',
     line: '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 10h14"/></svg>',
@@ -701,7 +789,7 @@
 
   function sidebar() {
     NOZ = true; var a = agg(list()); NOZ = false;
-    var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['em', 'Контрагенти', ICON.em, P.my.length], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : ''], ['price', 'Ціни', ICON.price], ['fc', 'Прогноз', ICON.fc]].map(function (n) {
+    var nav = [['over', 'Огляд', ICON.over], ['list', 'Тендери', ICON.list, num(a.count)], ['org', 'Замовники', ICON.org], ['sup', 'Постачальники', ICON.sup], ['comp', 'Конкуренти', ICON.comp], ['em', 'Контрагенти', ICON.em, P.my.length], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : ''], ['price', 'Ціни', ICON.price], ['fc', 'Прогноз', ICON.fc]].concat(TEAM.admin ? [['admin', 'Адмін', ICON.adm, ADM.st === 'ok' && ADM.users.some(function (u) { return !u.allowed && u.denied > 0; }) ? '<b class="nb">!</b>' : '']] : []).map(function (n) {
       return '<button class="nav' + (UI.view === n[0] ? ' on' : '') + '" data-view="' + n[0] + '" style="--nc:var(--v-' + n[0] + ')">' + n[2] + n[1] + (n[3] ? '<span class="n">' + n[3] + '</span>' : '') + '</button>';
     }).join('');
     var sets = P.sets.length ? P.sets.map(function (s, i) {
@@ -971,7 +1059,7 @@
       if (keep && host) host.insertBefore(keep, host.firstChild); else MAP = null;
       if (!calm() && Date.now() - UI.lastRender < 1500) mainEl.querySelectorAll('.rise').forEach(function (e) { e.classList.remove('rise'); });
       drawOverview();
-    } else { MAP = null; dropCBig(); mainEl.innerHTML = UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'my' ? myView() : UI.view === 'sleep' ? sleepView() : UI.view === 'em' ? emView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
+    } else { MAP = null; dropCBig(); mainEl.innerHTML = UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'admin' ? adminView() : UI.view === 'my' ? myView() : UI.view === 'sleep' ? sleepView() : UI.view === 'em' ? emView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
       if (UI.view === 'comp') { var sc = document.getElementById('scat'); if (sc) scatter(sc, list(), sc.clientWidth, 330); }
       if (UI.view === 'price') { var ps = document.getElementById('pstrip'); if (ps) strip(ps, UI.pR || [], UI.pM, ps.clientWidth, 300); }
       if (UI.view === 'fc') { var fv = document.getElementById('fcv'); if (fv) fcChart(fv, UI.fcV, fv.clientWidth, 280); }
@@ -2943,6 +3031,14 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('a[href]')) return;
     if (PAL) { var pi = e.target.closest('[data-pi]'); if (pi) return palRun(+pi.dataset.pi); if (e.target.closest('[data-palx]')) return closePal(); if (e.target.closest('.pal')) return; }
+    var ad = e.target.closest('[data-adm-u],[data-adm-on],[data-adm-off]');
+    if (ad) {
+      var add = ad.dataset;
+      if (add.admU != null) { UI.admU = UI.admU === add.admU ? '' : add.admU; render(); }
+      else if (add.admOn) admAccess(add.admOn, true);
+      else if (add.admOff && confirm('Прибрати доступ для ' + add.admOff + '? Людина не зможе відкрити сайт, доки ви не дозволите знову.')) admAccess(add.admOff, false);
+      return;
+    }
     var jp = e.target.closest('[data-jump]'); if (jp) { var je = document.getElementById(jp.dataset.jump); if (je) je.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     var my = e.target.closest('[data-fav],[data-watch],[data-wseen],[data-wdel],[data-wset],[data-setwatch],[data-onote]');
     if (my) {
@@ -3069,6 +3165,7 @@
     else if (act === 'pres') { UI.pop = ''; render(); openPres(); }
     else if (act === 'printdw') printDrawer();
     else if (act === 'xlsx') exportXlsx();
+    else if (act === 'admrefresh') admPull(true);
     else if (act === 'wseenall') { var tn0 = Date.now(); (P.watch || []).forEach(function (w) { w.seen = tn0; }); saveP(); render(); }
     else if (act === 'backup') backup();
     else if (act === 'restore') document.getElementById('restoref').click();
@@ -3118,6 +3215,13 @@
     }
     if (e.target.id === 'pq') { clearTimeout(qT); var pv = e.target.value; qT = setTimeout(function () { UI.pq = pv.trim(); UI.page = 0; render(); }, 260); return; }
     if (e.target.id !== 'q') return; clearTimeout(qT); var v = e.target.value; qT = setTimeout(function () { FL.q = v; render(); }, 220); });
+  document.addEventListener('submit', function (e) {
+    if (!e.target.hasAttribute('data-adm-form')) return;
+    e.preventDefault();
+    var v = String(document.getElementById('admmail').value || '').trim().toLowerCase();
+    if (!/^([a-z0-9._%+-]+)?@[a-z0-9.-]+\.[a-z]{2,}$/.test(v)) { toast('Вкажіть пошту, наприклад olena@firma.ua, або домен @firma.ua'); return; }
+    admAccess(v, true);
+  });
   document.addEventListener('submit', function (e) { if (e.target.id !== 'cf') return; e.preventDefault(); var u = document.getElementById('url').value; if (!F.validUrl(u)) { UI.err = 'Потрібна адреса, що починається з https://script.google.com/'; render(); return; } sync(u); });
   document.addEventListener('keydown', function (e) {
     if (PRES) {

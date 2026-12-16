@@ -2,7 +2,7 @@
    додаток лише завантажує готовий список, зберігає його в телефоні й фільтрує. */
 (function (root) {
   'use strict';
-  var VERSION = 'v38';
+  var VERSION = 'v39';
   var KEY = 'mt_state_v1';
   var PAGE = 1500;
 
@@ -432,7 +432,9 @@
   function tokOk() { return !!S.idt && (jwtBody(S.idt).exp || 0) * 1000 > Date.now() + 90e3; }
   function sessOk() { return !!S.sess && (S.sessExp || 0) > Date.now() + 60e3; }
   function authCur() { return sessOk() ? S.sess : tokOk() ? S.idt : ''; }
-  function authQ() { var t = authCur(); return t ? '&idt=' + encodeURIComponent(t) : ''; }
+  // cl — з якого пристрою запит (для журналу відвідувань адміністратора): pc — версія для комп’ютера, mob — телефон
+  var CL = /pc\.html$/.test(location.pathname) ? 'pc' : 'mob';
+  function authQ() { var t = authCur(); return t ? '&cl=' + CL + '&idt=' + encodeURIComponent(t) : ''; }
   function authFail(j, url) {
     if (!j || j.app !== 'medtender' || !j.auth || !/^AUTH_/.test(j.error || '')) return;
     S.authCid = String(j.auth.clientId || ''); S.authUrl = url;
@@ -468,7 +470,7 @@
     S.idt = t; S.authEmail = b.email || ''; S.authDenied = ''; S.authBad = false; save();
     // Міняємо вхід Google на пропуск сайту на місяць. Старий скрипт пропуску не видає — тоді працюємо з годинним токеном, як раніше.
     var url = S.url || S.authUrl;
-    var p = url ? api.fetch(url.trim() + (url.indexOf('?') >= 0 ? '&' : '?') + 'action=login&limit=1&idt=' + encodeURIComponent(t), { redirect: 'follow', cache: 'no-store' })
+    var p = url ? api.fetch(url.trim() + (url.indexOf('?') >= 0 ? '&' : '?') + 'action=login&limit=1&cl=' + CL + '&idt=' + encodeURIComponent(t), { redirect: 'follow', cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (j && j.app === 'medtender' && j.action === 'login' && j.sess) { S.sess = String(j.sess); S.sessExp = Number(j.exp) * 1000; S.sessMode = true; save(); } }, function () {})
       : Promise.resolve();

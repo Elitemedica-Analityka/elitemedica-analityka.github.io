@@ -1074,3 +1074,44 @@ details.mgrg .ctiles{padding:0 0 12px}
 .mh .chip.sel select{appearance:none;-webkit-appearance:none;border:0;outline:0;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center;color:#fff;font:inherit;font-weight:600;padding:0 26px 0 0;cursor:pointer;height:100%}
 .mh .chip.sel select:focus-visible{outline:2px solid rgba(255,255,255,.6);outline-offset:2px;border-radius:6px}
 .mh .chip.sel option{color:var(--ink);background:var(--surface)}
+
+/* ---------- Адмін: хто користується сайтом (v71) ---------- */
+:root{--v-admin:#2F7D6D} body[data-v="admin"]{--vc:var(--v-admin)}
+.adk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
+@media (max-width:1180px){.adk{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.adt{display:flex;flex-direction:column;gap:2px;padding:14px 16px}
+.adt .l{font-size:11.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em}
+.adt b{font-size:28px;font-weight:700;line-height:1.15}
+.adt .s{font-size:12px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adt.warn{border-color:color-mix(in oklab,var(--crit) 35%,transparent);background:linear-gradient(160deg,var(--crit-bg),var(--surface) 70%)} .adt.warn b{color:var(--crit)}
+.adbars{display:flex;align-items:flex-end;gap:4px;height:120px;padding:6px 0 18px}
+.adb{position:relative;flex:1;height:100%;display:flex;align-items:flex-end;border-radius:4px}
+.adb:hover{background:var(--line)}
+.adb i{display:block;width:100%;border-radius:4px 4px 1px 1px;background:linear-gradient(180deg,var(--v-admin),color-mix(in oklab,var(--v-admin) 45%,transparent))}
+.adb.we i{opacity:.55} .adb.td i{background:var(--accent)}
+.adb small{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--ink3);white-space:nowrap}
+.adadd{display:flex;gap:8px;align-items:center}
+.adadd input{height:32px;width:280px;max-width:40vw;padding:0 11px;border-radius:9px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;outline:0}
+.adadd input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.adtbl{width:100%;border-collapse:collapse;font-size:13px}
+.adtbl th{text-align:left;font-size:11.5px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.adtbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.adtbl td small{display:block;font-size:11.5px;color:var(--ink3)}
+.adtbl tr:hover td{background:var(--surface2)} .adtbl tr.on td{background:var(--accent-soft)}
+.adtbl td.r{text-align:right;white-space:nowrap} .adtbl .f.sm{height:28px;font-size:12px}
+.adtbl .ok{color:var(--good);font-weight:600;white-space:nowrap} .adtbl .no{color:var(--crit);font-weight:600;white-space:nowrap}
+.adtbl .tag{margin-right:4px} .tag.adm{background:color-mix(in oklab,var(--v-admin) 16%,transparent);color:var(--v-admin);font-weight:600}
+:root[data-theme="dark"] .tag.adm{color:#5FC2AE}
+.adu{display:flex;align-items:center;gap:10px;text-align:left;font:inherit;color:inherit}
+.adu b{font-weight:600} .adu:hover b{color:var(--accent-ink);text-decoration:underline}
+.adu .av{position:relative;flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(135deg,#3AA08A,#1F6658)}
+.adu .av.live::after{content:'';position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:var(--s2);border:2px solid var(--surface)}
+.adj{display:flex;flex-direction:column;max-height:520px;overflow:auto}
+.adj-i{display:grid;grid-template-columns:110px 78px minmax(0,1fr) 100px;gap:10px;align-items:center;padding:7px 6px;border-bottom:1px solid var(--line);font-size:12.5px}
+.adj-i:hover{background:var(--surface2)}
+.adj-t{color:var(--ink2);font-variant-numeric:tabular-nums} .adj-d{color:var(--ink3);text-align:right}
+.adj-w{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .adj-w small{color:var(--ink3)}
+.adj-e{justify-self:start;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px}
+.adj-e.e-in{background:color-mix(in oklab,var(--accent) 14%,transparent);color:var(--accent-ink)}
+.adj-e.e-v{background:var(--line);color:var(--ink2)}
+.adj-e.e-no{background:var(--crit-bg);color:var(--crit)}

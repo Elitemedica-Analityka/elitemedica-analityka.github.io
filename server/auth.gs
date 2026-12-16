@@ -28,14 +28,22 @@
  * Менеджери клінік: аркуш «Менеджери» (ПІБ | Пошта) — список, з якого на сайті вибирають відповідального;
  * аркуш «Закріплення клінік» — хто за яким замовником закріплений (заповнює сайт, можна правити й вручну).
  * Обидва аркуші створюються самі при першому зверненні сайту.
+ *
+ * Адміністратор: властивість AUTH_ADMINS — пошти адміністраторів через кому (вони мають бути й в AUTH_EMAILS).
+ * Адміністратор бачить на сайті вкладку «Адмін»: хто й коли заходив, з якого пристрою, хто намагався увійти без доступу,
+ * і може сам надавати або прибирати доступ (сайт змінює AUTH_EMAILS). Відвідування пишуться в аркуші
+ * «Користувачі сайту» (підсумок по кожній пошті) і «Журнал відвідувань» (останні ~5000 подій); вони створюються самі.
  */
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
   var who = authCheck_(p.idt);
-  if (!who.ok) return authOut_(who);
+  if (!who.ok) { if (who.error === 'AUTH_DENIED') logVisit_(who.email, 'відмова', p.cl); return authOut_(who); }
+  if (who.email) logVisit_(who.email, p.action === 'login' && who.google ? 'вхід' : 'візит', p.cl);
   if (p.action === 'login') return authLogin_(who, p.idt);
   if (p.action === 'team') return authJson_(teamGet_(who));
+  if (p.action === 'users') return authJson_(adminUsers_(who));
+  if (p.action === 'access') return authJson_(adminAccess_(who, p));
   if (p.action === 'saveTeam') return authJson_(teamSave_(who, p));   // через GET: POST може загубити вміст при кількох акаунтах Google
   return doGetMain_(e);
 }
@@ -175,7 +183,7 @@ function teamGet_(who) {
     var k = teamKeyIn_(r[0]), m = String(r[2]).trim().toLowerCase();
     if (k && m) assign[k] = { m: m, n: String(r[1]), at: r[4] instanceof Date ? r[4].getTime() : 0, by: String(r[5] || '') };
   });
-  return { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '' };
+  return { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '', admin: authIsAdmin_(who && who.email) };
 }
 // body: { org: ключ замовника, name: назва, m: пошта менеджера або '' (зняти) }
 function teamSave_(who, body) {
@@ -197,4 +205,87 @@ function teamSave_(who, body) {
     }
   } finally { lock.releaseLock(); }
   return teamGet_(who);
+}
+
+
+// ---------------------------------------------------------------------------
+// Адміністратор: хто користується сайтом, керування доступом
+// ---------------------------------------------------------------------------
+var LOG_U = 'Користувачі сайту', LOG_U_H = ['Пошта', 'Перший вхід', 'Останній візит', 'Візитів', 'Пристрій', 'Спроб без доступу'];
+var LOG_J = 'Журнал відвідувань', LOG_J_H = ['Час', 'Пошта', 'Подія', 'Пристрій'];
+var LOG_GAP = 30 * 60;      // секунд: звернення частіше, ніж раз на 30 хв, — той самий візит
+var LOG_MAX = 5000;         // скільки подій тримати в журналі
+
+function authAdmins_() {
+  return String(PropertiesService.getScriptProperties().getProperty('AUTH_ADMINS') || '').toLowerCase().split(/[\s,;]+/).filter(String);
+}
+function authIsAdmin_(email) { return !!email && authAllowed_(email, authAdmins_()); }
+function logDev_(cl) { return cl === 'pc' ? 'комп’ютер' : cl === 'mob' ? 'телефон' : ''; }
+
+// Записати відвідування. Ніколи не заважає основному запиту: помилки й зайнятість просто пропускаються.
+function logVisit_(email, ev, cl) {
+  try {
+    email = String(email || '').toLowerCase(); if (!email) return;
+    var cache = CacheService.getScriptCache(), ck = 'lv_' + (ev === 'відмова' ? 'd' : 'v') + '_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, email)).slice(0, 40);
+    if (ev !== 'вхід' && cache.get(ck)) return;
+    cache.put(ck, '1', LOG_GAP);
+    var lock = LockService.getScriptLock(); if (!lock.tryLock(3000)) return;
+    try {
+      var now = new Date(), dev = logDev_(cl);
+      var su = teamSheet_(LOG_U, LOG_U_H), rows = teamRows_(su, 6), at = -1;
+      for (var i = 0; i < rows.length; i++) if (String(rows[i][0]).toLowerCase() === email) { at = i; break; }
+      var r = at >= 0 ? rows[at] : [email, now, '', 0, '', 0];
+      if (ev === 'відмова') r[5] = (Number(r[5]) || 0) + 1;
+      else { r[2] = now; r[3] = (Number(r[3]) || 0) + 1; if (dev) r[4] = dev; }
+      su.getRange(at >= 0 ? at + 2 : su.getLastRow() + 1, 1, 1, 6).setValues([r]);
+      var sj = teamSheet_(LOG_J, LOG_J_H);
+      sj.appendRow([now, email, ev, dev]);
+      var n = sj.getLastRow() - 1;
+      if (n > LOG_MAX + 500) sj.deleteRows(2, n - LOG_MAX);
+    } finally { lock.releaseLock(); }
+  } catch (err) { /* журнал не обов’язковий */ }
+}
+
+function adminNo_() { return { ok: false, app: 'medtender', error: 'NOT_ADMIN', message: 'Ця дія доступна лише адміністратору.' }; }
+function adminMs_(v) { return v instanceof Date ? v.getTime() : 0; }
+
+function adminUsers_(who) {
+  if (!authIsAdmin_(who && who.email)) return adminNo_();
+  var cfg = authCfg_(), admins = authAdmins_(), names = {};
+  teamManagers_().forEach(function (m) { names[m.email] = m.name; });
+  var seen = {}, users = [];
+  teamRows_(teamSheet_(LOG_U, LOG_U_H), 6).forEach(function (r) {
+    var e = String(r[0]).toLowerCase(); if (!e || seen[e]) return; seen[e] = 1;
+    users.push({ email: e, first: adminMs_(r[1]), last: adminMs_(r[2]), visits: Number(r[3]) || 0, dev: String(r[4] || ''), denied: Number(r[5]) || 0 });
+  });
+  cfg.list.forEach(function (e) { if (e.charAt(0) !== '@' && !seen[e]) { seen[e] = 1; users.push({ email: e, first: 0, last: 0, visits: 0, dev: '', denied: 0 }); } });
+  users.forEach(function (u) {
+    u.name = names[u.email] || ''; u.admin = authAllowed_(u.email, admins); u.allowed = authAllowed_(u.email, cfg.list);
+    u.exact = cfg.list.indexOf(u.email) >= 0;                  // доступ саме за цією поштою (а не за доменом)
+  });
+  var sj = teamSheet_(LOG_J, LOG_J_H), last = sj.getLastRow(), from = Math.max(2, last - 799), journal = [];
+  if (last >= 2) sj.getRange(from, 1, last - from + 1, 4).getValues().forEach(function (r) {
+    journal.push({ at: adminMs_(r[0]), email: String(r[1]).toLowerCase(), ev: String(r[2]), dev: String(r[3] || '') });
+  });
+  journal.reverse();
+  return { ok: true, app: 'medtender', action: 'users', users: users, journal: journal, domains: cfg.list.filter(function (e) { return e.charAt(0) === '@'; }), me: who.email, open: !cfg.cid };
+}
+
+// p: { email: пошта або @домен, on: '1' — надати доступ, '0' — прибрати }
+function adminAccess_(who, p) {
+  if (!authIsAdmin_(who && who.email)) return adminNo_();
+  var e = String(p.email || '').trim().toLowerCase(), on = String(p.on) === '1';
+  if (!/^([a-z0-9._%+-]+)?@[a-z0-9.-]+\.[a-z]{2,}$/.test(e)) return { ok: false, app: 'medtender', error: 'BAD_EMAIL', message: 'Схоже, це не пошта: ' + e };
+  if (!on && authAllowed_(e, authAdmins_())) return { ok: false, app: 'medtender', error: 'IS_ADMIN', message: 'Це адміністратор. Спершу приберіть пошту з властивості AUTH_ADMINS у скрипті.' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, app: 'medtender', error: 'BUSY', message: 'Скрипт зайнятий, спробуйте за хвилину.' };
+  try {
+    var pr = PropertiesService.getScriptProperties();
+    var list = String(pr.getProperty('AUTH_EMAILS') || '').split(/[\s,;]+/).filter(String);
+    var has = list.some(function (x) { return x.toLowerCase() === e; });
+    if (on && !has) list.push(e);
+    if (!on) list = list.filter(function (x) { return x.toLowerCase() !== e; });
+    pr.setProperty('AUTH_EMAILS', list.join(', '));
+  } finally { lock.releaseLock(); }
+  return adminUsers_(who);
 }
