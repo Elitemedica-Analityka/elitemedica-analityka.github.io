@@ -420,6 +420,7 @@
   function admName(u) { return u.name || mgrName(u.email) !== u.email && mgrName(u.email) || ''; }
   function adminView() {
     var h = '<div class="bar"><h1>Адмін</h1><span class="faint" style="font-size:12.5px">Хто користується сайтом. Цю вкладку бачать лише адміністратори.</span><span class="grow"></span>' +
+      (TEAM.admin && F.S.url ? '<button class="f" data-act="invite" title="Посилання, яке саме підставляє адресу скрипта. Надішліть його співробітнику, якому дали доступ">Посилання для співробітника</button>' : '') +
       '<button class="f" data-act="admrefresh"' + (ADM.busy ? ' disabled' : '') + '>' + (ADM.busy ? 'Оновлюю…' : 'Оновити') + '</button></div>';
     if (!TEAM.admin) return h + '<section class="card mb"><p class="empty">Ця вкладка доступна лише адміністратору.</p></section>';
     if (ADM.st === 'old') return h + '<section class="card mb"><p class="empty">Скрипт на сервері ще старий. Оновіть файл auth у Apps Script і зробіть нове розгортання.</p></section>';
@@ -1054,6 +1055,7 @@
     return '<div class="connect card rise"><div class="brand" style="padding:0 0 18px"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div><span class="tb">TenderBase</span></div>' +
       '<h2>Підключіть ваш Google-скрипт</h2><p>Та сама адреса веб-додатка, що вказана в додатку «TenderBase» на телефоні (починається з https://script.google.com/ і закінчується на /exec).</p>' +
       '<form id="cf"><input id="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"><button type="submit"' + (UI.busy ? ' disabled' : '') + '>' + (UI.busy ? 'Підключаю…' : 'Підключити') + '</button></form>' +
+      '<p class="cf-hint">Немає адреси? Попросіть в адміністратора <b>посилання для входу</b> — адреса підставиться сама.</p>' +
       (UI.err ? '<div class="err">' + esc(UI.err) + '</div>' : '') + '</div>';
   }
 
@@ -3200,6 +3202,11 @@
     else if (act === 'csv') csv();
     else if (act === 'custom') { FL.period = 'custom'; FL.from = document.getElementById('pfrom').value; FL.to = document.getElementById('pto').value; UI.pop = ''; changed(); }
     else if (act === 'catalog') { var co = el.getAttribute('aria-expanded') !== 'true'; if (['list', 'org', 'sup'].indexOf(UI.view) >= 0) UI.catShut = !co; else { P.catOpen = co; UI.catShut = false; } saveP(); render(); }
+    else if (act === 'invite') {
+      // адреса скрипта йде після «#»: браузер не надсилає цю частину нікуди, вона лишається в посиланні
+      var inv = location.origin + location.pathname + '#s=' + encodeURIComponent(F.S.url);
+      (navigator.clipboard ? navigator.clipboard.writeText(inv) : Promise.reject()).then(function () { toast('Посилання скопійовано. Надішліть його співробітнику'); }, function () { window.prompt('Скопіюйте посилання для співробітника:', inv); });
+    }
     else if (act === 'saveset') {
       var parts = [];
       if (FL.cats.length) parts.push(FL.cats.length === 1 ? CAT[FL.cats[0]].name : FL.cats.length + ' категорії');
@@ -3276,7 +3283,11 @@
   var rT, lastW = 0;
   new ResizeObserver(function () { var w = innerWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; clearTimeout(rT); rT = setTimeout(function () { if (UI.view === 'over' && mainEl) { MAP = null; render(); } else if (CBIG) redrawIn(CBIG.card); }, 160); }).observe(document.body);
 
+  // Посилання від адміністратора: pc.html#s=<адреса скрипта> — адреса підставляється сама, вводити її не треба
+  var INV = ''; try { var hm = /[#&]s=([^&]+)/.exec(location.hash); if (hm) INV = decodeURIComponent(hm[1]); } catch (e) { INV = ''; }
+  if (location.hash && /[#&]s=/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* не страшно */ }
   F.init().then(function () {
+    if (INV && F.validUrl(INV) && F.normUrl(INV) !== F.S.url) { rebuild(); render(); sync(INV); window.addEventListener('focus', gsMaybe); return; }
     var a0 = F.authState(); if (a0.need && !a0.ok && !F.S.url && a0.url) UI.auth = 'AUTH';
     rebuild(); visitStart(); if (D.length) visitStore();
     render();
