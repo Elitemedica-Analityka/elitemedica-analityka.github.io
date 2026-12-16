@@ -3107,16 +3107,20 @@
   function monthKey(t) { var d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); }
   function monthStart(k) { return new Date(Math.floor(k / 12), k % 12, 1).getTime(); }
   // Коли база почала збирати тендери в нинішньому обсязі: шукаємо різкий стрибок кількості тендерів за робочий день
-  // (медіана 10 днів після щонайменше втричі більша за медіану 20 днів до). Дані до стрибка неповні — у прогноз не беруться.
+  // (3 дні після — кожен щонайменше втричі більший за медіану 20 днів до). Дані до стрибка неповні — у прогноз не беруться.
   function fcBreak(from, now) {
     var cnt = {}; D.forEach(function (x) { var p = new Date(x.pub); if (x.pub >= from) { var k = new Date(p.getFullYear(), p.getMonth(), p.getDate()).getTime(); cnt[k] = (cnt[k] || 0) + 1; } });
     var f = new Date(from), t = new Date(now), wd = [];
     for (var d = new Date(f.getFullYear(), f.getMonth(), f.getDate() + 1); d < new Date(t.getFullYear(), t.getMonth(), t.getDate()); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) if (d.getDay() % 6) wd.push({ t: d.getTime(), n: cnt[d.getTime()] || 0 });
-    var best = null, br = 3;
-    for (var j = 20; j + 10 <= wd.length; j++) {
-      var b = med(wd.slice(j - 20, j).map(function (o) { return o.n; })), a = med(wd.slice(j, j + 10).map(function (o) { return o.n; })), r = a / Math.max(1, b);
-      if (a >= 10 && r >= br) { br = r; best = wd[j].t; }
+    // стрибків може бути кілька (наприклад, коли довантажували історію) — беремо останній: у межах нього день із найбільшим стрибком
+    var runs = [], prev = -2;
+    for (var j = 20; j + 3 <= wd.length; j++) {
+      var b = med(wd.slice(j - 20, j).map(function (o) { return o.n; })), a = Math.min.apply(null, wd.slice(j, j + 3).map(function (o) { return o.n; })), r = a / Math.max(1, b);   // найменше з 3 днів після — щоб не захопити дні перед стрибком
+      if (a >= 10 && r >= 3) { if (j !== prev + 1) runs.push([]); prev = j; runs[runs.length - 1].push({ t: wd[j].t, r: r }); }
     }
+    // стрибків може бути кілька (наприклад, коли довантажували історію) — беремо останній, а в ньому перший день, де стрибок уже майже повний
+    var run = runs[runs.length - 1], best = null;
+    if (run) { var mx = d3.max(run, function (o) { return o.r; }); best = run.filter(function (o) { return o.r >= mx * 0.8; })[0].t; }
     return best;
   }
   function fcVolume(L) {   // помісячні суми: повні місяці від початку збору + поточний місяць
