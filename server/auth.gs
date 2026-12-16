@@ -39,7 +39,8 @@
  * і сума в другому стовпці; кожен аркуш — окремий рік (назва аркуша = назва року). Сайт отримує лише регіон, бренд,
  * кінцевого споживача (контрагента) й суму; номенклатура й решта до сайту не потрапляють.
  *   PLAN_SHEET_ID  ідентифікатор таблиці (частина посилання між /d/ і /edit)
- *   PLAN_EMAILS    хто, крім адміністраторів, бачить План (пошти через кому; порожньо — лише адміністратори)
+ *   PLAN_EMAILS    хто, крім адміністраторів, бачить План (пошти через кому; порожньо — лише адміністратори).
+ *                  Зручніше вмикати на сайті: вкладка «Адмін» → стовпець «План».
  */
 
 function doGet(e) {
@@ -52,6 +53,7 @@ function doGet(e) {
   if (p.action === 'users') return authJson_(adminUsers_(who));
   if (p.action === 'access') return authJson_(adminAccess_(who, p));
   if (p.action === 'plan') return authJson_(planGet_(who));
+  if (p.action === 'planAccess') return authJson_(planAccess_(who, p));
   if (p.action === 'saveTeam') return authJson_(teamSave_(who, p));   // через GET: POST може загубити вміст при кількох акаунтах Google
   return doGetMain_(e);
 }
@@ -273,7 +275,7 @@ function adminMs_(v) { return v instanceof Date ? v.getTime() : 0; }
 
 function adminUsers_(who) {
   if (!authIsAdmin_(who && who.email)) return adminNo_();
-  var cfg = authCfg_(), admins = authAdmins_(), names = {};
+  var cfg = authCfg_(), admins = authAdmins_(), plist = planList_(), names = {};
   teamManagers_().forEach(function (m) { names[m.email] = m.name; });
   var roles = {};
   teamStaff_().forEach(function (m) { if (m.name) names[m.email] = m.name; if (m.role) roles[m.email] = m.role; });
@@ -285,7 +287,8 @@ function adminUsers_(who) {
   cfg.list.forEach(function (e) { if (e.charAt(0) !== '@' && !seen[e]) { seen[e] = 1; users.push({ email: e, first: 0, last: 0, visits: 0, dev: '', denied: 0 }); } });
   users.forEach(function (u) {
     u.name = names[u.email] || ''; u.role = roles[u.email] || ''; u.admin = authAllowed_(u.email, admins); u.allowed = authAllowed_(u.email, cfg.list);
-    u.exact = cfg.list.indexOf(u.email) >= 0;                  // доступ саме за цією поштою (а не за доменом)
+    u.exact = cfg.list.indexOf(u.email) >= 0;
+    u.plan = u.admin || authAllowed_(u.email, plist);                 // бачить вкладку «План»                  // доступ саме за цією поштою (а не за доменом)
   });
   var sj = teamSheet_(LOG_J, LOG_J_H), last = sj.getLastRow(), from = Math.max(2, last - 799), journal = [];
   if (last >= 2) sj.getRange(from, 1, last - from + 1, 4).getValues().forEach(function (r) {
@@ -321,8 +324,22 @@ function adminAccess_(who, p) {
 function planCan_(who) {
   var e = who && who.email; if (!e) return false;               // без входу через Google План не віддаємо ніколи
   if (authIsAdmin_(e)) return true;
-  var list = String(PropertiesService.getScriptProperties().getProperty('PLAN_EMAILS') || '').toLowerCase().split(/[\s,;]+/).filter(String);
-  return authAllowed_(e, list);
+  return authAllowed_(e, planList_());
+}
+function planList_() { return String(PropertiesService.getScriptProperties().getProperty('PLAN_EMAILS') || '').toLowerCase().split(/[\s,;]+/).filter(String); }
+// Адміністратор вмикає або вимикає План для пошти (сайт, вкладка «Адмін»; змінює PLAN_EMAILS)
+function planAccess_(who, p) {
+  if (!authIsAdmin_(who && who.email)) return adminNo_();
+  var e = String(p.email || '').trim().toLowerCase(), on = String(p.on) === '1';
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(e)) return { ok: false, app: 'medtender', error: 'BAD_EMAIL', message: 'Схоже, це не пошта: ' + e };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, app: 'medtender', error: 'BUSY', message: 'Скрипт зайнятий, спробуйте за хвилину.' };
+  try {
+    var list = planList_().filter(function (x) { return x !== e; });
+    if (on) list.push(e);
+    PropertiesService.getScriptProperties().setProperty('PLAN_EMAILS', list.join(', '));
+  } finally { lock.releaseLock(); }
+  return adminUsers_(who);
 }
 // Сума з клітинки: число або текст «2 354 529,75» → копійки (ціле), інакше null
 function planNum_(v) {

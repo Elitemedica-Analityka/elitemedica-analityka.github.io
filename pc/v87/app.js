@@ -407,12 +407,12 @@
     else { ADM.st = 'ok'; ADM.t = Date.now(); ADM.users = j.users || []; ADM.journal = j.journal || []; ADM.domains = j.domains || []; ADM.me = j.me || ''; }
     if (UI.view === 'admin') render();
   }
-  function admAccess(email, on) {
+  function admAccess(email, on, act) {
     var u = gsUrl(); if (!u || ADM.busy) return;
     ADM.busy = true; if (UI.view === 'admin') render();
-    F.authReady().then(function () { return F.fetch(u + '?action=access&limit=1&email=' + encodeURIComponent(email) + '&on=' + (on ? 1 : 0) + F.authQ(), { redirect: 'follow', cache: 'no-store' }); }).then(gsJson).then(function (j) {
+    F.authReady().then(function () { return F.fetch(u + '?action=' + (act || 'access') + '&limit=1&email=' + encodeURIComponent(email) + '&on=' + (on ? 1 : 0) + F.authQ(), { redirect: 'follow', cache: 'no-store' }); }).then(gsJson).then(function (j) {
       ADM.busy = false;
-      if (j && j.ok) toast(on ? 'Доступ надано: ' + email + '. Людина може увійти через Google.' : 'Доступ прибрано: ' + email + '.');
+      if (j && j.ok) toast(act ? (on ? 'План відкрито для ' + email + '. Людина побачить вкладку після оновлення сторінки.' : 'План закрито для ' + email + '.') : on ? 'Доступ надано: ' + email + '. Людина може увійти через Google.' : 'Доступ прибрано: ' + email + '.');
       admAdopt(j);
     }).catch(function () { ADM.busy = false; toast('Не вдалося змінити доступ. Спробуйте ще раз.'); if (UI.view === 'admin') render(); });
   }
@@ -456,9 +456,9 @@
       var btn = u.admin ? '' : u.allowed ? (u.exact ? '<button class="f sm" data-adm-off="' + esc(u.email) + '">Прибрати доступ</button>' : '') : '<button class="f sm on" data-adm-on="' + esc(u.email) + '">Дозволити</button>';
       return '<tr class="' + (sel === u.email ? 'on' : '') + '"><td><button class="adu" data-adm-u="' + esc(u.email) + '" title="Показати журнал цієї людини"><span class="av' + (fresh ? ' live' : '') + '">' + esc((nm || u.email).split(/[\s.@]+/).filter(Boolean).slice(0, 2).map(function (s) { return s.charAt(0).toUpperCase(); }).join('')) + '</span><span><b>' + esc(nm || u.email) + '</b>' + (nm ? '<small>' + esc(u.email) + '</small>' : '') + '</span></button></td>' +
         '<td>' + role + '</td><td>' + (u.last ? '<b>' + esc(fresh ? 'зараз на сайті' : ago(u.last)) + '</b><small>' + esc(admWhen(u.last)) + '</small>' : '<span class="faint">ще не входили</span>') + '</td>' +
-        '<td class="num">' + (u.visits || '—') + '</td><td>' + esc(u.dev || '—') + '</td><td>' + (u.first ? esc(dfull(u.first)) : '—') + '</td><td>' + acc + '</td><td class="r">' + btn + '</td></tr>';
+        '<td class="num">' + (u.visits || '—') + '</td><td>' + esc(u.dev || '—') + '</td><td>' + (u.first ? esc(dfull(u.first)) : '—') + '</td><td>' + acc + '</td><td>' + (u.admin ? '<span class="ok" title="Адміністратори бачать План завжди">✓ адмін</span>' : u.allowed ? '<button class="f sm' + (u.plan ? ' on' : '') + '" data-adm-plan="' + esc(u.email) + '" data-plon="' + (u.plan ? 0 : 1) + '" title="' + (u.plan ? 'Закрити вкладку «План»' : 'Відкрити вкладку «План»') + '">' + (u.plan ? '✓ відкрито' : 'Відкрити') + '</button>' : '') + '</td><td class="r">' + btn + '</td></tr>';
     }
-    var th = '<thead><tr><th>Користувач</th><th>Роль</th><th>Останній візит</th><th>Візитів</th><th>Пристрій</th><th>Перший вхід</th><th>Доступ</th><th></th></tr></thead>';
+    var th = '<thead><tr><th>Користувач</th><th>Роль</th><th>Останній візит</th><th>Візитів</th><th>Пристрій</th><th>Перший вхід</th><th>Доступ</th><th title="Вкладка «План»: звіт продажів">План</th><th></th></tr></thead>';
     h += '<section class="card mb rise" style="animation-delay:.08s"><div class="mb-h"><h2>Користувачі<span>' + allowed.length + '</span></h2>' +
       '<form class="adadd" data-adm-form><input id="admmail" type="email" placeholder="пошта@приклад.com або @домен.ua" autocomplete="off" aria-label="Пошта для доступу"><button class="f on" type="submit"' + (ADM.busy ? ' disabled' : '') + '>Надати доступ</button></form></div>' +
       '<div style="overflow:auto"><table class="adtbl">' + th + '<tbody>' + allowed.map(row).join('') + '</tbody></table></div>' +
@@ -3173,11 +3173,12 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('a[href]')) return;
     if (PAL) { var pi = e.target.closest('[data-pi]'); if (pi) return palRun(+pi.dataset.pi); if (e.target.closest('[data-palx]')) return closePal(); if (e.target.closest('.pal')) return; }
-    var ad = e.target.closest('[data-adm-u],[data-adm-on],[data-adm-off],[data-adm-hide]');
+    var ad = e.target.closest('[data-adm-u],[data-adm-on],[data-adm-off],[data-adm-hide],[data-adm-plan]');
     if (ad) {
       var add = ad.dataset;
       if (add.admU != null) { UI.admU = UI.admU === add.admU ? '' : add.admU; render(); }
       else if (add.admHide) { var hu = ADM.users.filter(function (u) { return u.email === add.admHide; })[0]; P.admHide = P.admHide || {}; P.admHide[add.admHide] = hu ? hu.denied : 1; saveP(); render(); toast('Відхилено. Якщо ' + add.admHide + ' спробує увійти знову, з’явиться тут ще раз'); }
+      else if (add.admPlan) { if (add.plon === '1' || confirm('Закрити План для ' + add.admPlan + '?')) admAccess(add.admPlan, add.plon === '1', 'planAccess'); }
       else if (add.admOn) admAccess(add.admOn, true);
       else if (add.admOff && confirm('Прибрати доступ для ' + add.admOff + '? Людина не зможе відкрити сайт, доки ви не дозволите знову.')) admAccess(add.admOff, false);
       return;
