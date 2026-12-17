@@ -3556,7 +3556,7 @@
       return '<button class="plbr' + (on ? ' on' : '') + (PJ.brand && !on ? ' dim' : '') + '" data-pjb="' + esc(k) + '"><span class="n">' + esc(k) + '<small>' + num(o.n) + ' ' + P(o.n, 'проєкт', 'проєкти', 'проєктів') + (cv != null ? ' · конверсія ' + pct(cv) : '') + '</small></span><b class="num">' + short(o.d + o.w) + ' ₴</b><span class="bar pj2"><i style="width:' + (o.d / bmx * 100).toFixed(1) + '%;background:#2E9E6B"></i><i style="width:' + (o.w / bmx * 100).toFixed(1) + '%;background:#E08A1E"></i></span></button>'; };
     var regH = '<div class="card ch rise pjreg"><h3>Регіони<span class="r">клік — фільтр</span></h3><div class="hint">Пропрацювання + виграні, без втрачених і перенесених</div><div class="mapw plmap" id="pjmap"><div class="legend">менше<i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i><i style="background:var(--q5)"></i><i style="background:var(--q6)"></i>більше</div></div></div>';
     var brH = '<div class="card ch rise pjbr"><h3>Бренди<span class="r">клік — фільтр</span></h3><div class="hint"><i class="pjsw" style="--c:#2E9E6B"></i>виграно / реалізовано <i class="pjsw" style="--c:#E08A1E"></i>пропрацювання</div>' +
-      '<div class="pjbody"><div class="pjmini"><div class="plb">' + bk.slice(0, 9).map(brow).join('') + '</div>' + (bk.length > 9 ? '<div class="pjmore"><button class="f" data-act="cbig">Усі ' + bk.length + ' брендів ↗</button></div>' : '') + '</div><div class="pjfull"><div class="plb">' + bk.map(brow).join('') + '</div></div></div></div>';
+      '<div class="pjbody"><div class="pjmini"><div class="plb">' + bk.map(function (k, i) { var x = brow(k); return i < 9 ? x : x.replace('class="plbr', 'class="plbr pjbx'); }).join('') + '</div>' + (bk.length > 9 ? '<div class="pjmore"><button class="f" data-act="cbig">Усі ' + bk.length + ' брендів ↗</button></div>' : '') + '</div><div class="pjfull"><div class="plb">' + bk.map(brow).join('') + '</div></div></div></div>';
     // ---- що потребує дій (компактно)
     var cS = [['', function (r) { return '<b>' + esc(cut(orgShort(r.cl), 48)) + '</b><span class="sm">' + esc(r.id) + ' · ' + esc(r.mgr) + (r.y ? ' · ' + esc(r.y) : '') + '</span>'; }, 'w']];
     var T20 = R.filter(PJ_BLK.i20[1]).sort(function (a, b) { return b.s20 - a.s20; });
@@ -3824,7 +3824,23 @@
     var host = document.getElementById('pjmap'); if (!host || PJ.st !== 'ok') return;
     var vals = {}; pjRows('reg').forEach(function (r) { if (r.sg === 'lost' || r.sg === 'move') return; var id = REG_ID[r.reg]; if (!id) return; var o = vals[id] || (vals[id] = { sum: 0, n: 0 }); o.sum += r.v; o.n++; });
     mountMap(host, PJMAP).update(vals, PJ.reg);
+    pjFitBr();
   }
+  // «Бренди» стоять у ряду з вищим блоком: показуємо стільки брендів, скільки влазить у висоту ряду
+  function pjFitBr() {
+    var card = document.querySelector('.pjrow2 > .pjbr'), nb = card && card.nextElementSibling;
+    if (!card || !nb) return;
+    var xs = card.querySelectorAll('.pjmini .plbr.pjbx'), more = card.querySelector('.pjmini .pjmore');
+    for (var j = 0; j < xs.length; j++) xs[j].classList.remove('pjfit');
+    if (more) more.style.display = '';
+    if (getComputedStyle(card.parentNode).gridTemplateColumns.split(' ').length < 2) return;
+    card.style.alignSelf = 'start';
+    var lim = nb.offsetHeight, i = 0;
+    for (; i < xs.length; i++) { xs[i].classList.add('pjfit'); if (card.offsetHeight > lim) { xs[i].classList.remove('pjfit'); break; } }
+    if (i === xs.length && more) { more.style.display = 'none'; if (card.offsetHeight > lim) more.style.display = ''; }
+    card.style.alignSelf = '';
+  }
+  var pjFitT; window.addEventListener('resize', function () { if (UI.view !== 'proj') return; clearTimeout(pjFitT); pjFitT = setTimeout(pjFitBr, 200); });
 
   // ---------- прогноз (оцінка) ----------
   function monthKey(t) { var d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); }

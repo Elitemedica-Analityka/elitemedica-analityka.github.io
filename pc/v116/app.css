@@ -1296,7 +1296,7 @@ button.pjchip.sel{background:var(--v-proj);color:#fff}
 .pjsumln{font-size:12.5px;color:var(--ink2);padding:0 16px 8px} .card.bigm .pjsumln{padding:0 0 10px}
 .pjrow2 .pjw.pjdm .pjmini .pjt td:nth-child(3){min-width:0;max-width:96px;overflow-wrap:anywhere} .pjrow2 .pjw.pjdm .pjmini .pjt td.w{min-width:150px}
 /* Проєкти → Бренди: щільніші рядки */
-.pjbr .plb{gap:0} .pjbr .plbr{padding:4px 8px;row-gap:2px;line-height:1.3} .pjbr .plbr .n small{line-height:1.3} .pjbr .plbr .bar{margin:2px 0 0}
+.pjbr .pjmini .plbr.pjbx:not(.pjfit){display:none} .pjbr .plb{gap:0} .pjbr .plbr{padding:4px 8px;row-gap:2px;line-height:1.3} .pjbr .plbr .n small{line-height:1.3} .pjbr .plbr .bar{margin:2px 0 0}
 /* Проєкти × ProZorro: кнопки-вікна, звірка, пропущені тендери, «що горить», Excel */
 .pjhid:not(.bigm){display:none}
 .card.pjhid.bigm>h3{padding:0 48px 0 0} .pjhb .pjsumln,.pjhb .pjchips{padding-left:0;padding-right:0}
