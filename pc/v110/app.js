@@ -3117,7 +3117,7 @@
     if (/повністю відвантаж|реалізовано/.test(s)) return 'done';
     if (/можна вантажити|частково відвантаж/.test(s)) return 'ship';
     if (/^\s*[123](\.\d+)?\.?\s/.test(s)) return 'work';   // статуси 1–3: запланований, розробка ТЗ, бронь, МТВ, очікування
-    if (/кваліфікац|наша участь|підготовк/.test(s)) return 'bid';
+    if (/кваліфікац|наша участь|підготовк|підписання договору/.test(s)) return 'bid';
     return 'work';
   }
   function pjNum(s) { s = String(s == null ? '' : s).replace(/[\s ]/g, '').replace(',', '.'); var v = parseFloat(s); return /^-?\d/.test(s) && isFinite(v) ? v : null; }
@@ -3313,7 +3313,12 @@
         return '<tr class="' + (PJ.mgr === k ? 'on' : '') + '" data-pjm="' + esc(k) + '"><td><b>' + esc(k) + '</b></td><td class="n num">' + num(o.n) + '</td><td class="n num">' + (o.w ? num(o.w) + ' · <b>' + short(o.ws) + ' ₴</b>' : '—') + '</td><td class="n num">' + (cv.w ? num(cv.w) + ' · <b>' + short(o.ww) + ' ₴</b>' : '—') + '</td>' +
           '<td class="n num">' + (cv.p == null ? '—' : '<span class="pjcv" style="--p:' + Math.round(cv.p * 100) + '%">' + pct(cv.p) + '</span>') + '</td><td class="n num">' + (o.to > 1 ? short(o.to) + ' ₴' : '—') + '</td><td class="n num">' + (o.debt > 1 ? '<span class="late">' + short(o.debt) + ' ₴</span>' : '—') + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
     // ---- пропрацювання (акцент): на сторінці 10, у вікні — усі
-    var DM = PJ.wmode === 'done', Dn = R.filter(function (r) { return r.sg === 'done'; }), W0 = DM ? Dn : W;
+    // «Реалізовано»: статуси 4–8 (підготовка до тендеру … повністю відвантажено), без «Реалізовано ч/з партнера»
+    var stNo = function (r) { var m = r.st.match(/^\s*(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : null; };
+    var dnP = function (r) { if (/ч\/з партнер/i.test(r.st)) return false;
+      if (r.kind === 'direct') { var n = stNo(r); return n != null && n >= 4 && n < 9; }
+      return r.sg === 'ship' || r.sg === 'done' || /підготовк|кваліфікац|наша участь|підписання договору/i.test(r.st); };
+    var DM = PJ.wmode === 'done', Dn = R.filter(function (r) { return dnP(r) && (!PJ.y || PJ.y === 'all' || !r.y || r.y === PJ.y); }), W0 = DM ? Dn : W;
     var urg = function (r) { var d = pjDays(r.dl); return d == null ? 1e6 : d < 0 ? -1e6 + d : d; };
     var Wl = W0.slice().sort(DM ? function (a, b) { return (b.cd || 0) - (a.cd || 0) || b.acc - a.acc; } : function (a, b) { return (b.wip - a.wip) || urg(a) - urg(b) || b.v - a.v; });
     var stale = DM ? 0 : W.filter(function (r) { return r.dl && r.dl < now; }).length, oldW = DM ? 0 : W.filter(function (r) { return r.y && r.y < CY; }).length;
@@ -3322,7 +3327,7 @@
     var lkC = function (r) { var on = PJ.wc === r.cl; return '<button class="pjlk' + (on ? ' on' : '') + '" data-pjwc="' + esc(r.cl) + '" title="' + (on ? 'Прибрати фільтр за клієнтом' : 'Показати в цьому блоці лише проєкти цього клієнта') + '"><b>' + esc(cut(orgShort(r.cl), 70)) + '</b></button>'; };
     var lkM = function (r) { var on = PJ.wm === r.mgr; return '<button class="pjlk' + (on ? ' on' : '') + '" data-pjwm="' + esc(r.mgr) + '" title="' + (on ? 'Прибрати фільтр за менеджером' : 'Показати в цьому блоці лише проєкти цього менеджера') + '">' + esc(r.mgr) + '</button>'; };
     var cl0 = function (r) { return lkC(r) + '<span class="sm">' + esc((r.reg || r.reg0).replace(' обл.', '')) + '</span>' + (!DM && r.wip ? '<span class="pjtag">на пропрацюванні</span>' : '') + (!DM && r.y && r.y < CY ? '<span class="pjtag old">з ' + esc(r.y) + ' р. — оновіть статус</span>' : ''); };
-    var cSum = DM ? ['Акцептована вартість', function (r) { return r.acc ? '<b>' + short(r.acc) + ' ₴</b>' : '<span class="faint">не вказано</span>'; }, 'n num', 'acc']
+    var cSum = DM ? ['Акцептована вартість', function (r) { return r.acc ? '<b>' + short(r.acc) + ' ₴</b>' : r.kp ? '<span class="faint" title="Акцептованої вартості ще немає — показано суму КП">КП ' + short(r.kp) + ' ₴</span>' : '<span class="faint">не вказано</span>'; }, 'n num', 'acc']
       : ['Сума КП', function (r) { return r.kp ? '<b>' + short(r.kp) + ' ₴</b>' : '<span class="late">немає КП</span>'; }, 'n num', 'kp'];
     var cDate = DM ? ['Дата підписання договору', function (r) { return r.cd ? dfull(r.cd) : '<span class="faint">' + (r.kind === 'direct' ? 'не вказано' : 'немає в таблиці') + '</span>'; }, 'sm num', 'cd']
       : ['Строк подання', function (r) { return r.dl ? pjWhen(r.dl, 'строк минув') + (r.dl < now ? '<br><small class="late">оновіть статус</small>' : '') : '<span class="faint">не вказано</span>'; }, 'sm num', 'dl'];
@@ -3334,7 +3339,7 @@
     // чипи статусів рахуємо з урахуванням фільтра менеджера/клієнта
     var wMC = function (r) { return (!PJ.wm || r.mgr === PJ.wm) && (!PJ.wc || r.cl === PJ.wc); };
     var W1 = W0.filter(wMC);
-    var SG = {}; W1.forEach(function (r) { var k = stN(r) || r.st; SG[k] = (SG[k] || 0) + 1; });
+    var SG = {}, SGn = {}; W1.forEach(function (r) { var k = stN(r) || r.st; SG[k] = (SG[k] || 0) + 1; if (SGn[k] == null) SGn[k] = (r.kind === 'direct' ? 0 : 100) + (stNo(r) == null ? 99 : stNo(r)); });
     if (PJ.wst && PJ.wst !== '__old' && !SG[PJ.wst]) PJ.wst = '';
     var oldW1 = DM ? 0 : W1.filter(function (r) { return r.y && r.y < CY; }).length;
     if (PJ.wst === '__old' && !oldW1) PJ.wst = '';
@@ -3349,7 +3354,7 @@
     var chip = function (k, t, n, cls) { return '<button class="pjchip' + (cls ? ' ' + cls : '') + (PJ.wst === k ? ' on' : '') + '" data-pjws="' + esc(k) + '" title="Показати в цьому блоці лише ці проєкти">' + esc(cut(t, 40)) + ' <b>' + n + '</b></button>'; };
     var fch = (PJ.wm ? '<button class="pjchip sel" data-pjwm="' + esc(PJ.wm) + '" title="Прибрати фільтр за менеджером">Менеджер: ' + esc(PJ.wm) + ' ✕</button>' : '') +
       (PJ.wc ? '<button class="pjchip sel" data-pjwc="' + esc(PJ.wc) + '" title="Прибрати фільтр за клієнтом">Клієнт: ' + esc(cut(orgShort(PJ.wc), 40)) + ' ✕</button>' : '');
-    var sgc = fch + chip('', 'Усі', W1.length, 'all') + Object.keys(SG).sort(function (a, b) { return SG[b] - SG[a]; }).map(function (k) { return chip(k, k, SG[k]); }).join('') + (oldW1 ? chip('__old', 'з минулих років', oldW1, 'old') : '');
+    var sgc = fch + chip('', 'Усі', W1.length, 'all') + Object.keys(SG).sort(DM ? function (a, b) { return SGn[a] - SGn[b]; } : function (a, b) { return SG[b] - SG[a]; }).map(function (k) { return chip(k, k, SG[k]); }).join('') + (oldW1 ? chip('__old', 'з минулих років', oldW1, 'old') : '');
     var hintW = '<div class="pjhint">Клік по клієнту чи менеджеру в рядку — лише його проєкти в цьому блоці</div>';
     var noneW = pjNone(PJ.wm || PJ.wc ? 'За цим фільтром проєктів немає' : DM ? 'Реалізованих проєктів немає' : 'Проєктів на пропрацюванні немає');
     var wTitle = '<span class="pjwmd"><button class="' + (DM ? '' : 'on') + '" data-pjwmode="">Пропрацювання</button><button class="' + (DM ? 'on' : '') + '" data-pjwmode="done">Реалізовано</button></span>';
