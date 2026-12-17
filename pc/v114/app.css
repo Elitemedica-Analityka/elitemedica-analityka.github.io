@@ -1312,3 +1312,4 @@ button.pjchip.hot{background:#FEE4E2;color:#B42318} button.pjchip.hot.on{backgro
 .pjhs .pjt td:first-child{width:130px} .pjhs .pjt td:last-child{width:110px}
 .pjhb .pjt button.lnk{all:unset;cursor:pointer;color:var(--v-proj);text-decoration:underline dotted;text-underline-offset:3px} .pjhb .pjt button.lnk:hover{text-decoration-style:solid}
 .pjhb .pjt button.tl2{display:block;color:var(--ink);font-weight:550;text-decoration:none} .pjhb .pjt button.tl2:hover{color:var(--v-proj)}
+.bar.pjf2{margin-top:0}

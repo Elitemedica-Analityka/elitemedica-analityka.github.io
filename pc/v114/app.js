@@ -3602,8 +3602,8 @@
     var xb = '<button class="f pjxb' + (X.hot ? ' hot' : '') + '" data-act="pjopen" data-pk="hot" title="Строки подання, поставки, гарантії й договори на найближчі дні">Що горить' + (X.hot ? ' <i class="pjbadge">' + X.hot + '</i>' : '') + '</button>' +
       '<button class="f pjxb" data-act="pjopen" data-pk="pz" title="Порівняти статуси в таблиці з тим, що зараз у ProZorro">Звірка з ProZorro' + (X.pzA ? ' <i class="pjbadge' + (X.pz ? '' : ' g') + '">' + (X.pz || X.pzA) + '</i>' : '') + '</button>' +
       '<button class="f pjxb" data-act="pjopen" data-pk="miss" title="Тендери у ваших клініках, яких немає в таблиці проєктів">Пропущені тендери' + (X.miss ? ' <i class="pjbadge' + (X.open ? '' : ' g') + '" title="' + (X.open ? X.open + ' ще відкриті' : 'усі вже закриті') + '">' + (X.open || X.miss) + '</i>' : '') + '</button>';
-    return '<div class="bar pjf">' + xb +
-      '<button class="f pjmb" data-act="pjmgr" title="Відкрити таблицю менеджерів"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 14c0-2.5 2-4.2 4.5-4.2s4.5 1.7 4.5 4.2"/><path d="M10.5 3.3a2.3 2.3 0 0 1 0 4.4M12 9.9c1.5.5 2.5 2 2.5 4.1"/></svg>Менеджери</button>' +
+    var mb = '<button class="f pjmb" data-act="pjmgr" title="Відкрити таблицю менеджерів"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 14c0-2.5 2-4.2 4.5-4.2s4.5 1.7 4.5 4.2"/><path d="M10.5 3.3a2.3 2.3 0 0 1 0 4.4M12 9.9c1.5.5 2.5 2 2.5 4.1"/></svg>Менеджери</button>';
+    return '<div class="bar pjf">' +
       opt('stage', 'Етап', function (r) { return r.sg; }, function (k) { return PJ_SN[k][1]; }) +
       opt('mgr', 'Менеджер', function (r) { return r.mgrs; }) +
       opt('reg', 'Регіон', function (r) { return r.reg; }, function (k) { return k.replace(' обл.', ''); }) +
@@ -3613,6 +3613,7 @@
       (PJ.cl ? '<button class="f on" data-pjx="cl" title="Прибрати фільтр клініки">Клініка: <b>' + esc(cut(orgShort(cln || ''), 40)) + '</b> ✕</button>' : '') +
 
       (any ? '<button class="f" data-pjx="all">Скинути всі фільтри</button>' : '') + '</div>' +
+      '<div class="bar pjf pjf2">' + xb + mb + '</div>' +
       (PJ.blk && PJ_BLK[PJ.blk] ? '<div class="pjban"><span>На всій сторінці зараз лише проєкти блоку <b>«' + esc(PJ_BLK[PJ.blk][0]) + '»</b> — ' + num(pjRows().length) + '. Картки й інші блоки рахують тільки їх.</span><button class="f" data-pjx="blk">Показати всі проєкти ✕</button></div>' : '');
   }
   function pjCash(Cs, cDebt, cTo, Old) {
