@@ -1,5 +1,5 @@
 /* Медтендери · Аналітика для комп’ютера (pc.html). Мобільний додаток цих стилів не використовує. */
-/* Корпоративний шрифт EliteMedica — Ubuntu (Ubuntu Font Licence 1.0, pc/fonts/UBUNTU-FONT-LICENCE.txt). Насиченість 450–629 → Medium, 630+ → Bold */
+/* Корпоративний шрифт EM — Ubuntu (Ubuntu Font Licence 1.0, pc/fonts/UBUNTU-FONT-LICENCE.txt). Насиченість 450–629 → Medium, 630+ → Bold */
 @font-face{font-family:'Ubuntu';font-style:normal;font-display:swap;font-weight:100 349;src:url(../fonts/ubuntu-cyrillic-ext-300-normal.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
 @font-face{font-family:'Ubuntu';font-style:normal;font-display:swap;font-weight:350 449;src:url(../fonts/ubuntu-cyrillic-ext-400-normal.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
 @font-face{font-family:'Ubuntu';font-style:normal;font-display:swap;font-weight:450 629;src:url(../fonts/ubuntu-cyrillic-ext-500-normal.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
@@ -23,7 +23,7 @@
   --page:#f4f5f7; --surface:#ffffff; --surface2:#f8f9fb; --glass:rgba(255,255,255,.78);
   --ink:#0e1116; --ink2:#575d69; --ink3:#8c929d; --line:rgba(14,17,22,.08); --line2:rgba(14,17,22,.14);
   --accent:#0086BF; --accent-ink:#00709F; --accent-soft:rgba(0,134,191,.09);
-  --brand:#0086BF; --lime:#C4D600; --magenta:#CE0F69; --cgray:#B1B3B3;   /* EliteMedica: Pantone 7460 C, 382 C, 214 C, Cool Gray 5 C */
+  --brand:#0086BF; --lime:#C4D600; --magenta:#CE0F69; --cgray:#B1B3B3;   /* EM: Pantone 7460 C, 382 C, 214 C, Cool Gray 5 C */
   --s0:#B1B3B3; --s1:#0086BF; --s2:#A8BC00; --s3:#CE0F69; --s4:#F08A24; --s5:#7A5AD6; --s6:#00A39A; --s7:#D4A000; --s8:#3D5DA8;
   --s9:#5BC2E7; --s10:#004F71; --s11:#6F8F00; --s12:#C9D23A; --s13:#8A0B47; --s14:#F07BAE; --s15:#00738A; --s16:#6CCFC4; --s17:#9C3D8F;   /* відтінки кольорів компанії */
   --q0:#eef1f2; --q1:#D3EBF6; --q2:#A6D6EC; --q3:#6DBBDF; --q4:#2E9CCF; --q5:#0079AD; --q6:#00557A;
@@ -603,7 +603,7 @@ td .hi,span.hi{color:var(--crit)}
 .tip .cs{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink2)} .tip .cs i{width:8px;height:8px;border-radius:50%;background:var(--c,var(--s0));flex:none}
 .tip .cs b{margin-left:auto;padding-left:14px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 
-/* фірмові акценти EliteMedica */
+/* фірмові акценти EM */
 .mark svg{width:17px;height:17px}
 .nav.on{box-shadow:inset 3px 0 0 var(--lime)}
 
