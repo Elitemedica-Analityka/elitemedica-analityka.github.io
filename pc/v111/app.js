@@ -3116,8 +3116,8 @@
     if (/перенесен|не планується|переоголош/.test(s)) return 'move';
     if (/повністю відвантаж|реалізовано/.test(s)) return 'done';
     if (/можна вантажити|частково відвантаж/.test(s)) return 'ship';
+    if (/кваліфікац|наша участь|підготовк|підписання договору/.test(s)) return 'bid';   // статуси 4–5: підготовка до тендеру, кваліфікація, договір (у партнерів — «Підготовка тендеру», «Наша участь»)
     if (/^\s*[123](\.\d+)?\.?\s/.test(s)) return 'work';   // статуси 1–3: запланований, розробка ТЗ, бронь, МТВ, очікування
-    if (/кваліфікац|наша участь|підготовк|підписання договору/.test(s)) return 'bid';
     return 'work';
   }
   function pjNum(s) { s = String(s == null ? '' : s).replace(/[\s ]/g, '').replace(',', '.'); var v = parseFloat(s); return /^-?\d/.test(s) && isFinite(v) ? v : null; }
@@ -3157,7 +3157,7 @@
   function pjFresh(r) { var cy = new Date().getFullYear(), lim = Date.now() - 30 * DAY; return !/^20\d\d$/.test(r.y) || +r.y >= cy - 1 || [r.cTo, r.dTo, r.od].some(function (t) { return t && t >= lim; }); }
   function pjOwe(r) { return r.debt > 0 || (r.sg === 'ship' && r.to > 1); }
   var PJ_BLK = {
-    work: ['На пропрацюванні', function (r) { return r.sg === 'work' || r.sg === 'bid'; }],
+    work: ['На пропрацюванні', function (r) { return r.sg === 'work'; }],   // лише статуси 1–3; 4 і далі — у «Реалізовано»
     late: ['Строк подання минув', function (r) { return (r.sg === 'work' || r.sg === 'bid') && r.dl && r.dl < Date.now(); }],
     won: ['Реалізовано й виграно', function (r) { return r.sg === 'done' || r.sg === 'ship'; }],
     conv: ['Завершені: виграні + втрачені', function (r) { return r.sg === 'done' || r.sg === 'ship' || r.sg === 'lost'; }],
