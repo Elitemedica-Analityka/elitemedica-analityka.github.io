@@ -1297,3 +1297,18 @@ button.pjchip.sel{background:var(--v-proj);color:#fff}
 .pjrow2 .pjw.pjdm .pjmini .pjt td:nth-child(3){min-width:0;max-width:96px;overflow-wrap:anywhere} .pjrow2 .pjw.pjdm .pjmini .pjt td.w{min-width:150px}
 /* Проєкти → Бренди: щільніші рядки */
 .pjbr .plb{gap:0} .pjbr .plbr{padding:4px 8px;row-gap:2px;line-height:1.3} .pjbr .plbr .n small{line-height:1.3} .pjbr .plbr .bar{margin:2px 0 0}
+/* Проєкти × ProZorro: кнопки-вікна, звірка, пропущені тендери, «що горить», Excel */
+.pjhid:not(.bigm){display:none}
+.card.pjhid.bigm>h3{padding:0 48px 0 0} .pjhb .pjsumln,.pjhb .pjchips{padding-left:0;padding-right:0}
+.pjxb{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.pjxb.hot{color:#B42318;border-color:color-mix(in srgb,#D92D20 40%,var(--line))}
+.pjbadge{font-style:normal;font-size:11px;font-weight:700;line-height:1;min-width:18px;padding:3px 6px;border-radius:999px;background:#D92D20;color:#fff;text-align:center}
+.pjbadge.g{background:var(--surface2);color:var(--ink2)}
+.pjxl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:#1D7A4C;padding:2px 8px;border-radius:7px;border:1px solid color-mix(in srgb,#1D7A4C 35%,transparent)}
+.pjxl:hover{background:color-mix(in srgb,#1D7A4C 10%,transparent)} .pjxl svg{width:13px;height:13px}
+.pjtag.pz{background:color-mix(in srgb,#7A5AF8 14%,transparent);color:#5B3FD1;text-transform:none;letter-spacing:0;margin-left:4px}
+button.pjchip.hot{background:#FEE4E2;color:#B42318} button.pjchip.hot.on{background:#D92D20;color:#fff}
+.pjhs{margin-bottom:16px} .pjhs h4{margin:0 0 6px;font-size:13.5px;font-weight:650} .pjhs h4 b{font-size:11px;background:#D92D20;color:#fff;border-radius:999px;padding:2px 7px;margin-left:4px;vertical-align:1px}
+.pjhs .pjt td:first-child{width:130px} .pjhs .pjt td:last-child{width:110px}
+.pjhb .pjt button.lnk{all:unset;cursor:pointer;color:var(--v-proj);text-decoration:underline dotted;text-underline-offset:3px} .pjhb .pjt button.lnk:hover{text-decoration-style:solid}
+.pjhb .pjt button.tl2{display:block;color:var(--ink);font-weight:550;text-decoration:none} .pjhb .pjt button.tl2:hover{color:var(--v-proj)}
