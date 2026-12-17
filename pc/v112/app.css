@@ -1295,3 +1295,5 @@ button.pjchip.sel{background:var(--v-proj);color:#fff}
 .pjhint{font-size:11px;color:var(--ink3);padding:0 16px 6px} .card.bigm .pjhint{padding:0 0 8px}
 .pjsumln{font-size:12.5px;color:var(--ink2);padding:0 16px 8px} .card.bigm .pjsumln{padding:0 0 10px}
 .pjrow2 .pjw.pjdm .pjmini .pjt td:nth-child(3){min-width:0;max-width:96px;overflow-wrap:anywhere} .pjrow2 .pjw.pjdm .pjmini .pjt td.w{min-width:150px}
+/* Проєкти → Бренди: щільніші рядки */
+.pjbr .plb{gap:0} .pjbr .plbr{padding:4px 8px;row-gap:2px;line-height:1.3} .pjbr .plbr .n small{line-height:1.3} .pjbr .plbr .bar{margin:2px 0 0}
