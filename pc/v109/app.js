@@ -1364,7 +1364,7 @@
     var all = scope(), L = all.filter(function (x) { return x.okey === key; }).sort(function (a, b) { return b.pub - a.pub; });
     var h = '<div class="ds-h">' + ava(any.org) + '<div><h2>' + esc(orgShort(any.org)) + '</h2><div class="m">' + (any.t.edr ? 'ЄДРПОУ ' + esc(any.t.edr) + ' · ' : '') + esc(any.reg) + (any.t.loc ? ', ' + esc(any.t.loc) : '') + '</div></div></div>';
     h += teamRow(key, any.org);
-    h += '<div class="ds-tools">' + scopeBar() + '<span class="grow"></span>' + watchBtn('org', key, any.org) + '<button class="f" data-filter-org="' + esc(key) + '">Показати на огляді</button></div>' + noteBox('org:' + key, any.org);
+    h += '<div class="ds-tools">' + scopeBar() + '<span class="grow"></span>' + watchBtn('org', key, any.org) + '<button class="f" data-filter-org="' + esc(key) + '">Показати на головній</button></div>' + noteBox('org:' + key, any.org);
     if (!L.length) return h + '<div class="nodata" style="height:200px">За обраними умовами тендерів цього замовника немає</div>';
     var A = agg(L), S = orgStats(L)[0], sups = supStats(L).filter(function (s) { return s.wins; }).sort(function (a, b) { return b.sum - a.sum; });
     var ranks = orgStats(all).sort(function (a, b) { return b.sum - a.sum; }), rank = ranks.findIndex(function (s) { return s.key === key; }) + 1;
@@ -1392,7 +1392,7 @@
     var gcur = grpOf(key);
     h += '<div class="ds-grp"><span class="faint">Група:</span><select class="f" data-gsel="' + esc(key) + '"><option value="">— без групи —</option>' + allGroups().map(function (g) { return '<option value="' + esc(g.id) + '"' + (gcur === g ? ' selected' : '') + '>' + esc(g.name) + (g.main === key ? ' (основний)' : '') + '</option>'; }).join('') + '<option value="+">+ Нова група з ним як основним…</option></select>' +
       (gcur && gcur.main !== key ? '<span class="faint sm">основний — ' + esc(orgShort(kName(gcur.main))) + '</span>' : '') + '<span class="grow"></span><button class="f' + (isMy(key) ? ' on' : '') + '" data-mytog="' + esc(key) + '">' + (isMy(key) ? '✓ У списку «' + MYL + '»' : '+ До списку «' + MYL + '»') + '</button></div>';
-    h += '<div class="ds-tools">' + scopeBar() + '<span class="grow"></span>' + watchBtn('sup', key, name) + (NAMES[key] ? '<button class="f" data-filter-sup="' + esc(key) + '">Показати на огляді</button>' : '') + '</div>' + noteBox('sup:' + key, name);
+    h += '<div class="ds-tools">' + scopeBar() + '<span class="grow"></span>' + watchBtn('sup', key, name) + (NAMES[key] ? '<button class="f" data-filter-sup="' + esc(key) + '">Показати на головній</button>' : '') + '</div>' + noteBox('sup:' + key, name);
     if (!P.length) return h + '<div class="nodata" style="height:200px">За обраними умовами участі цього постачальника немає</div>';
     var S = supStats(P).filter(function (s) { return s.key === key; })[0];
     var W = P.filter(function (x) { return x.wins.some(function (w) { return w.k === key; }); });
