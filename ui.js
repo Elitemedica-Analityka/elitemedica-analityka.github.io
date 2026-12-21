@@ -585,10 +585,19 @@
     dlgRoot.innerHTML = h;
   }
   function rmBtn() { var b = dlgRoot.querySelector('[data-act="rm-go"]'); if (b) b.disabled = !rmValid() || ui.rm.busy; }
-  function rmCall(q) {
-    return F.authReady().then(function () { return F.fetch(F.normUrl(F.S.url) + '?action=rmSave' + q + F.authQ(), { redirect: 'follow', cache: 'no-store' }); })
-      .then(function (r) { return r.text().then(function (tx) { try { return JSON.parse(tx); } catch (e) { throw new Error('Скрипт не відповів' + (r.status && r.status !== 200 ? ' (код ' + r.status + ')' : '') + '. Спробуйте ще раз за хвилину.'); } }); },
-        function () { return rmWhy().then(function (m) { throw new Error(m); }); })
+  // Запит — звичайне посилання (GET). Якщо повний запит не дійшов (немає відповіді взагалі), один раз повторюємо коротким:
+  // без назви позиції, замовника й коментаря (qMin); якщо й він не пройшов — rmWhy з’ясовує причину
+  function rmGet(q) {
+    var u = F.normUrl(F.S.url) + '?action=rmSave' + q + F.authQ();
+    return F.fetch(u, { redirect: 'follow', cache: 'no-store' }).then(function (r) {
+      return r.text().then(function (tx) { try { return JSON.parse(tx); } catch (e) { throw new Error('Скрипт не відповів' + (r.status && r.status !== 200 ? ' (код ' + r.status + ')' : '') + '. Спробуйте ще раз за хвилину.'); } });
+    }, function () { var e = new Error('net'); e.net = true; e.len = u.length; throw e; });
+  }
+  function rmCall(q, qMin) {
+    var len = 0;
+    return F.authReady().then(function () { return rmGet(q); })
+      .catch(function (e) { if (!e.net) throw e; len = e.len; if (!qMin) throw e; return rmGet(qMin); })
+      .catch(function (e) { if (!e.net) throw e; return rmWhy(len || e.len, e.len).then(function (m) { throw new Error(m); }); })
       .then(function (j) {
         if (!j || j.app !== 'medtender') throw new Error('Скрипт відповів незрозуміло. Спробуйте ще раз.');
         if (j.error) throw new Error(j.message || j.error);
@@ -596,16 +605,24 @@
         F.setRm(j.rm); return j;
       });
   }
-  // Запит змінити категорію не отримав відповіді. Звичайний запит до того ж скрипта підкаже чому:
-  // не відповідає й він — немає зв’язку; відповідає, але без списку змін — на сервері старе розгортання;
-  // відповідає зі списком — скрипт упав саме на записі (деталі — в «Виконаннях» Apps Script)
-  function rmWhy() {
-    var tail = ' (версія ' + F.VERSION + ')';
-    return F.fetch(F.normUrl(F.S.url) + '?action=team' + F.authQ(), { redirect: 'follow', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j || j.app !== 'medtender') return 'Скрипт відповів незрозуміло. Спробуйте ще раз.' + tail;
-      if (!('rm' in j)) return 'На сервері працює стара версія Google-скрипта. В Apps Script: «Розгорнути» → «Керувати розгортаннями» → олівець → «Версія: нова версія» → «Розгорнути».' + tail;
-      return 'Скрипт отримав запит, але не зміг його виконати. Подивіться помилку в Apps Script, розділ «Виконання», останній запуск doGet.' + tail;
-    }, function () { return 'Немає зв’язку зі скриптом. Перевірте інтернет і спробуйте ще раз.' + tail; });
+  // Запит змінити категорію не отримав відповіді. Перевіряємо по черзі:
+  // 1) пробний запит на зміну без жодного тексту (скрипт відповідає «невідома категорія», нічого не записуючи):
+  //    відповів — скрипт такі запити приймає, і не пройшов саме наш запит;
+  // 2) інакше звичайний запит: не відповідає й він — немає зв’язку; відповідає без списку змін — старе розгортання;
+  //    відповідає зі списком — скрипт не віддає відповідь саме на зміну категорії
+  function rmWhy(len, len2) {
+    var tail = ' (версія ' + F.VERSION + ', запит ' + len + (len2 && len2 !== len ? '/' + len2 : '') + ' симв.)';
+    var team = function () {
+      return F.fetch(F.normUrl(F.S.url) + '?action=team' + F.authQ(), { redirect: 'follow', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || j.app !== 'medtender') return 'Скрипт відповів незрозуміло. Спробуйте ще раз.' + tail;
+        if (!('rm' in j)) return 'На сервері працює стара версія Google-скрипта. В Apps Script: «Розгорнути» → «Керувати розгортаннями» → олівець → «Версія: нова версія» → «Розгорнути».' + tail;
+        return 'Скрипт працює, але на запит змінити категорію відповідь до телефона не дійшла, і нічого не записано. Надішліть цей знімок розробнику.' + tail;
+      }, function () { return 'Немає зв’язку зі скриптом. Перевірте інтернет і спробуйте ще раз.' + tail; });
+    };
+    return rmGet('&op=add&k=probe&c=zz9').then(function (j) {
+      if (j && j.app === 'medtender' && j.error === 'RM_BAD') return 'Скрипт приймає зміни категорій, але саме цей запит Google не пропустив. Надішліть цей знімок розробнику.' + tail;
+      return team();
+    }, team);
   }
   function rmAfter() { render(); if (ui.sheet) { ui.sheetSame = true; renderSheet(); } }
   function rmOpen(tid, xi, plus) {
@@ -625,7 +642,8 @@
     var base = '&op=add' + (d.plus ? '&kind=plus' : '') + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d)) + '&d=' + encodeURIComponent(short(x.x.it.d, 120)) + '&cd=' + encodeURIComponent(x.x.it.c || '') +
       '&r=' + encodeURIComponent(d.r) + '&n=' + encodeURIComponent(short(d.n, 200)) + '&tid=' + encodeURIComponent(x.t.tid || '') + '&org=' + encodeURIComponent(short(x.t.org, 60));
     var sel = d.sel.slice(), plus = d.plus, names = sel.map(function (c) { return '«' + catName(c) + '»'; }).join(', ');
-    sel.reduce(function (p, c) { return p.then(function () { return rmCall(base + '&c=' + encodeURIComponent(c)); }); }, Promise.resolve()).then(function () {
+    var bMin = '&op=add' + (d.plus ? '&kind=plus' : '') + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d)) + '&cd=' + encodeURIComponent(x.x.it.c || '') + '&r=' + encodeURIComponent(d.r) + '&tid=' + encodeURIComponent(x.t.tid || '');
+    sel.reduce(function (p, c) { return p.then(function () { return rmCall(base + '&c=' + encodeURIComponent(c), bMin + '&c=' + encodeURIComponent(c)); }); }, Promise.resolve()).then(function () {
       ui.rm = null; renderDlg(); rmAfter(); toast(plus ? 'Додано в категорію ' + names : 'Прибрано з ' + (sel.length > 1 ? 'категорій ' : 'категорії ') + names);
     }, function (e) { d.busy = false; d.err = e.message; renderDlg(); toast(e.message); });
   }
