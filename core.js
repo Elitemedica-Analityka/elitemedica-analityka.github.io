@@ -2,7 +2,7 @@
    додаток лише завантажує готовий список, зберігає його в телефоні й фільтрує. */
 (function (root) {
   'use strict';
-  var VERSION = 'v42';
+  var VERSION = 'v43';
   var KEY = 'mt_state_v1';
   var PAGE = 1500;
 
@@ -216,7 +216,7 @@
   // ---------- Прибрані товари: співробітник прибрав позицію (за назвою) з категорії; спільний список з Google-скрипта ----------
   // і навпаки — додав позицію в категорію (запис з plus). Ключ позиції → { категорія: запис }; RMV — версія списку (скидає кеш розбору тендерів)
   var RM = {}, PL = {}, RMV = 0;
-  function rmKey(d) { return norm(d).replace(/[«»"“”„]/g, '').trim().slice(0, 300); }
+  function rmKey(d) { return norm(d).replace(/[«»"“”„]/g, '').trim().slice(0, 300).trim(); }
   function rmIndex() { RM = {}; PL = {}; (S.rm || []).forEach(function (x) { if (x && x.k && x.c) { var M = x.plus ? PL : RM; (M[x.k] || (M[x.k] = {}))[x.c] = x; } }); RMV++; }
   function setRm(list) { if (!Array.isArray(list)) return; S.rm = list; save(); rmIndex(); }
   function info(t) {

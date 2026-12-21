@@ -374,3 +374,5 @@ button[aria-current="page"] .cnt{background:#fff;color:#006AA3}
 .it-b .it-x{margin:0}
 .it-x.add{color:var(--accent)}
 .it-rm.plus{background:var(--accent-soft);color:var(--accent)}
+.dlg-b{flex-wrap:wrap}
+.dlg-b .msg{flex:1 1 100%;margin:0 0 4px}
