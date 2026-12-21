@@ -51,7 +51,8 @@
  */
 
 function doGet(e) {
-  var p = (e && e.parameter) || {};
+  var p = (e && e.parameter) || {}, t0 = Date.now();
+  console.log('doGet: ' + (p.action || 'тендери') + (p.cl ? ' · ' + p.cl : ''));   // видно в «Виконаннях» Apps Script: клацніть рядок
   var who = authCheck_(p.idt);
   if (!who.ok) { if (who.error === 'AUTH_DENIED') logVisit_(who.email, 'відмова', p.cl); return authOut_(who); }
   if (who.email) logVisit_(who.email, p.action === 'login' && who.google ? 'вхід' : 'візит', p.cl);
@@ -66,7 +67,11 @@ function doGet(e) {
     if (typeof pmGet_ !== 'function') return authJson_({ ok: false, app: 'medtender', error: 'PM_NO_FILE', message: 'У проєкті Apps Script немає файлу pmarket (pmarket.gs).' });
     return authJson_(p.action === 'pmFind' ? pmFind_(who, p.q) : p.action === 'pmScan' ? pmScanNow_(who) : pmGet_(who));
   }
-  if (p.action === 'rmSave') return authJson_(rmSave_(who, p));   // прибрати позицію з категорії / повернути
+  if (p.action === 'rmSave') {   // прибрати позицію з категорії / повернути
+    var rs = rmSave_(who, p);
+    console.log('rmSave ' + (p.op || '') + (p.kind ? ' ' + p.kind : '') + ' ' + (p.c || '') + ': ' + (rs.error ? rs.error + ' ' + (rs.message || '') : 'записано') + ' · ' + (Date.now() - t0) + ' мс');
+    return authJson_(rs);
+  }
   if (p.action === 'saveTeam') return authJson_(teamSave_(who, p));   // через GET: POST може загубити вміст при кількох акаунтах Google
   return doGetMain_(e);
 }
