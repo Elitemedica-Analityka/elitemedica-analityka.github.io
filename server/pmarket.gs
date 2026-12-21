@@ -33,7 +33,9 @@
  * товарів маркету: сайту вони не віддаються, по них шукає pmFind.
  */
 
-var PM_PER_RUN = 400;          // скільки тендерів завантажувати з ProZorro за один запуск (ліміт UrlFetch — 20 000 на добу)
+var PM_PER_RUN = 400;          // скільки тендерів завантажувати з ProZorro за один запуск (ліміт UrlFetch — 20 000 на добу для звичайного акаунта Google)
+var PM_MAX_MS = 120000;        // найдовше триває один запуск за розкладом: 2 хв × 24 = 48 хв на добу з 90 хв, які Google дає всім запускам за розкладом
+                               // звичайного акаунта (у Workspace — 6 год); решта лишається головному скрипту бази тендерів
 var PM_BIG = 6000;             // аркуш, довший за це, вважаємо повним списком товарів маркету
 var PM_API = 'https://public-api.prozorro.gov.ua/api/2.5/tenders/';
 var PM_SALES = 'ПМ продажі', PM_SEEN = 'ПМ перевірено';
@@ -140,7 +142,7 @@ function pmScanNow_(who) {
 }
 
 function pmScan(maxMs) {
-  maxMs = typeof maxMs === 'number' ? maxMs : 270000;
+  maxMs = typeof maxMs === 'number' ? maxMs : PM_MAX_MS;
   var t0 = Date.now(), lock = LockService.getScriptLock();
   if (!lock.tryLock(2000)) return { busy: true };
   var pr = PropertiesService.getScriptProperties(), res = { found: 0, fetched: 0, lines: 0, wait: 0, note: '' };
