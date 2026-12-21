@@ -127,16 +127,18 @@
     // Потрібен вхід (ніхто не увійшов, минув місяць, доступ відкликано): завжди лише екран входу, збережені тендери не показуємо
     var a = F.authState(), lk = a.lock || '';
     if (lk && (!ui.auth || lk === 'AUTH_DENIED')) { ui.auth = lk; if (lk === 'AUTH_DENIED') ui.authErr = F.errText({ code: lk, detail: a.denied }); }
+    if (ui.tab === 'pm' && !pmOn()) ui.tab = 'list';
     var h = '', au = !!ui.auth, onb = !au && onboarding();
     if (au) h = authPage();
     else if (onb) h = onboardPage();
     else if (ui.tab === 'settings') h = settingsPage();
+    else if (ui.tab === 'pm' && pmOn()) h = pmPage();
     else if (ui.views.length) h = viewPage();
     else h = listPage(ui.tab === 'star');
     // Колонка фільтрів зліва (на широкому екрані) малюється заново разом зі списком: не даємо їй стрибати вгору
     var side = app.querySelector('.side'), sideTop = side ? side.scrollTop : 0;
     if (!(ui.keepSearch && keepSearchBar(h))) app.innerHTML = h;
-    app.className = onb || au || ui.tab === 'settings' ? 'is-settings' : 'is-list';
+    app.className = onb || au || ui.tab === 'settings' || ui.tab === 'pm' ? 'is-settings' : 'is-list';
     tabsEl.style.display = onb || au ? 'none' : '';
     if (sideTop) { var side2 = app.querySelector('.side'); if (side2) side2.scrollTop = sideTop; }
     if (ui.auth && !au && !app.querySelector('.authp')) { var hd = app.querySelector('header.top'); if (hd) hd.insertAdjacentHTML('afterend', '<div class="narrow">' + authPanel() + '</div>'); }
@@ -145,7 +147,7 @@
   }
   function renderTabs() {
     var n = Object.keys(F.S.starred).length;
-    var t = [['list', 'list', 'Тендери'], ['star', 'star', 'Обрані'], ['settings', 'gear', 'Ще']];
+    var t = [['list', 'list', 'Тендери'], ['star', 'star', 'Обрані']].concat(pmOn() ? [['pm', 'shop', 'Маркет']] : [], [['settings', 'gear', 'Ще']]);
     tabsEl.innerHTML = t.map(function (x) {
       return '<button data-act="tab" data-tab="' + x[0] + '"' + (ui.tab === x[0] ? ' aria-current="page"' : '') + '>' + ic(x[1]) + '<span>' + x[2] + '</span>' + (x[0] === 'star' && n ? '<b class="cnt">' + n + '</b>' : '') + '</button>';
     }).join('');
@@ -423,6 +425,112 @@
     return h + '</div>';
   }
 
+  // ---------- Прозоро-маркет: пошук за артикулом (лише адміністратор; без банерів груп, як на ПК) ----------
+  // Розбір таблиці й зіставлення продажів — спільні з версією для комп’ютера (pm.js)
+  var PM = window.MTPM;
+  var pm = { st: '', busy: false, err: '', t: 0, M: null, q: '', find: {}, all: {} };
+  function pmOn() { return !!(PM && F.S.url && isAdm()); }
+  function pmUrl() { var u = F.S.url ? F.normUrl(F.S.url) : ''; return u && F.validUrl(u) ? u : ''; }
+  function pmGet(q) { var u = pmUrl(); return F.authReady().then(function () { return F.fetch(u + '?' + q + '&limit=1' + F.authQ(), { redirect: 'follow', cache: 'no-store' }); }).then(function (r) { return r.json(); }); }
+  function pmRe() { if (ui.tab === 'pm' && !ui.auth) render(); }
+  function pmPull(force, inRender) {   // inRender: викликано під час малювання сторінки — не перемальовуємо її звідси
+    if (!pmUrl() || pm.busy) return;
+    if (!force && pm.st === 'ok' && Date.now() - pm.t < 10 * 60000) return;
+    if (isOffline()) { if (pm.st !== 'ok') { pm.st = 'err'; pm.err = 'Немає інтернету. Таблиця Прозоро-маркету завантажиться, коли зв’язок з’явиться.'; } if (!inRender) pmRe(); return; }
+    pm.busy = true; pm.err = ''; if (!inRender) pmRe();
+    pmGet('action=pmarket').then(function (j) {
+      pm.busy = false;
+      if (!j || j.app !== 'medtender') throw new Error('x');
+      if (j.error) { pm.st = 'no'; pm.err = j.message || j.error; if (/^AUTH/.test(j.error)) { authFail({ code: j.error }); render(); return; } }
+      else if (j.action !== 'pmarket') pm.st = 'old';
+      else { pm.st = 'ok'; pm.t = Date.now(); pm.M = PM.build(j); pm.find = {}; }
+      pmRe();
+    }).catch(function () { pm.busy = false; if (pm.st !== 'ok') { pm.st = 'err'; pm.err = 'Не вдалося отримати дані Прозоро-маркету. Перевірте інтернет і спробуйте ще раз.'; } pmRe(); });
+  }
+  // артикула немає в таблиці — шукаємо в повному списку товарів Prozorro Market (аркуш на сервері)
+  function pmRemote(q) {
+    var k = PM.key(q); if (pm.find[k]) return;
+    pm.find[k] = { st: 'busy' };
+    pmGet('action=pmFind&q=' + encodeURIComponent(q)).then(function (j) {
+      pm.find[k] = j && j.action === 'pmFind' ? { st: 'ok', found: j.found || [] } : { st: 'err', msg: (j && j.message) || '' };
+      if (PM.key(pm.q) === k) pmRe();
+    }).catch(function () { pm.find[k] = { st: 'err' }; if (PM.key(pm.q) === k) pmRe(); });
+  }
+  function pmOrg(s) {
+    return String(s || '').replace(/\s+/g, ' ').replace(/комунальне некомерційне підприємство/i, 'КНП').replace(/товариство з обмеженою відповідальністю/i, 'ТОВ')
+      .replace(/фізична особа[- ]підприємець/i, 'ФОП').replace(/приватне підприємство/i, 'ПП').replace(/державне підприємство/i, 'ДП').trim();
+  }
+  function pmCut(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; }
+  function pmMiss(t) { return '<span class="pm-miss">' + ic('alert', 'sm') + t + '</span>'; }
+  function pmPill(it) { return it.link ? '<span class="pm-pill on">На маркеті</span>' : '<span class="pm-pill off">Не додано</span>'; }
+  function pmSale(s) {
+    return '<li><a href="https://prozorro.gov.ua/tender/' + esc(s.tid || s.id) + '" target="_blank" rel="noopener">' +
+      '<span class="pm-sp"><b>' + esc(PM.money(s.p)) + '</b><small>' + (s.vat ? 'з ПДВ' : 'без ПДВ') + (s.q ? ' · ' + esc(F.fmtQty(s.q)) + ' ' + esc(pmCut(s.u || 'од.', 10)) : '') + '</small></span>' +
+      '<span class="pm-sb">' + esc(pmCut(pmOrg(s.buyer), 70)) + '</span>' +
+      '<span class="pm-sm">' + esc(F.fmtDate(s.d) || '—') + (s.reg ? ' · ' + esc(s.reg.replace(' область', ' обл.')) : '') + ' · переможець ' + esc(pmCut(pmOrg(s.sup), 40)) + (s.st !== 'complete' ? ' · без договору' : '') + '</span></a></li>';
+  }
+  function pmPrice(it) {
+    var pr = it.pr, sc = pm.M && pm.M.scan;
+    if (!pr) return '<div class="pm-pr none"><span>Ціна на маркеті</span><b>—</b><small>' + (!sc || !sc.at ? 'Ціни ще не збиралися.' : it.link ? 'Продажів цього товару в «Запитах ціни» поки не знайдено.' : 'Товару немає на маркеті, тож і продажів немає.') + '</small></div>';
+    var same = it.S[0].its.length > 1 ? it.S[0].its.filter(function (x) { return x !== it; }).map(function (x) { return x.a; }) : [];
+    var all = pm.all[it.g + ':' + it.a], lim = all ? 1e9 : 3;
+    return '<div class="pm-pr"><span>' + (pr.min === pr.max ? 'Ціна на маркеті' : 'Діапазон цін на маркеті') + '</span><b>' + esc(PM.range(pr)) + '</b>' +
+      '<small>за одиницю, ' + pr.vat + ' · ' + pr.n + ' ' + F.plural(pr.n, 'продаж', 'продажі', 'продажів') + (pr.n > 2 ? ' · медіана ' + esc(PM.money(pr.med)) : '') + (pr.q ? ' · продано ' + esc(F.fmtQty(pr.q)) + ' од.' : '') + '</small>' +
+      (same.length ? '<small class="pm-note">Той самий товар у каталозі, що й ' + esc(same.slice(0, 4).join(', ')) + ', тож ціни спільні.</small>' : '') + '</div>' +
+      '<ul class="pm-sales">' + it.S.slice(0, lim).map(pmSale).join('') + '</ul>' +
+      (it.S.length > 3 ? '<button class="btn ghost sm block" data-act="pm-all" data-k="' + esc(it.g + ':' + it.a) + '">' + (all ? 'Згорнути' : 'Усі продажі · ' + it.S.length) + '</button>' : '');
+  }
+  function pmCard(it) {
+    var g = pm.M.G[it.g], P = PM.problems(it);
+    var row = function (k, v) { return '<div class="pm-row"><dt>' + k + '</dt><dd>' + v + '</dd></div>'; };
+    return '<article class="pm-card' + (P.length ? ' warn' : '') + '">' +
+      '<div class="pm-h"><b class="pm-a">' + esc(it.a) + '</b>' + pmPill(it) + '</div>' +
+      '<p class="pm-g">' + esc(g.label) + (it.sub ? ' · ' + esc(it.sub) : '') + (g.code ? ' · ДК ' + esc(g.code) : '') + '</p>' +
+      (it.pr ? '<p class="pm-q">Ціна на маркеті: <b>' + esc(PM.range(it.pr)) + '</b> · ' + it.pr.n + ' ' + F.plural(it.pr.n, 'продаж', 'продажі', 'продажів') + '</p>' : '') +
+      (P.length ? '<p class="pm-w">' + ic('alert', 'sm') + 'Не заповнено: ' + P.join(', ') + '</p>' : '<p class="pm-ok">' + ic('check', 'sm') + 'Усе заповнено</p>') +
+      '<dl>' +
+      row('Назва в е-каталозі', it.mkt ? '<b>' + esc(it.mkt) + '</b>' : pmMiss('немає назви в е-каталозі')) +
+      row('Посилання', it.link ? '<a href="' + esc(it.link) + '" target="_blank" rel="noopener">Відкрити товар на маркеті' + ic('ext', 'sm') + '</a>' : pmMiss('немає посилання: товар не додано') + (it.linkTxt ? '<small>У клітинці: «' + esc(pmCut(it.linkTxt, 60)) + '»</small>' : '')) +
+      row('Профіль', it.prof ? '<a href="' + esc(it.prof) + '" target="_blank" rel="noopener">Відкрити профіль' + ic('ext', 'sm') + '</a>' + (it.profT ? '<small>' + esc(it.profT) + '</small>' : '') : pmMiss('немає профілю')) +
+      (it.full ? row('Повне найменування', esc(it.full)) : '') +
+      (it.eP ? row('Помилка в профілі', '<span class="pm-bad">' + esc(it.eP) + '</span>') : '') +
+      (it.eL ? row('Помилка в посиланні', '<span class="pm-bad">' + esc(it.eL) + '</span>') : '') +
+      (it.note ? row('Коментар', esc(it.note)) : '') +
+      '</dl>' + pmPrice(it) + '</article>';
+  }
+  function pmResults() {
+    var q = pm.q.trim();
+    if (!q) {
+      var sc = pm.M.scan, n = 0; pm.M.G.forEach(function (g) { n += g.items.length; });
+      return '<div class="empty"><p>Введіть артикул, наприклад <b>' + esc((pm.M.G[0] && pm.M.G[0].items[0] && pm.M.G[0].items[0].a) || 'W3201') + '</b>. Покажу назву в е-каталозі, посилання, профіль і ціни продажів на Прозоро-маркеті.</p>' +
+        '<p class="fine">У таблиці ' + n + ' ' + F.plural(n, 'артикул', 'артикули', 'артикулів') + '. ' + (sc && sc.at ? 'Ціни зібрано ' + esc(ago(sc.at)) + (sc.wait ? ', у черзі ще ' + sc.wait + ' ' + F.plural(sc.wait, 'тендер', 'тендери', 'тендерів') : '') + '.' : 'Ціни ще не збиралися.') + '</p></div>';
+    }
+    var r = PM.find(pm.M, q), h = '';
+    if (r.exact.length) return (r.exact.length > 1 ? '<p class="pm-rh">Артикул є в ' + r.exact.length + ' ' + F.plural(r.exact.length, 'групі', 'групах', 'групах') + '</p>' : '') + r.exact.map(pmCard).join('');
+    h += '<div class="pm-none">' + ic('alert') + '<div><b>Артикулу «' + esc(q) + '» немає на Прозоро-маркеті</b><span>Його немає в жодній групі таблиці Прозоро-маркету' + (r.part.length ? ', але є схожі позиції нижче.' : '.') + '</span></div></div>';
+    if (r.part.length) h += '<p class="pm-rh">Схожі артикули й назви · ' + r.part.length + '</p><div class="pm-sim">' + r.part.slice(0, 12).map(function (it) {
+      return '<button data-act="pm-pick" data-v="' + esc(it.a) + '"><span class="pm-h"><b class="pm-a">' + esc(it.a) + '</b>' + pmPill(it) + '</span><span class="pm-sn">' + esc(pmCut(it.mkt || it.full, 110)) + '</span><small>' + esc(pm.M.G[it.g].label) + (it.pr ? ' · ' + esc(PM.range(it.pr)) : '') + '</small></button>'; }).join('') + '</div>';
+    if (q.length >= 3) {
+      var f = pm.find[r.k]; if (!f) { pmRemote(q); f = pm.find[r.k]; }
+      h += '<p class="pm-rh">Повний список товарів Prozorro Market (усі постачальники)</p>' + (f.st === 'busy' ? '<p class="fine">Шукаю «' + esc(q) + '» у повному списку…</p>' : f.st === 'err' ? '<p class="fine">Не вдалося перевірити повний список' + (f.msg ? ': ' + esc(f.msg) : '') + '.</p>' :
+        !f.found.length ? '<p class="fine">У повному списку товарів маркету «' + esc(q) + '» теж немає.</p>' :
+        '<div class="pm-sim">' + f.found.map(function (x) { var u = PM.url(x.link); return '<div class="pm-ext"><b>' + esc(pmCut(x.name, 140)) + '</b><small>' + esc([x.brand, x.cpv, x.ean ? 'EAN ' + x.ean : ''].filter(Boolean).join(' · ')) + '</small>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">Відкрити на маркеті' + ic('ext', 'sm') + '</a>' : '') + '</div>'; }).join('') + '</div>');
+    }
+    return h;
+  }
+  function pmPage() {
+    pmPull(false, true);
+    var line = pm.busy ? '<span class="pulse"></span>Завантажую таблицю…' : pm.st === 'ok' ? 'Таблиця оновлена ' + esc(ago(pm.t)) : 'Пошук за артикулом';
+    var h = '<header class="top"><div><h1>Прозоро-маркет</h1><p class="sync">' + line + '</p></div>' +
+      '<button class="icon-btn" data-act="pm-sync" aria-label="Оновити таблицю Прозоро-маркету"' + (pm.busy ? ' disabled' : '') + '>' + ic('refresh', pm.busy ? 'spin' : '') + '</button></header><div class="narrow pm">';
+    h += '<div class="searchbar">' + ic('search') + '<input type="search" id="pmq" data-input="pmq" value="' + esc(pm.q) + '" placeholder="Введіть артикул" aria-label="Артикул" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>';
+    if (pm.st === 'ok') h += pmResults();
+    else if (pm.busy || !pm.st) h += '<div class="empty"><p>Завантажую таблицю Прозоро-маркету…</p></div>';
+    else if (pm.st === 'old') h += '<section class="panel"><h2>Потрібне оновлення скрипта</h2><p class="sub">Google-скрипт ще не вміє віддавати дані Прозоро-маркету: додайте в нього файл pmarket і зробіть нову версію розгортання.</p></section>';
+    else h += '<section class="panel"><h2>' + (pm.st === 'no' ? 'Прозоро-маркет недоступний' : 'Немає даних') + '</h2><p class="sub">' + esc(pm.err) + '</p><button class="btn ghost sm" data-act="pm-sync">Спробувати ще раз</button></section>';
+    return h + '</div>';
+  }
+
   // ---------- Адміністратор ----------
   // Технічне (адреса скрипта, стан скрипта, вивантаження й ключ) бачить лише адміністратор (AUTH_ADMINS у скрипті).
   // Якщо скрипт не захищено входом, адміністраторів немає — тоді технічне видно, як раніше.
@@ -431,7 +539,7 @@
     if (!F.S.url || !F.authState().need) return;
     fetch(F.normUrl(F.S.url) + '?action=team' + F.authQ(), { redirect: 'follow', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || j.app !== 'medtender' || !j.ok) return;
-      var a = !!j.admin; if (a !== !!F.S.admin) { F.S.admin = a; F.save(); if (ui.tab === 'settings') render(); }
+      var a = !!j.admin; if (a !== !!F.S.admin) { F.S.admin = a; F.save(); render(); }
     }).catch(function () { /* не страшно: перевіримо наступного разу */ });
   }
 
@@ -458,6 +566,9 @@
     switch (a) {
       case 'tab': ui.tab = el.getAttribute('data-tab'); ui.views = []; ui.shown = STEP; ui.urlMsg = null; ui.urlDraft = null; ui.sheet = null; renderSheet(); render(); window.scrollTo(0, 0); break;
       case 'sync': doSync(false); break;
+      case 'pm-sync': pmPull(true); break;
+      case 'pm-pick': pm.q = el.getAttribute('data-v'); render(); window.scrollTo(0, 0); break;
+      case 'pm-all': { var pk = el.getAttribute('data-k'); pm.all[pk] = !pm.all[pk]; var py = window.scrollY; render(); window.scrollTo(0, py); break; }
       case 'auth-url': F.S.authCid = ''; F.S.authUrl = ''; F.save(); ui.auth = ''; ui.authErr = ''; render(); break;
       case 'auth-out': if (confirm('Вийти? Збережені на телефоні тендери буде стерто, після входу вони завантажаться знову.')) { F.authOut(); F.wipe().then(function () { ui.auth = 'AUTH'; ui.tab = 'list'; render(); }); } break;
       case 'skip-install': ui.skipInstall = true; try { window.localStorage.setItem(ONB_KEY, '1'); } catch (e) { /* ignore */ } render(); window.scrollTo(0, 0); break;
@@ -525,14 +636,15 @@
   });
   var qT = null;
   document.addEventListener('input', function (ev) {
-    var el = ev.target.closest('[data-input="q"]'); if (!el) return;
+    var el = ev.target.closest('[data-input="q"],[data-input="pmq"]'); if (!el) return;
+    var isPm = el.getAttribute('data-input') === 'pmq';
     clearTimeout(qT);
     qT = setTimeout(function () {
-      F.setF({ q: el.value }); ui.shown = STEP;
+      if (isPm) pm.q = el.value; else { F.setF({ q: el.value }); ui.shown = STEP; }
       var pos = el.selectionStart; ui.keepSearch = true;
       try { render(); } finally { ui.keepSearch = false; }
-      var q = document.getElementById('q'); if (q && document.activeElement !== q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } }
-    }, 250);
+      var q = document.getElementById(isPm ? 'pmq' : 'q'); if (q && document.activeElement !== q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } }
+    }, isPm ? 300 : 250);
   });
   document.addEventListener('submit', function (ev) {
     var kf = ev.target.closest('[data-form="key"]');
@@ -557,7 +669,10 @@
       if (wasOnb) toast('Підключено. Отримано тендерів: ' + (r.added + r.updated));
     }, function (e) { ui.busy = false; if (isAuthErr(e)) { authFail(e); ui.urlMsg = null; } else ui.urlMsg = { ok: false, text: F.errText(e) }; render(); });
   });
-  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && ui.sheet) { ui.sheet = null; renderSheet(); } });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && ui.sheet) { ui.sheet = null; renderSheet(); }
+    if (ev.key === 'Enter' && ev.target && ev.target.id === 'pmq') { ev.preventDefault(); clearTimeout(qT); pm.q = ev.target.value; ev.target.blur(); render(); }   // «Пошук» на клавіатурі: ховаємо клавіатуру й показуємо результат
+  });
   window.addEventListener('popstate', function () { if (ui.sheet) { ui.sheet = null; renderSheet(); } });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - (F.S.lastSync || 0) > 5 * 60e3) doSync(true); });
   window.addEventListener('online', function () { toast('Інтернет з’явився'); doSync(true); });
