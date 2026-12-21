@@ -30,9 +30,10 @@
  * аркуш «Закріплення клінік» — хто за яким замовником закріплений (заповнює сайт, можна правити й вручну).
  * Обидва аркуші створюються самі при першому зверненні сайту.
  *
- * Прибрані товари: аркуш «Прибрані товари» — позиції, які співробітники прибрали з категорії в додатку на телефоні
- * (з причиною, коментарем, хто й коли). Позиція з такою самою назвою прибирається з цієї категорії в усіх тендерах
- * і для всіх. Повернути може той, хто прибрав, або адміністратор (у додатку чи просто видаливши рядок). Створюється сам.
+ * Прибрані й додані товари: аркуші «Прибрані товари» і «Додані товари» — позиції, які співробітники в додатку на телефоні
+ * прибрали з категорії або додали в категорію (з причиною, коментарем, хто й коли). Позиція з такою самою назвою
+ * прибирається з категорії / додається в неї в усіх тендерах і для всіх. Скасувати може той, хто це зробив, або адміністратор
+ * (у додатку чи просто видаливши рядок). Аркуші створюються самі.
  *
  * Адміністратор: властивість AUTH_ADMINS — пошти адміністраторів через кому (вони мають бути й в AUTH_EMAILS).
  * Адміністратор бачить на сайті вкладку «Адмін»: хто й коли заходив, з якого пристрою, хто намагався увійти без доступу,
@@ -422,35 +423,42 @@ function projGet_(who) {
 
 
 // ---------------------------------------------------------------------------
-// Прибрані товари: позиція (за назвою) не належить до категорії. Спільне для всіх співробітників.
+// Прибрані й додані товари: позиція (за назвою) не належить до категорії або, навпаки, належить. Спільне для всіх співробітників.
 // ---------------------------------------------------------------------------
 var RM_S = 'Прибрані товари', RM_H = ['Ключ позиції', 'Позиція', 'Код ДК', 'Категорія', 'Причина', 'Коментар', 'Тендер', 'Замовник', 'Ким прибрано', 'Коли'];
-function rmList_() {
-  return teamRows_(teamSheet_(RM_S, RM_H), RM_H.length).filter(function (r) { return String(r[0]).trim() && String(r[3]).trim(); }).map(function (r) {
-    return { k: String(r[0]).trim(), d: String(r[1]), cd: String(r[2]), c: String(r[3]).trim(), r: String(r[4]), n: String(r[5]), tid: String(r[6]), org: String(r[7]), by: String(r[8]).trim().toLowerCase(), at: r[9] instanceof Date ? r[9].getTime() : 0 };
+var RA_S = 'Додані товари', RA_H = ['Ключ позиції', 'Позиція', 'Код ДК', 'Категорія', 'Причина', 'Коментар', 'Тендер', 'Замовник', 'Ким додано', 'Коли'];
+function rmRead_(name, head, plus) {
+  return teamRows_(teamSheet_(name, head), head.length).filter(function (r) { return String(r[0]).trim() && String(r[3]).trim(); }).map(function (r) {
+    var o = { k: String(r[0]).trim(), d: String(r[1]), cd: String(r[2]), c: String(r[3]).trim(), r: String(r[4]), n: String(r[5]), tid: String(r[6]), org: String(r[7]), by: String(r[8]).trim().toLowerCase(), at: r[9] instanceof Date ? r[9].getTime() : 0 };
+    if (plus) o.plus = 1;
+    return o;
   });
 }
+function rmList_() { return rmRead_(RM_S, RM_H, false).concat(rmRead_(RA_S, RA_H, true)); }
 function rmListSafe_() { try { return rmList_(); } catch (e) { return null; } }   // таблиця не відповіла — сайт лишить свій список
-// p: op ('add' | 'del'), k (ключ позиції — назва в нижньому регістрі), c (категорія), d, cd, r (причина), n (коментар), tid, org
+function rmFind_(sh, k, c) { var rows = teamRows_(sh, 4); for (var i = 0; i < rows.length; i++) if (String(rows[i][0]).trim() === k && String(rows[i][3]).trim() === c) return i + 2; return -1; }
+// p: op ('add' | 'del'), kind ('plus' — додати в категорію; інакше прибрати), k (ключ позиції — назва в нижньому регістрі), c (категорія), d, cd, r (причина), n (коментар), tid, org
 function rmSave_(who, p) {
-  var me = String(who && who.email || '').toLowerCase(), op = p.op === 'del' ? 'del' : 'add';
+  var me = String(who && who.email || '').toLowerCase(), op = p.op === 'del' ? 'del' : 'add', plus = p.kind === 'plus';
   var k = String(p.k || '').replace(/\s+/g, ' ').trim().slice(0, 300), c = String(p.c || '').trim(), r = String(p.r || '').trim().slice(0, 120), n = String(p.n || '').trim().slice(0, 500);
   if (!k || !/^[a-z]{2,12}$/.test(c)) return { ok: false, app: 'medtender', error: 'RM_BAD', message: 'Невідома позиція чи категорія.' };
   if (op === 'add' && !r) return { ok: false, app: 'medtender', error: 'RM_REASON', message: 'Вкажіть причину.' };
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { ok: false, app: 'medtender', error: 'BUSY', message: 'Скрипт зайнятий, спробуйте за хвилину.' };
   try {
-    var sh = teamSheet_(RM_S, RM_H), rows = teamRows_(sh, RM_H.length), at = -1;
-    for (var i = 0; i < rows.length; i++) if (String(rows[i][0]).trim() === k && String(rows[i][3]).trim() === c) { at = i + 2; break; }
+    var sh = plus ? teamSheet_(RA_S, RA_H) : teamSheet_(RM_S, RM_H), at = rmFind_(sh, k, c);
     if (op === 'del') {
       if (at > 0) {
-        var by = String(rows[at - 2][8]).trim().toLowerCase();
-        if (me !== by && !authIsAdmin_(me)) return { ok: false, app: 'medtender', error: 'RM_DENIED', message: 'Повернути позицію може той, хто її прибрав, або адміністратор.' };
+        var by = String(sh.getRange(at, 9).getValue()).trim().toLowerCase();
+        if (me !== by && !authIsAdmin_(me)) return { ok: false, app: 'medtender', error: 'RM_DENIED', message: (plus ? 'Прибрати додану позицію' : 'Повернути позицію') + ' може той, хто це зробив, або адміністратор.' };
         sh.deleteRow(at);
       }
     } else {
       var row = [cellText_(k), cellText_(String(p.d || '').slice(0, 1000)), cellText_(String(p.cd || '').slice(0, 40)), c, cellText_(r), cellText_(n), cellText_(String(p.tid || '').slice(0, 40)), cellText_(String(p.org || '').slice(0, 300)), me, new Date()];
       if (at > 0) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+      // протилежний запис про ту саму позицію й категорію більше не діє
+      var other = plus ? teamSheet_(RM_S, RM_H) : teamSheet_(RA_S, RA_H), oa = rmFind_(other, k, c);
+      if (oa > 0) other.deleteRow(oa);
     }
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }

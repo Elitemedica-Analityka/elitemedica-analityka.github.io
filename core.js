@@ -2,7 +2,7 @@
    додаток лише завантажує готовий список, зберігає його в телефоні й фільтрує. */
 (function (root) {
   'use strict';
-  var VERSION = 'v41';
+  var VERSION = 'v42';
   var KEY = 'mt_state_v1';
   var PAGE = 1500;
 
@@ -214,9 +214,10 @@
   var HIDE_PMT = /^negotiation/;
   // @@srv-end
   // ---------- Прибрані товари: співробітник прибрав позицію (за назвою) з категорії; спільний список з Google-скрипта ----------
-  var RM = {}, RMV = 0;   // ключ позиції → { категорія: запис }; RMV — версія списку (скидає кеш розбору тендерів)
+  // і навпаки — додав позицію в категорію (запис з plus). Ключ позиції → { категорія: запис }; RMV — версія списку (скидає кеш розбору тендерів)
+  var RM = {}, PL = {}, RMV = 0;
   function rmKey(d) { return norm(d).replace(/[«»"“”„]/g, '').trim().slice(0, 300); }
-  function rmIndex() { RM = {}; (S.rm || []).forEach(function (x) { if (x && x.k && x.c) (RM[x.k] || (RM[x.k] = {}))[x.c] = x; }); RMV++; }
+  function rmIndex() { RM = {}; PL = {}; (S.rm || []).forEach(function (x) { if (x && x.k && x.c) { var M = x.plus ? PL : RM; (M[x.k] || (M[x.k] = {}))[x.c] = x; } }); RMV++; }
   function setRm(list) { if (!Array.isArray(list)) return; S.rm = list; save(); rmIndex(); }
   function info(t) {
     if (t._i && t._i.mod === t.mod && t._i.rv === RMV) return t._i;
@@ -224,11 +225,14 @@
     if (S.rm && S.rm.length) {
       var any = false;
       items = items.map(function (x) {
-        var R = x.cats.length && RM[rmKey(x.it.d)]; if (!R) return x;
-        var rm = x.cats.filter(function (c) { return R[c]; }); if (!rm.length) return x;
-        any = true; return { it: x.it, cats: x.cats.filter(function (c) { return !R[c]; }), excl: x.excl, rm: rm.map(function (c) { return R[c]; }) };
+        var key = rmKey(x.it.d), R = RM[key], P = PL[key]; if (!R && !P) return x;
+        var cs = x.cats, rm = [], pl = [];
+        if (R) { rm = cs.filter(function (c) { return R[c]; }).map(function (c) { return R[c]; }); cs = cs.filter(function (c) { return !R[c]; }); }
+        if (P) Object.keys(P).forEach(function (c) { if (CAT_BY[c] && cs.indexOf(c) < 0) { cs = cs.concat(c); pl.push(P[c]); } });
+        if (!rm.length && !pl.length) return x;
+        any = true; return { it: x.it, cats: cs, excl: !!x.excl && !pl.length, rm: rm.length ? rm : null, plus: pl.length ? pl : null };
       });
-      if (any) { cats = {}; items.forEach(function (x) { x.cats.forEach(function (c) { cats[c] = (cats[c] || 0) + 1; }); }); }
+      if (any) { cats = {}; items.forEach(function (x) { x.cats.forEach(function (c) { cats[c] = (cats[c] || 0) + 1; }); }); allExcl = items.length > 0 && items.every(function (x) { return x.excl; }); }
     }
     // Пошук: назва, замовник, позиції, а також переможці (назва й ЄДРПОУ) та всі учасники
     var hay = norm([t.t, t.org, t.edr, t.tid, t.loc, t.reg].concat((t.items || []).map(function (i) { return i.d; }),

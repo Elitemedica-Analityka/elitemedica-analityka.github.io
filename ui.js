@@ -323,15 +323,15 @@
       (t.end ? '<div><dt>Подання пропозицій до</dt><dd>' + esc(F.fmtDate(t.end, true)) + '</dd></div>' : '') +
       '</dl>';
     var mine = i.items.filter(function (x) { return x.cats.length; }), rest = i.items.filter(function (x) { return !x.cats.length; });
-    var canRm = rmCan();
     function rows(arr) {
       return '<ol class="items">' + arr.map(function (x) {
         var it = x.it, xi = i.items.indexOf(x);
         return '<li><p class="it-d">' + esc(it.d) + '</p><p class="it-m">' + (it.q != null ? '<b>' + esc(F.fmtQty(it.q)) + ' ' + esc(it.u) + '</b>' : '') +
           '<span>' + esc(it.c) + (it.cd ? ' ' + esc(it.cd) : '') + '</span></p>' +
           (x.cats.length ? '<p class="it-c">' + x.cats.map(function (c) { return '<span class="tag">' + esc(F.CAT_BY[c].name) + '</span>'; }).join('') + '</p>' : '') +
+          (x.plus ? x.plus.map(function (e) { return rmNote(e, t.id, xi); }).join('') : '') +
           (x.rm ? x.rm.map(function (e) { return rmNote(e, t.id, xi); }).join('') : '') +
-          (canRm && x.cats.length ? '<button class="it-x" data-act="rm-ask" data-id="' + esc(t.id) + '" data-i="' + xi + '">' + ic('x', 'sm') + 'Прибрати з категорії</button>' : '') + '</li>';
+          itemBtns(x, t.id, xi) + '</li>';
       }).join('') + '</ol>';
     }
     if (mine.length) h += '<h3>Ваші товари <span>' + mine.length + '</span></h3>' + rows(mine);
@@ -534,17 +534,31 @@
     return h + '</div>';
   }
 
-  // ---------- Прибрати позицію з категорії (з підтвердженням і причиною). Список спільний: аркуш «Прибрані товари» в Google-скрипті ----------
+  // ---------- Прибрати позицію з категорії або додати в категорію (з підтвердженням і причиною).
+  // Список спільний: аркуші «Прибрані товари» й «Додані товари» в Google-скрипті ----------
   var RM_WHY = ['Товар з іншої категорії', 'Обладнання чи апарат, а не інструмент або витратний матеріал', 'Одноразовий виріб, такі не постачаємо',
     'Такого товару немає в нашому асортименті', 'Лікарський засіб, реактив чи розчин', 'Інше'];
+  var ADD_WHY = ['Наш товар, а автоматичний розбір його пропустив', 'Товар є в нашому асортименті під іншою назвою', 'Аналог або замінник нашого товару',
+    'Хочемо відстежувати такі закупівлі', 'Інше'];
   var dlgRoot = document.createElement('div'); dlgRoot.id = 'dlg-root'; document.body.appendChild(dlgRoot);
-  function rmCan() { return Array.isArray(F.S.rm) && !!F.S.url; }   // скрипт уже вміє прибирати (віддав список)
+  function rmCan() { return Array.isArray(F.S.rm) && !!F.S.url; }   // скрипт уже вміє прибирати й додавати (віддав список)
   function rmMine(e) { var me = String(F.authState().email || '').toLowerCase(); return isAdm() || (!!me && e.by === me); }
+  function catName(c) { return F.CAT_BY[c] ? F.CAT_BY[c].name : c; }
   function rmNote(e, tid, xi) {
-    var cat = F.CAT_BY[e.c] ? F.CAT_BY[e.c].name : e.c;
-    return '<div class="it-rm">' + ic('x', 'sm') + '<p>Прибрано з категорії «' + esc(cat) + '»: <b>' + esc(e.r) + '</b>' + (e.n ? '. ' + esc(e.n) : '') +
+    var plus = !!e.plus;
+    return '<div class="it-rm' + (plus ? ' plus' : '') + '">' + ic(plus ? 'check' : 'x', 'sm') + '<p>' + (plus ? 'Додано в категорію «' : 'Прибрано з категорії «') + esc(catName(e.c)) + '»: <b>' + esc(e.r) + '</b>' + (e.n ? '. ' + esc(e.n) : '') +
       '<small>' + esc(e.by || '') + (e.at ? ', ' + esc(F.fmtDate(new Date(e.at).toISOString())) : '') + '</small></p>' +
-      (rmMine(e) ? '<button class="btn ghost sm" data-act="rm-undo" data-id="' + esc(tid) + '" data-i="' + xi + '" data-c="' + esc(e.c) + '">Повернути</button>' : '') + '</div>';
+      (rmMine(e) ? '<button class="btn ghost sm" data-act="rm-undo" data-id="' + esc(tid) + '" data-i="' + xi + '" data-c="' + esc(e.c) + '"' + (plus ? ' data-plus="1"' : '') + '>' + (plus ? 'Прибрати' : 'Повернути') + '</button>' : '') + '</div>';
+  }
+  // Категорії позиції, визначені автоматично (без доданих вручну), і ті, куди її ще можна додати
+  function natCats(x) { var pl = (x.plus || []).map(function (e) { return e.c; }); return x.cats.filter(function (c) { return pl.indexOf(c) < 0; }); }
+  function addCats(x) { var rm = (x.rm || []).map(function (e) { return e.c; }); return F.CATS.map(function (c) { return c.id; }).filter(function (c) { return x.cats.indexOf(c) < 0 && rm.indexOf(c) < 0; }); }
+  function itemBtns(x, tid, xi) {
+    if (!rmCan()) return '';
+    var nat = natCats(x), add = addCats(x), b = '';
+    if (nat.length) b += '<button class="it-x" data-act="rm-ask" data-id="' + esc(tid) + '" data-i="' + xi + '">' + ic('x', 'sm') + 'Прибрати з категорії</button>';
+    if (add.length) b += '<button class="it-x add" data-act="add-ask" data-id="' + esc(tid) + '" data-i="' + xi + '">' + ic('addsq', 'sm') + (x.cats.length ? 'Додати ще в категорію' : 'Додати в категорію') + '</button>';
+    return b ? '<div class="it-b">' + b + '</div>' : '';
   }
   function rmItem(tid, xi) { var t = F.byId(tid); if (!t) return null; var x = F.info(t).items[xi]; return x ? { t: t, x: x } : null; }
   function rmValid() { var d = ui.rm; return !!d && d.sel.length > 0 && !!d.r && (d.r !== 'Інше' || !!d.n.trim()); }
@@ -552,19 +566,23 @@
     var d = ui.rm;
     if (!d) { dlgRoot.innerHTML = ''; return; }
     var x = rmItem(d.tid, d.i); if (!x) { ui.rm = null; dlgRoot.innerHTML = ''; return; }
-    var cn = function (c) { return F.CAT_BY[c] ? F.CAT_BY[c].name : c; };
+    var plus = d.plus, WHY = plus ? ADD_WHY : RM_WHY;
     var h = '<div class="scrim dlg-s" data-act="rm-cancel"></div><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rmh">' +
-      '<h2 id="rmh">Прибрати позицію з категорії?</h2><p class="dlg-d">' + esc(x.x.it.d.length > 220 ? x.x.it.d.slice(0, 219) + '…' : x.x.it.d) + '</p>';
-    if (d.all.length > 1) h += '<fieldset class="dlg-f"><legend>З якої категорії</legend>' + d.all.map(function (c) {
-      return '<label class="dlg-o"><input type="checkbox" data-rmc="' + esc(c) + '"' + (d.sel.indexOf(c) >= 0 ? ' checked' : '') + '><span>' + esc(cn(c)) + '</span></label>'; }).join('') + '</fieldset>';
-    else h += '<p class="dlg-cat">Категорія: <span class="tag">' + esc(cn(d.all[0])) + '</span></p>';
-    h += '<fieldset class="dlg-f"><legend>Причина <small>обов’язково</small></legend>' + RM_WHY.map(function (w, k) {
+      '<h2 id="rmh">' + (plus ? 'Додати позицію в категорію?' : 'Прибрати позицію з категорії?') + '</h2><p class="dlg-d">' + esc(x.x.it.d.length > 220 ? x.x.it.d.slice(0, 219) + '…' : x.x.it.d) + '</p>';
+    if (plus) h += '<fieldset class="dlg-f"><legend>У яку категорію <small>обов’язково</small></legend>' + d.all.map(function (c) {
+      return '<label class="dlg-o"><input type="radio" name="rma" data-rma="' + esc(c) + '"' + (d.sel[0] === c ? ' checked' : '') + '><span>' + esc(catName(c)) + '</span></label>'; }).join('') + '</fieldset>';
+    else if (d.all.length > 1) h += '<fieldset class="dlg-f"><legend>З якої категорії</legend>' + d.all.map(function (c) {
+      return '<label class="dlg-o"><input type="checkbox" data-rmc="' + esc(c) + '"' + (d.sel.indexOf(c) >= 0 ? ' checked' : '') + '><span>' + esc(catName(c)) + '</span></label>'; }).join('') + '</fieldset>';
+    else h += '<p class="dlg-cat">Категорія: <span class="tag">' + esc(catName(d.all[0])) + '</span></p>';
+    h += '<fieldset class="dlg-f"><legend>Причина <small>обов’язково</small></legend>' + WHY.map(function (w, k) {
       return '<label class="dlg-o"><input type="radio" name="rmr" data-rmr="' + k + '"' + (d.r === w ? ' checked' : '') + '><span>' + esc(w) + '</span></label>'; }).join('') + '</fieldset>' +
       '<label class="fl" for="rmn">Коментар' + (d.r === 'Інше' ? ' <small class="req">обов’язково для «Інше»</small>' : ' <small>за бажанням</small>') + '</label>' +
-      '<textarea id="rmn" rows="2" maxlength="500" placeholder="Наприклад: це апарат, ми його не постачаємо">' + esc(d.n) + '</textarea>' +
-      '<p class="fine">Позиції з такою самою назвою зникнуть з цієї категорії в усіх тендерах, у всіх колег і на сайті для комп’ютера. Повернути зможете ви або адміністратор.</p>' +
+      '<textarea id="rmn" rows="2" maxlength="500" placeholder="' + (plus ? 'Наприклад: це наш затискач, у назві інше слово' : 'Наприклад: це апарат, ми його не постачаємо') + '">' + esc(d.n) + '</textarea>' +
+      '<p class="fine">' + (plus ? 'Позиції з такою самою назвою з’являться в цій категорії в усіх тендерах, у всіх колег і на сайті для комп’ютера. Прибрати назад зможете ви або адміністратор.'
+        : 'Позиції з такою самою назвою зникнуть з цієї категорії в усіх тендерах, у всіх колег і на сайті для комп’ютера. Повернути зможете ви або адміністратор.') + '</p>' +
       (d.err ? '<p class="msg bad">' + ic('alert', 'sm') + esc(d.err) + '</p>' : '') +
-      '<div class="dlg-b"><button class="btn ghost" data-act="rm-cancel">Скасувати</button><button class="btn warnb" data-act="rm-go"' + (rmValid() && !d.busy ? '' : ' disabled') + '>' + (d.busy ? 'Прибираю…' : 'Так, прибрати') + '</button></div></div>';
+      '<div class="dlg-b"><button class="btn ghost" data-act="rm-cancel">Скасувати</button><button class="btn' + (plus ? '' : ' warnb') + '" data-act="rm-go"' + (rmValid() && !d.busy ? '' : ' disabled') + '>' +
+      (d.busy ? (plus ? 'Додаю…' : 'Прибираю…') : (plus ? 'Так, додати' : 'Так, прибрати')) + '</button></div></div>';
     dlgRoot.innerHTML = h;
   }
   function rmBtn() { var b = dlgRoot.querySelector('[data-act="rm-go"]'); if (b) b.disabled = !rmValid() || ui.rm.busy; }
@@ -574,29 +592,37 @@
       .then(function (j) {
         if (!j || j.app !== 'medtender') throw new Error('Скрипт відповів незрозуміло. Спробуйте ще раз.');
         if (j.error) throw new Error(j.message || j.error);
-        if (j.action !== 'rmSave') throw new Error('Google-скрипт ще не вміє прибирати товари: оновіть у ньому файл auth.');
+        if (j.action !== 'rmSave') throw new Error('Google-скрипт ще не вміє змінювати категорії: оновіть у ньому файл auth.');
         F.setRm(j.rm); return j;
       });
   }
   function rmAfter() { render(); if (ui.sheet) { ui.sheetSame = true; renderSheet(); } }
+  function rmOpen(tid, xi, plus) {
+    var rx = rmItem(tid, xi); if (!rx) return;
+    var all = plus ? addCats(rx.x) : natCats(rx.x); if (!all.length) return;
+    ui.rm = { tid: tid, i: xi, plus: plus, all: all, sel: plus ? (all.length === 1 ? all.slice() : []) : all.slice(), r: '', n: '', busy: false, err: '' };
+    renderDlg();
+  }
   function rmGo() {
     var d = ui.rm; if (!rmValid() || d.busy) return;
-    if (isOffline()) { d.err = 'Немає інтернету. Прибрати позицію можна, коли зв’язок з’явиться.'; renderDlg(); return; }
+    if (isOffline()) { d.err = 'Немає інтернету. Змінити категорію можна, коли зв’язок з’явиться.'; renderDlg(); return; }
     var x = rmItem(d.tid, d.i); if (!x) return;
     d.busy = true; d.err = ''; renderDlg();
-    var base = '&op=add&k=' + encodeURIComponent(F.rmKey(x.x.it.d)) + '&d=' + encodeURIComponent(x.x.it.d.slice(0, 1000)) + '&cd=' + encodeURIComponent(x.x.it.c || '') +
+    var base = '&op=add' + (d.plus ? '&kind=plus' : '') + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d)) + '&d=' + encodeURIComponent(x.x.it.d.slice(0, 1000)) + '&cd=' + encodeURIComponent(x.x.it.c || '') +
       '&r=' + encodeURIComponent(d.r) + '&n=' + encodeURIComponent(d.n.trim()) + '&tid=' + encodeURIComponent(x.t.tid || '') + '&org=' + encodeURIComponent((x.t.org || '').slice(0, 300));
-    var sel = d.sel.slice(), names = sel.map(function (c) { return '«' + (F.CAT_BY[c] ? F.CAT_BY[c].name : c) + '»'; }).join(', ');
+    var sel = d.sel.slice(), plus = d.plus, names = sel.map(function (c) { return '«' + catName(c) + '»'; }).join(', ');
     sel.reduce(function (p, c) { return p.then(function () { return rmCall(base + '&c=' + encodeURIComponent(c)); }); }, Promise.resolve()).then(function () {
-      ui.rm = null; renderDlg(); rmAfter(); toast('Прибрано з ' + (sel.length > 1 ? 'категорій ' : 'категорії ') + names);
+      ui.rm = null; renderDlg(); rmAfter(); toast(plus ? 'Додано в категорію ' + names : 'Прибрано з ' + (sel.length > 1 ? 'категорій ' : 'категорії ') + names);
     }, function (e) { d.busy = false; d.err = e.message; renderDlg(); });
   }
-  function rmUndo(tid, xi, c) {
+  function rmUndo(tid, xi, c, plus) {
     var x = rmItem(tid, xi); if (!x) return;
-    var cat = F.CAT_BY[c] ? F.CAT_BY[c].name : c;
-    if (!window.confirm('Повернути позицію в категорію «' + cat + '»? Вона знову з’явиться в цій категорії в усіх тендерах і в усіх колег.')) return;
+    var cat = catName(c);
+    if (!window.confirm(plus ? 'Прибрати позицію з категорії «' + cat + '», куди її додали вручну? Вона зникне з цієї категорії в усіх тендерах і в усіх колег.'
+      : 'Повернути позицію в категорію «' + cat + '»? Вона знову з’явиться в цій категорії в усіх тендерах і в усіх колег.')) return;
     if (isOffline()) { toast('Немає інтернету.'); return; }
-    rmCall('&op=del&c=' + encodeURIComponent(c) + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d))).then(function () { rmAfter(); toast('Позицію повернуто в «' + cat + '»'); }, function (e) { toast(e.message); });
+    rmCall('&op=del' + (plus ? '&kind=plus' : '') + '&c=' + encodeURIComponent(c) + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d)))
+      .then(function () { rmAfter(); toast(plus ? 'Позицію прибрано з «' + cat + '»' : 'Позицію повернуто в «' + cat + '»'); }, function (e) { toast(e.message); });
   }
 
   // ---------- Адміністратор ----------
@@ -637,10 +663,11 @@
       case 'tab': ui.tab = el.getAttribute('data-tab'); ui.views = []; ui.shown = STEP; ui.urlMsg = null; ui.urlDraft = null; ui.sheet = null; renderSheet(); render(); window.scrollTo(0, 0); break;
       case 'sync': doSync(false); break;
       case 'pm-sync': pmPull(true); break;
-      case 'rm-ask': { var rx = rmItem(id, +el.getAttribute('data-i')); if (rx) { ui.rm = { tid: id, i: +el.getAttribute('data-i'), all: rx.x.cats.slice(), sel: rx.x.cats.slice(), r: '', n: '', busy: false, err: '' }; renderDlg(); } break; }
+      case 'rm-ask': rmOpen(id, +el.getAttribute('data-i'), false); break;
+      case 'add-ask': rmOpen(id, +el.getAttribute('data-i'), true); break;
       case 'rm-cancel': if (!ui.rm || !ui.rm.busy) { ui.rm = null; renderDlg(); } break;
       case 'rm-go': rmGo(); break;
-      case 'rm-undo': rmUndo(id, +el.getAttribute('data-i'), el.getAttribute('data-c')); break;
+      case 'rm-undo': rmUndo(id, +el.getAttribute('data-i'), el.getAttribute('data-c'), el.getAttribute('data-plus') === '1'); break;
       case 'pm-pick': pm.q = el.getAttribute('data-v'); render(); window.scrollTo(0, 0); break;
       case 'pm-all': { var pk = el.getAttribute('data-k'); pm.all[pk] = !pm.all[pk]; var py = window.scrollY; render(); window.scrollTo(0, py); break; }
       case 'auth-url': F.S.authCid = ''; F.S.authUrl = ''; F.save(); ui.auth = ''; ui.authErr = ''; render(); break;
@@ -704,9 +731,10 @@
   });
   document.addEventListener('change', function (ev) {
     if (ui.rm && dlgRoot.contains(ev.target)) {
-      var rc = ev.target.getAttribute('data-rmc'), rr = ev.target.getAttribute('data-rmr');
+      var rc = ev.target.getAttribute('data-rmc'), rr = ev.target.getAttribute('data-rmr'), ra = ev.target.getAttribute('data-rma');
+      if (ra) { ui.rm.sel = [ra]; rmBtn(); }
       if (rc) { var si = ui.rm.sel.indexOf(rc); if (ev.target.checked && si < 0) ui.rm.sel.push(rc); if (!ev.target.checked && si >= 0) ui.rm.sel.splice(si, 1); rmBtn(); }
-      if (rr != null) { var was = ui.rm.r === 'Інше'; ui.rm.r = RM_WHY[+rr]; if (was !== (ui.rm.r === 'Інше')) { renderDlg(); if (ui.rm.r === 'Інше') { var ta = document.getElementById('rmn'); if (ta) ta.focus(); } } else rmBtn(); }
+      if (rr != null) { var was = ui.rm.r === 'Інше'; ui.rm.r = (ui.rm.plus ? ADD_WHY : RM_WHY)[+rr]; if (was !== (ui.rm.r === 'Інше')) { renderDlg(); if (ui.rm.r === 'Інше') { var ta = document.getElementById('rmn'); if (ta) ta.focus(); } } else rmBtn(); }
       return;
     }
     var vs = ev.target.closest('[data-vsort]');
