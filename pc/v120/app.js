@@ -791,6 +791,7 @@
     price: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12l4-4 3 3 5-6"/></svg>',
     sig: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2l6 11H2L8 2zM8 7v3"/></svg>',
     proj: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10.5" rx="1.5"/><path d="M5.5 3V1.8h5V3M2 7.5h12M6.5 7.5v1.5h3V7.5"/></svg>',
+    pmk: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.2 3.2 2.5h9.6L14 6.2M2 6.2h12M2 6.2a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0M3 8.3v5.2h10V8.3M6.5 13.5v-3h3v3"/></svg>',
     plan: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 13.5h11M4 11V8M7 11V5M10 11V7M13 11V3"/></svg>',
     fc: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8a6 6 0 1 0 2-4.5M2 2v3h3"/></svg>',
     down: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 4.5 3 3 3-3"/></svg>',
@@ -817,7 +818,7 @@
     var nav = navBtn(['over', 'Головна', ICON.over]) +
       '<button class="nav grp' + (catIn ? ' in' : '') + '" data-act="catalog" aria-expanded="' + catOpen + '" style="--nc:var(--v-list)">' + ICON.cat + 'Каталог<span class="n chev' + (catOpen ? ' open' : '') + '">' + ICON.down + '</span></button>' +
       (catOpen ? '<div class="navsub">' + cat.map(function (n) { return navBtn(n, 1); }).join('') + '</div>' : '') +
-      [['em', 'Контрагенти', ICON.em, P.my.length], ['comp', 'Конкуренти', ICON.comp], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['fc', 'Прогноз', ICON.fc]].concat(TEAM.plan ? [['plan', 'План', ICON.plan]] : []).concat([['price', 'Ціни', ICON.price],
+      [['em', 'Контрагенти', ICON.em, P.my.length], ['comp', 'Конкуренти', ICON.comp], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['fc', 'Прогноз', ICON.fc]].concat(TEAM.plan ? [['plan', 'План', ICON.plan]] : []).concat([['price', 'Ціни', ICON.price], ['pmk', 'Прозоро-маркет', ICON.pmk],
         ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : '']])
       .concat(TEAM.admin ? [['proj', 'Проєкти', ICON.proj]] : []).concat(TEAM.admin ? [['admin', 'Адмін', ICON.adm, ADM.st === 'ok' && ADM.users.some(admDenied) ? '<b class="nb">!</b>' : '']] : [])
       .map(function (n) { return navBtn(n); }).join('');
@@ -1086,7 +1087,7 @@
     NOZ = true; UI.sigN = signalsOf(list()).length; UI.unseen = unseen(); NOZ = false;
     sideEl.innerHTML = sidebar();
     document.body.setAttribute('data-v', UI.view);
-    var fid = document.activeElement && /^(q|pq|myq|ptq|plq|pjq|gq-.+)$/.test(document.activeElement.id) ? document.activeElement.id : '', focus = fid ? document.activeElement.selectionStart : -1;
+    var fid = document.activeElement && /^(q|pq|myq|ptq|plq|pjq|pmkq|pmkgq|gq-.+)$/.test(document.activeElement.id) ? document.activeElement.id : '', focus = fid ? document.activeElement.selectionStart : -1;
     if (UI.view === 'over') {
       // карта лишається на місці, щоб наближення й зміна кольорів були плавними
       var keep = MAP && MAP.node.isConnected ? MAP.node : null;
@@ -1097,7 +1098,7 @@
       if (keep && host) host.insertBefore(keep, host.firstChild); else MAP = null;
       if (!calm() && Date.now() - UI.lastRender < 1500) mainEl.querySelectorAll('.rise').forEach(function (e) { e.classList.remove('rise'); });
       drawOverview();
-    } else { MAP = null; dropCBig(); mainEl.innerHTML = UI.view === 'plan' ? planView() : UI.view === 'proj' ? projView() : UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'admin' ? adminView() : UI.view === 'my' ? myView() : UI.view === 'sleep' ? sleepView() : UI.view === 'em' ? emView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
+    } else { MAP = null; dropCBig(); mainEl.innerHTML = UI.view === 'plan' ? planView() : UI.view === 'proj' ? projView() : UI.view === 'pmk' ? pmkView() : UI.view === 'price' ? priceView() : UI.view === 'fc' ? fcView() : UI.view === 'admin' ? adminView() : UI.view === 'my' ? myView() : UI.view === 'sleep' ? sleepView() : UI.view === 'em' ? emView() : UI.view === 'org' ? orgTable() : UI.view === 'sup' ? supTable() : UI.view === 'sigs' ? sigView() : UI.view === 'comp' ? compView() : tenders();
       if (UI.view === 'comp') { var sc = document.getElementById('scat'); if (sc) scatter(sc, list(), sc.clientWidth, 330); }
       if (UI.view === 'price') { var ps = document.getElementById('pstrip'); if (ps) strip(ps, UI.pR || [], UI.pM, ps.clientWidth, 300); }
       if (UI.view === 'plan') planDraw();
@@ -3280,6 +3281,263 @@
   function pjNone(t) { return '<div class="nodata" style="height:80px">' + t + '</div>'; }
   // ======== Проєкти × ProZorro: звірка статусів, пропущені тендери, «що горить», Excel ========
   var PJX = {};   // вивантаження в Excel: work (пропрацювання / реалізовано), cash, pz, miss
+  // ---------- Прозоро-маркет (таблиця товарів на Прозоро-маркеті й ціни, за якими вони там продавались; дані лише в пам'яті сторінки) ----------
+  // Аркуш з колонками «Артикул» і «Посилання…» — група товарів. Ціни — позиції переможних пропозицій у «Запитах ціни» (збирає pmarket.gs).
+  var PMK = { st: '', busy: false, err: '', t: 0, G: [], A: {}, alias: {}, sales: [], salesN: 0, scan: null, q: '', og: -1, f: '', sub: '', gq: '', open: '', find: {}, scanBusy: false };
+  var PMK_SVC = /робоч|контрол|списк|штрих|^sheet|^аркуш\s*\d|^пм /i;
+  var PMK_F = [['', 'Усі'], ['on', 'Додано на маркет'], ['off', 'Не додано'], ['noprof', 'Без профілю'], ['noname', 'Без назви'], ['err', 'З помилками'], ['sold', 'Продавались'], ['unsold', 'Додано, не продавались']];
+  // артикул для порівняння: великі літери, без пробілів; кириличні літери-«двійники» — латиницею (Н→H, Е→E…)
+  var PMK_LAT = { 'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'Х': 'X', 'І': 'I', 'У': 'Y' };
+  function pmkKey(s) { return String(s == null ? '' : s).toUpperCase().replace(/\s+/g, '').replace(/[АВЕКМНОРСТХІУ]/g, function (c) { return PMK_LAT[c]; }); }
+  function pmkNm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[’ʼ'`ʹ"«»“”„]/g, '').replace(/ё/g, 'е').replace(/\s+/g, ' ').replace(/[\s.,;]+$/, '').trim(); }
+  function pmkUrl(s) { var m = String(s || '').match(/https?:\/\/\S+/); return m ? m[0].replace(/[),.;]+$/, '') : ''; }
+  function pmkCodeOk(k) { return k.length >= 4 && /\d/.test(k) && (/\D/.test(k) || k.length >= 5); }
+  function pmkSheet(sh, gi) {
+    var H = (sh.head || []).map(function (h) { return String(h || '').replace(/\s+/g, ' ').trim(); });
+    var c = function (re, not) { for (var i = 0; i < H.length; i++) if (re.test(H[i]) && !(not && not.test(H[i]))) return i; return -1; };
+    var all = function (re, not) { var o = []; H.forEach(function (h, i) { if (re.test(h) && !(not && not.test(h))) o.push(i); }); return o; };
+    var ix = { a: c(/^(артикул|ариткул|арт\.?|код товару|код)$/i), mkt: c(/назва в е-?каталоз|найменування на маркет|назва на маркет/i), full: c(/повне найменування|торгова назва|^назва товару|^найменування/i),
+      links: all(/посилання/i, /профіл|помилк/i), profs: all(/профіл/i, /помилк/i), cat: c(/^категорія/i), brand: c(/^(виробник|бренд|а|a)$/i), excl: c(/ексклюзив/i),
+      eP: c(/помилка в статичному профіл/i), eL: c(/помилка в посиланні/i), note: c(/^(коментар|опис)/i), feat: c(/^х-ки|характеристик/i), names: all(/назва|найменування/i) };
+    var isGroup = ix.a >= 0 && ix.links.length > 0 && !PMK_SVC.test(sh.name);
+    var code = (String(sh.name).match(/\d{8}-\d/) || [''])[0];
+    var g = { i: gi, name: sh.name, label: String(sh.name).replace(/\d{8}-\d/, '').replace(/\s+/g, ' ').trim() || sh.name, code: code, isGroup: isGroup, ix: ix, items: [], dup: 0, hasMkt: ix.mkt >= 0, fullH: ix.full >= 0 ? H[ix.full] : '' };
+    if (ix.a < 0) return g;
+    var gv = function (r, i) { return i >= 0 ? String(r[i] == null ? '' : r[i]).replace(/\s+/g, ' ').trim() : ''; };
+    var seen = {};
+    (sh.rows || []).forEach(function (r, ri) {
+      var a = gv(r, ix.a), full = gv(r, ix.full), mkt = ix.mkt >= 0 ? gv(r, ix.mkt) : full;
+      if (!a && !mkt && !full) return;
+      if (!a && !(ix.links.some(function (i) { return gv(r, i); }))) return;   // рядок-підзаголовок (категорія без товару)
+      var link = '', linkTxt = '', prof = '', profT = '';
+      ix.links.forEach(function (i) { var v = gv(r, i), u = pmkUrl(v); if (u && !link) link = u; else if (v && !u && !linkTxt) linkTxt = v; });
+      ix.profs.forEach(function (i) { var u = pmkUrl(gv(r, i)); if (u && !prof) prof = u; });
+      r.forEach(function (v) { var m = String(v || '').match(/^([\s\S]{10,}?)\s+-\s+(https?:\/\/\S*\/list\/\S+)\s*$/); if (m) { if (!profT) profT = m[1].trim(); if (!prof) prof = m[2]; } });
+      var it = { g: gi, a: a || '—', ak: pmkKey(a), mkt: mkt, full: full !== mkt ? full : '', link: link, linkTxt: linkTxt, prof: prof, profT: profT,
+        cat: gv(r, ix.cat), brand: gv(r, ix.brand), excl: gv(r, ix.excl), eP: gv(r, ix.eP), eL: gv(r, ix.eL), note: gv(r, ix.note), feat: gv(r, ix.feat), row: ri + 2, S: [],
+        names: ix.names.map(function (i) { return gv(r, i); }).filter(Boolean) };
+      it.sub = it.brand || it.cat;
+      if (it.ak && seen[it.ak]) {   // той самий артикул ще раз: лишаємо рядок, де більше даних
+        var o = seen[it.ak]; g.dup++;
+        if ((!o.link && it.link) || (!o.prof && it.prof && !!o.link === !!it.link) || (!o.mkt && it.mkt && !o.link)) { g.items[g.items.indexOf(o)] = it; seen[it.ak] = it; }
+        return;
+      }
+      if (it.ak) seen[it.ak] = it;
+      g.items.push(it);
+    });
+    return g;
+  }
+  function pmkBuild(j) {
+    var G = (j.sheets || []).map(pmkSheet), A = {}, alias = {}, byName = {}, codes = [];
+    PMK.G = G.filter(function (g) { return g.isGroup; });
+    PMK.G.forEach(function (g, i) { g.i = i; g.items.forEach(function (it) { it.g = i; }); });
+    // службові аркуші з артикулом і назвою (Штрих коди…) — додаткові назви товару на маркеті
+    G.filter(function (g) { return !g.isGroup; }).forEach(function (g) { g.items.forEach(function (it) { if (it.ak) { var a = alias[it.ak] || (alias[it.ak] = []); it.names.forEach(function (n) { if (a.indexOf(n) < 0) a.push(n); }); } }); });
+    PMK.G.forEach(function (g) { g.items.forEach(function (it) {
+      if (it.ak) (A[it.ak] || (A[it.ak] = [])).push(it);
+      [it.mkt].concat(it.names, alias[it.ak] || []).forEach(function (n) { var k = pmkNm(n); if (k.length >= 6) { var L = byName[k] || (byName[k] = []); if (L.indexOf(it) < 0) L.push(it); } });
+      var ck = it.ak.replace(/[^0-9A-ZА-ЯІЇЄҐ]/g, ''); if (pmkCodeOk(ck)) codes.push([ck, it]);
+    }); });
+    PMK.A = A; PMK.alias = alias;
+    // продажі → товари: точна назва з каталогу; інакше артикул у назві; далі — той самий ID товару
+    var byCode = {}; codes.forEach(function (p) { (byCode[p[0]] || (byCode[p[0]] = [])).push(p[1]); });
+    var sales = (j.sales || []).map(function (r) { return { id: r[0], tid: r[1], d: r[2], buyer: r[3], bEdr: r[4], reg: r[5], sup: r[6], sEdr: r[7], prod: r[8], name: r[9], p: +r[10] || 0, vat: !!r[11], q: +r[12] || 0, u: r[13], st: r[14], ms: Date.parse(r[2]) || 0 }; });
+    var prodIt = {};
+    sales.forEach(function (s) {
+      var its = byName[pmkNm(s.name)] || [];
+      if (!its.length) {
+        var tk = {};
+        String(s.name).toUpperCase().split(/[^0-9A-ZА-ЯІЇЄҐ\-\/.]+/).forEach(function (t, i, arr) { t = pmkKey(t); if (t) { tk[t.replace(/[^0-9A-ZА-ЯІЇЄҐ]/g, '')] = 1; if (arr[i + 1]) tk[(t + pmkKey(arr[i + 1])).replace(/[^0-9A-ZА-ЯІЇЄҐ]/g, '')] = 1; } });
+        Object.keys(tk).forEach(function (t) { (byCode[t] || []).forEach(function (it) { if (its.indexOf(it) < 0) its.push(it); }); });
+      }
+      s.its = its;
+      if (its.length && s.prod) { var P = prodIt[s.prod] || (prodIt[s.prod] = []); its.forEach(function (it) { if (P.indexOf(it) < 0) P.push(it); }); }
+    });
+    sales.forEach(function (s) { if (!s.its.length && s.prod && prodIt[s.prod]) s.its = prodIt[s.prod]; s.its.forEach(function (it) { it.S.push(s); }); });
+    PMK.G.forEach(function (g) { g.items.forEach(function (it) { it.S.sort(function (a, b) { return b.ms - a.ms; }); it.pr = pmkPrice(it.S); }); });
+    PMK.sales = sales.filter(function (s) { return s.its.length; }); PMK.salesN = j.salesN || 0; PMK.scan = j.scan || null;
+  }
+  function pmkPrice(S) {
+    if (!S.length) return null;
+    var P = S.map(function (s) { return s.p; }).sort(function (a, b) { return a - b; }), v = S.filter(function (s) { return s.vat; }).length;
+    return { min: P[0], max: P[P.length - 1], med: P[Math.floor((P.length - 1) / 2)], n: S.length, last: S[0], q: S.reduce(function (a, s) { return a + s.q; }, 0), vat: v === S.length ? 'з ПДВ' : v ? 'з ПДВ і без' : 'без ПДВ' };
+  }
+  var pf2 = new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function pmkMoney(v) { return pf2.format(v) + ' ₴'; }
+  function pmkRange(pr) { return !pr ? '' : pr.min === pr.max ? pmkMoney(pr.min) : pf2.format(pr.min) + ' – ' + pmkMoney(pr.max); }
+  function pmkPull(force) {
+    var u = gsUrl(); if (!u || PMK.busy) return;
+    if (!force && PMK.st === 'ok' && Date.now() - PMK.t < 10 * 60000) return;
+    PMK.busy = true; PMK.err = ''; if (UI.view === 'pmk') render();
+    F.authReady().then(function () { return F.fetch(u + '?action=pmarket&limit=1' + F.authQ(), { redirect: 'follow', cache: 'no-store' }); }).then(gsJson).then(function (j) {
+      PMK.busy = false;
+      if (!j || j.app !== 'medtender') throw new Error('x');
+      if (j.error) { PMK.st = /^AUTH_/.test(j.error) ? 'err' : 'no'; PMK.err = j.message || j.error; PMK.code = j.error; }
+      else if (j.action !== 'pmarket') PMK.st = 'old';
+      else { PMK.st = 'ok'; PMK.t = Date.now(); pmkBuild(j); }
+      if (UI.view === 'pmk') render();
+    }).catch(function () { PMK.busy = false; if (PMK.st !== 'ok') PMK.st = 'err'; PMK.err = 'Не вдалося отримати дані Прозоро-маркету. Перевірте інтернет і спробуйте ще раз.'; if (UI.view === 'pmk') render(); });
+  }
+  // артикула немає в таблиці — шукаємо в повному списку товарів Prozorro Market (аркуш на сервері)
+  function pmkRemote(q) {
+    var u = gsUrl(), k = pmkKey(q); if (!u || PMK.find[k]) return;
+    PMK.find[k] = { st: 'busy' };
+    F.authReady().then(function () { return F.fetch(u + '?action=pmFind&limit=1&q=' + encodeURIComponent(q) + F.authQ(), { redirect: 'follow', cache: 'no-store' }); }).then(gsJson).then(function (j) {
+      PMK.find[k] = j && j.action === 'pmFind' ? { st: 'ok', found: j.found || [] } : { st: 'err', msg: (j && j.message) || '' };
+      if (UI.view === 'pmk') render();
+    }).catch(function () { PMK.find[k] = { st: 'err' }; if (UI.view === 'pmk') render(); });
+  }
+  function pmkScanNow() {
+    var u = gsUrl(); if (!u || PMK.scanBusy) return;
+    PMK.scanBusy = true; render();
+    F.authReady().then(function () { return F.fetch(u + '?action=pmScan&limit=1' + F.authQ(), { redirect: 'follow', cache: 'no-store' }); }).then(gsJson).then(function (j) {
+      PMK.scanBusy = false;
+      var r = j && j.res;
+      if (j && j.error) toast(j.message || j.error);
+      else if (r && r.busy) toast('Збір цін уже йде (запуск за розкладом). Спробуйте за кілька хвилин');
+      else if (r) toast('Перевірено тендерів: ' + r.fetched + ', нових рядків з цінами: ' + r.lines + (r.wait ? ' · у черзі ще ' + r.wait : '') + (r.note ? ' · ' + r.note : ''));
+      pmkPull(true);
+    }).catch(function () { PMK.scanBusy = false; toast('Сервер не відповів. Збір цін може тривати довше — оновіть сторінку за кілька хвилин'); render(); });
+  }
+  function pmkMiss(t) { return '<span class="pmk-miss">' + t + '</span>'; }
+  function pmkSt(it) { return it.link ? '<span class="pmk-pill on">На маркеті</span>' : '<span class="pmk-pill off">Не додано</span>'; }
+  function pmkProblems(it) { var o = []; if (!it.mkt) o.push('назва'); if (!it.link) o.push('посилання'); if (!it.prof) o.push('профіль'); return o; }
+  function pmkSalesTable(S, lim) {
+    if (!S.length) return '';
+    return '<div class="pjtw"><table class="pltbl pjt pmk-st"><thead><tr><th>Дата</th><th>Замовник</th><th>Переможець</th><th style="text-align:right">К-сть</th><th style="text-align:right">Ціна за од.</th><th>Тендер</th></tr></thead><tbody>' +
+      S.slice(0, lim || 1e9).map(function (s) {
+        return '<tr><td class="sm num" style="white-space:nowrap">' + (s.ms ? dfull(s.ms) : '—') + '</td><td class="w"><b>' + esc(cut(orgShort(s.buyer), 70)) + '</b>' + (s.reg ? '<span class="sm faint"> · ' + esc(s.reg.replace(' область', ' обл.')) + '</span>' : '') + '</td>' +
+          '<td class="sm">' + esc(cut(orgShort(s.sup), 46)) + '</td><td class="n num">' + (s.q ? num(s.q) + (s.u ? ' <span class="faint">' + esc(cut(s.u, 8)) + '</span>' : '') : '—') + '</td>' +
+          '<td class="n num"><b>' + pmkMoney(s.p) + '</b><span class="sm faint"> ' + (s.vat ? 'з ПДВ' : 'без ПДВ') + '</span>' + (s.st !== 'complete' ? '<br><span class="sm faint" title="Переможця визначено, договір ще не підписано">без договору</span>' : '') + '</td>' +
+          '<td class="sm"><a href="https://prozorro.gov.ua/tender/' + esc(s.tid || s.id) + '" target="_blank" rel="noopener">' + esc(s.tid || 'відкрити') + ' ↗</a></td></tr>';
+      }).join('') + '</tbody></table></div>' + (lim && S.length > lim ? '<div class="sm faint" style="padding:6px 2px 0">Показано ' + lim + ' останніх з ' + S.length + '</div>' : '');
+  }
+  function pmkPriceBlock(it, lim) {
+    var pr = it.pr;
+    if (!pr) {
+      var why = !PMK.scan || !PMK.scan.at ? 'Ціни ще не збиралися (див. примітку внизу сторінки).' : it.link ? 'Продажів цього товару в «Запитах ціни» поки не знайдено.' : 'Товару немає на маркеті, тож і продажів немає.';
+      return '<div class="pmk-pr none"><span class="faint">Ціна на маркеті</span><b>—</b><small>' + why + '</small></div>';
+    }
+    var same = it.S.length && it.S[0].its.length > 1 ? it.S[0].its.filter(function (x) { return x !== it; }).map(function (x) { return x.a; }) : [];
+    return '<div class="pmk-pr"><span class="faint">' + (pr.min === pr.max ? 'Ціна на маркеті' : 'Діапазон цін на маркеті') + '</span><b class="num">' + pmkRange(pr) + '</b>' +
+      '<small>за одиницю, ' + pr.vat + ' · ' + pr.n + ' ' + plural(pr.n, 'продаж', 'продажі', 'продажів') + (pr.n > 2 ? ' · медіана ' + pmkMoney(pr.med) : '') + ' · останній ' + (pr.last.ms ? dfull(pr.last.ms) : '—') + ' за ' + pmkMoney(pr.last.p) + (pr.q ? ' · продано ' + num(pr.q) + ' од.' : '') + '</small>' +
+      (same.length ? '<small class="pmk-note">Той самий товар у каталозі, що й ' + esc(same.slice(0, 4).join(', ')) + ' — ціни спільні.</small>' : '') + '</div>' + pmkSalesTable(it.S, lim || 8);
+  }
+  function pmkCard(it) {
+    var g = PMK.G[it.g], P = pmkProblems(it);
+    var f = function (k, v) { return '<div class="pmk-fr"><span class="faint">' + k + '</span><div>' + v + '</div></div>'; };
+    var h = '<div class="pmk-it' + (P.length ? ' warn' : '') + '"><div class="pmk-ih"><b class="pmk-art">' + esc(it.a) + '</b>' + pmkSt(it) +
+      '<span class="pmk-grp">' + esc(g.label) + (it.sub ? ' · ' + esc(it.sub) : '') + (g.code ? ' · ДК ' + esc(g.code) : '') + '</span>' +
+      (P.length ? '<span class="pmk-warn">Не заповнено: ' + P.join(', ') + '</span>' : '<span class="pmk-ok">Усе заповнено</span>') + '</div><div class="pmk-fs">' +
+      f('Назва в е-каталозі', it.mkt ? '<b>' + esc(it.mkt) + '</b>' + (!g.hasMkt && g.fullH ? ' <span class="sm faint">(колонка «' + esc(g.fullH) + '»)</span>' : '') : pmkMiss('немає назви в е-каталозі')) +
+      f('Посилання на товар', it.link ? '<a href="' + esc(it.link) + '" target="_blank" rel="noopener">відкрити товар на маркеті ↗</a> <span class="sm faint">' + esc(it.link.split('/').pop()) + '</span>' : pmkMiss('немає посилання — товар не додано на маркет') + (it.linkTxt ? ' <span class="sm faint">у клітинці: «' + esc(cut(it.linkTxt, 60)) + '»</span>' : '')) +
+      f('Профіль', it.prof ? '<a href="' + esc(it.prof) + '" target="_blank" rel="noopener">відкрити профіль ↗</a>' + (it.profT ? '<div class="sm pmk-pt">' + esc(it.profT) + '</div>' : '') : pmkMiss('немає профілю')) +
+      (it.full ? f('Повне найменування', esc(it.full)) : '') +
+      (it.cat && it.brand ? f('Категорія', esc(it.cat)) : '') +
+      (it.feat ? f('Характеристики', esc(it.feat)) : '') +
+      (it.excl ? f('Ексклюзивність', esc(it.excl)) : '') +
+      (it.eP ? f('Помилка в профілі', '<span class="pmk-bad">' + esc(it.eP) + '</span>') : '') +
+      (it.eL ? f('Помилка в посиланні', '<span class="pmk-bad">' + esc(it.eL) + '</span>') : '') +
+      (it.note ? f('Коментар', esc(it.note)) : '') +
+      f('У таблиці', 'аркуш «' + esc(g.name) + '», рядок ' + it.row) +
+      '</div>' + pmkPriceBlock(it) + '</div>';
+    return h;
+  }
+  function pmkSearch() {
+    var q = PMK.q.trim(); if (!q) return '';
+    var k = pmkKey(q), exact = PMK.A[k] || [], h = '';
+    if (exact.length) return '<div class="pmk-res">' + (exact.length > 1 ? '<div class="pmk-rh">Артикул <b>' + esc(q) + '</b> є в ' + exact.length + ' ' + plural(exact.length, 'групі', 'групах', 'групах') + '</div>' : '') + exact.map(pmkCard).join('') + '</div>';
+    var nq = pmkNm(q), part = [];
+    PMK.G.forEach(function (g) { g.items.forEach(function (it) { if ((k.length >= 2 && it.ak.indexOf(k) >= 0) || (nq.length >= 3 && (pmkNm(it.mkt).indexOf(nq) >= 0 || pmkNm(it.full).indexOf(nq) >= 0))) part.push(it); }); });
+    h += '<div class="pmk-none"><b>Артикулу «' + esc(q) + '» немає на Прозоро-маркеті</b><span>Його немає в жодній групі таблиці Прозоро-маркету' + (part.length ? ', але є схожі позиції нижче.' : '.') + '</span></div>';
+    if (part.length) h += '<div class="pmk-rh">Схожі артикули й назви · ' + part.length + '</div><div class="pmk-sim">' + part.slice(0, 14).map(function (it) {
+      return '<button class="pmk-si" data-pmka="' + esc(it.a) + '"><b>' + esc(it.a) + '</b>' + pmkSt(it) + '<span>' + esc(cut(it.mkt || it.full, 110)) + '</span><small>' + esc(PMK.G[it.g].label) + (it.pr ? ' · ' + pmkRange(it.pr) : '') + '</small></button>'; }).join('') + '</div>';
+    if (q.length >= 3) {
+      var r = PMK.find[k]; if (!r) { pmkRemote(q); r = PMK.find[k]; }
+      h += '<div class="pmk-rh">Повний список товарів Prozorro Market (усі постачальники)</div>' + (r.st === 'busy' ? '<div class="sm faint pmk-pad">Шукаю «' + esc(q) + '» у повному списку…</div>' : r.st === 'err' ? '<div class="sm faint pmk-pad">Не вдалося перевірити повний список' + (r.msg ? ': ' + esc(r.msg) : '') + '.</div>' :
+        !r.found.length ? '<div class="sm faint pmk-pad">У повному списку товарів маркету «' + esc(q) + '» теж немає.</div>' :
+        '<div class="pmk-sim">' + r.found.map(function (x) { return '<div class="pmk-si ext"><b>' + esc(cut(x.name, 140)) + '</b><small>' + esc([x.brand, x.cpv, x.ean ? 'EAN ' + x.ean : ''].filter(Boolean).join(' · ')) + '</small>' + (pmkUrl(x.link) ? '<a href="' + esc(pmkUrl(x.link)) + '" target="_blank" rel="noopener">відкрити на маркеті ↗</a>' : '') + '</div>'; }).join('') + '</div>');
+    }
+    return '<div class="pmk-res">' + h + '</div>';
+  }
+  function pmkStat(L) {
+    var o = { n: L.length, on: 0, prof: 0, name: 0, sold: 0, err: 0, full: 0 };
+    L.forEach(function (it) { if (it.link) o.on++; if (it.prof) o.prof++; if (it.mkt) o.name++; if (it.pr) o.sold++; if (it.eP || it.eL) o.err++; if (it.link && it.prof && it.mkt) o.full++; });
+    return o;
+  }
+  function pmkPct(a, b) { return b ? Math.round(a / b * 100) : 0; }
+  function pmkPass(it, f) {
+    return !f || (f === 'on' ? !!it.link : f === 'off' ? !it.link : f === 'noprof' ? !it.prof : f === 'noname' ? !it.mkt : f === 'err' ? !!(it.eP || it.eL) : f === 'sold' ? !!it.pr : f === 'unsold' ? !!it.link && !it.pr : true);
+  }
+  function pmkGroupModal() {
+    var g = PMK.G[PMK.og]; if (!g) return '';
+    var q = pmkNm(PMK.gq), qk = pmkKey(PMK.gq), base = g.items.filter(function (it) { return !PMK.sub || it.sub === PMK.sub; });
+    var L = base.filter(function (it) { return pmkPass(it, PMK.f) && (!q || it.ak.indexOf(qk) >= 0 || pmkNm(it.mkt + ' ' + it.full).indexOf(q) >= 0); });
+    var s = pmkStat(base), subs = {}; g.items.forEach(function (it) { if (it.sub) subs[it.sub] = (subs[it.sub] || 0) + 1; });
+    var SK = Object.keys(subs).sort(function (a, b) { return subs[b] - subs[a]; });
+    var cnt = {}; PMK_F.forEach(function (x) { cnt[x[0]] = base.filter(function (it) { return pmkPass(it, x[0]); }).length; });
+    var body = '<div class="pjsumln">' + num(s.n) + ' ' + plural(s.n, 'позиція', 'позиції', 'позицій') + ' · додано на маркет <b>' + num(s.on) + '</b> (' + pmkPct(s.on, s.n) + '%) · з профілем <b>' + num(s.prof) + '</b> (' + pmkPct(s.prof, s.n) + '%) · продавались <b>' + num(s.sold) + '</b>' + (g.dup ? ' · повторів артикула в аркуші: ' + g.dup : '') + '</div>' +
+      '<div class="bar pmk-gbar"><span class="pmk-chips">' + PMK_F.filter(function (x) { return !x[0] || cnt[x[0]]; }).map(function (x) { return '<button class="pmk-chip' + (PMK.f === x[0] ? ' on' : '') + (x[0] === 'off' || x[0] === 'noprof' || x[0] === 'noname' || x[0] === 'err' ? ' bad' : '') + '" data-pmkf="' + x[0] + '">' + x[1] + ' <b>' + num(cnt[x[0]]) + '</b></button>'; }).join('') + '</span>' +
+      '<span class="grow"></span>' + (SK.length > 1 ? '<select class="f pmk-sel" data-pmksub><option value="">' + (g.ix.brand >= 0 ? 'Усі бренди' : 'Усі категорії') + '</option>' + SK.map(function (k) { return '<option value="' + esc(k) + '"' + (PMK.sub === k ? ' selected' : '') + '>' + esc(cut(k, 40)) + ' (' + subs[k] + ')</option>'; }).join('') + '</select>' : '') +
+      '<label class="search">' + ICON.find + '<input id="pmkgq" placeholder="Артикул або назва" value="' + esc(PMK.gq) + '" autocomplete="off"></label></div>';
+    var LIM = 600;
+    body += !L.length ? pjNone('Немає позицій за цим фільтром') : '<div class="pjtw"><table class="pltbl pjt pmk-t"><thead><tr><th>Артикул</th><th>' + (g.ix.brand >= 0 ? 'Бренд' : 'Категорія') + '</th><th>Назва в е-каталозі</th><th>Товар</th><th>Профіль</th><th style="text-align:right">Ціна на маркеті</th></tr></thead><tbody>' +
+      L.slice(0, LIM).map(function (it) {
+        var key = it.g + '|' + it.ak + '|' + it.row, on = PMK.open === key;
+        var r = '<tr class="' + (on ? 'on' : '') + '" data-pmko="' + esc(key) + '"><td><b>' + esc(it.a) + '</b></td><td class="sm">' + esc(cut(it.sub, 28)) + '</td>' +
+          '<td class="w' + (it.mkt ? '' : ' pmk-x') + '">' + (it.mkt ? esc(cut(it.mkt, 150)) : 'немає назви') + '</td>' +
+          '<td class="' + (it.link ? '' : 'pmk-x') + '">' + (it.link ? '<a href="' + esc(it.link) + '" target="_blank" rel="noopener">на маркеті ↗</a>' : 'не додано') + '</td>' +
+          '<td class="' + (it.prof ? '' : 'pmk-x') + '">' + (it.prof ? '<a href="' + esc(it.prof) + '" target="_blank" rel="noopener">профіль ↗</a>' : 'немає') + (it.eP || it.eL ? ' <span class="pmk-bad" title="' + esc([it.eP, it.eL].filter(Boolean).join(' · ')) + '">помилка</span>' : '') + '</td>' +
+          '<td class="n num">' + (it.pr ? '<b>' + pmkRange(it.pr) + '</b><br><span class="sm faint">' + it.pr.n + ' ' + plural(it.pr.n, 'продаж', 'продажі', 'продажів') + ' · ' + (it.pr.last.ms ? dfull(it.pr.last.ms) : '') + '</span>' : '<span class="faint">—</span>') + '</td></tr>';
+        if (on) r += '<tr class="pjd"><td colspan="6">' + pmkCard(it) + '</td></tr>';
+        return r;
+      }).join('') + '</tbody></table></div>' + (L.length > LIM ? '<div class="sm faint" style="padding:8px 2px">Показано ' + LIM + ' з ' + num(L.length) + ' — уточніть пошук або фільтр, або завантажте все в Excel.</div>' : '');
+    return '<section class="card ch tbl pjhid pmk-m" data-pk="pmk"><h3 data-t="Група Прозоро-маркету">' + esc(g.label) + (g.code ? ' <span class="faint" style="font-weight:500">· ДК ' + esc(g.code) + '</span>' : '') + '<span class="r">' + pjXlBtn('pmk') + '</span></h3><div class="pjhb">' + body + '</div></section>';
+  }
+  PJX.pmk = function () { pmkXlsx(); };
+  function pmkXlsx() {
+    var g = PMK.G[PMK.og]; if (!g) return;
+    var q = pmkNm(PMK.gq), qk = pmkKey(PMK.gq);
+    var L = g.items.filter(function (it) { return (!PMK.sub || it.sub === PMK.sub) && pmkPass(it, PMK.f) && (!q || it.ak.indexOf(qk) >= 0 || pmkNm(it.mkt + ' ' + it.full).indexOf(q) >= 0); });
+    pjXlsx('ПМ ' + g.label, [['Артикул', '', 14, function (it) { return it.a; }], [g.ix.brand >= 0 ? 'Бренд' : 'Категорія', '', 18, function (it) { return it.sub; }],
+      ['Назва в е-каталозі', 'w', 60, function (it) { return it.mkt; }], ['Повне найменування', 'w', 50, function (it) { return it.full; }],
+      ['Товар на маркеті', 'l', 18, function (it) { return it.link ? ['відкрити', it.link] : 'не додано'; }], ['Профіль', 'l', 14, function (it) { return it.prof ? ['відкрити', it.prof] : 'немає'; }],
+      ['Не заповнено', '', 22, function (it) { return pmkProblems(it).join(', '); }], ['Мін. ціна', 'f', 12, function (it) { return it.pr ? it.pr.min : null; }], ['Макс. ціна', 'f', 12, function (it) { return it.pr ? it.pr.max : null; }],
+      ['Продажів', 'i', 10, function (it) { return it.pr ? it.pr.n : null; }], ['Останній продаж', 'd', 14, function (it) { return it.pr && it.pr.last.ms ? it.pr.last.ms : null; }], ['ПДВ', '', 10, function (it) { return it.pr ? it.pr.vat : ''; }]], L);
+  }
+  function pmkView() {
+    var h = '<div class="bar"><h1>Прозоро-маркет</h1>';
+    if (PMK.st === 'ok') h += '<span class="sm faint">' + (PMK.scan && PMK.scan.at ? 'Ціни: ' + num(PMK.sales.length) + ' ' + plural(PMK.sales.length, 'продаж', 'продажі', 'продажів') + ' наших товарів · оновлено ' + esc(ago(PMK.scan.at)) : 'Ціни ще не збиралися') + '</span>';
+    h += '<span class="grow"></span>' + (TEAM.admin && PMK.st === 'ok' ? '<button class="f" data-pmkscan="1"' + (PMK.scanBusy ? ' disabled' : '') + ' title="Перевірити нові «Запити ціни» в ProZorro зараз (до ~40 с)">' + (PMK.scanBusy ? 'Збираю ціни…' : 'Зібрати ціни зараз') + '</button>' : '') +
+      '<button class="f" data-pmkr="1"' + (PMK.busy ? ' disabled' : '') + '>' + (PMK.busy ? 'Оновлюю…' : 'Оновити') + '</button></div>';
+    if (PMK.st !== 'ok') {
+      pmkPull();
+      var msg = PMK.busy || !PMK.st ? 'Завантажую таблицю Прозоро-маркету…' : PMK.st === 'old' ? 'Скрипт на сервері ще старий: додайте файл pmarket.gs, оновіть auth.gs у Apps Script і зробіть нове розгортання.' : esc(PMK.err || 'Не вдалося отримати дані Прозоро-маркету.') +
+        (PMK.code === 'PM_NO_SHEET' ? '<br><span class="sm">Адміністратору: «Налаштування проєкту» → «Властивості скрипта» → PM_SHEET_ID = ідентифікатор таблиці (частина посилання між /d/ і /edit).</span>' : '');
+      return h + '<section class="card nodata rise" style="height:220px">' + msg + '</section>';
+    }
+    var AL = [].concat.apply([], PMK.G.map(function (g) { return g.items; })), S = pmkStat(AL);
+    h += '<section class="card pmk-s rise"><div class="pmk-sh"><div><b>Пошук за артикулом</b><span class="sm faint">Назва в е-каталозі, посилання, профіль і ціни продажу на маркеті</span></div></div>' +
+      '<label class="pmk-q">' + ICON.find + '<input id="pmkq" placeholder="Введіть артикул, напр. W9500T, VS920 або 1903GB" value="' + esc(PMK.q) + '" autocomplete="off" spellcheck="false">' + (PMK.q ? '<button class="pmk-qx" data-pmka="" title="Очистити">' + ICON.x + '</button>' : '') + '</label>' + pmkSearch() + '</section>';
+    h += '<section class="kpis pmk-k">' +
+      '<div class="card kpi main rise"><div class="k">Позицій у таблиці</div><div class="v num">' + num(S.n) + '</div><div class="d">' + PMK.G.length + ' ' + plural(PMK.G.length, 'група', 'групи', 'груп') + ' товарів</div></div>' +
+      '<div class="card kpi rise"><div class="k">Додано на маркет</div><div class="v num">' + num(S.on) + '</div><div class="d"><b>' + pmkPct(S.on, S.n) + '%</b> · не додано ' + num(S.n - S.on) + '</div></div>' +
+      '<div class="card kpi rise"><div class="k">З профілем</div><div class="v num">' + num(S.prof) + '</div><div class="d"><b>' + pmkPct(S.prof, S.n) + '%</b> · без профілю ' + num(S.n - S.prof) + '</div></div>' +
+      '<div class="card kpi rise"><div class="k">Продавались на маркеті</div><div class="v num">' + num(S.sold) + '</div><div class="d">' + (S.on ? '<b>' + pmkPct(S.sold, S.on) + '%</b> доданих · ' : '') + num(PMK.sales.length) + ' ' + plural(PMK.sales.length, 'продаж', 'продажі', 'продажів') + '</div></div></section>';
+    h += '<div class="pmk-gt"><h2>Групи товарів</h2><span class="sm faint">Клік по банеру — усі позиції групи на весь екран</span></div><section class="pmk-gs">' + PMK.G.map(function (g, i) {
+      var s = pmkStat(g.items), bar = function (v, cls) { return '<span class="pmk-bar"><i class="' + cls + '" style="width:' + pmkPct(v, s.n) + '%"></i></span>'; };
+      return '<button class="card pmk-b rise" data-pmkg="' + i + '" style="--gc:var(--s' + [1, 4, 6, 3, 5, 2, 7, 8][i % 8] + ')"><span class="pmk-bt">' + esc(g.label) + (g.code ? '<small>ДК ' + esc(g.code) + '</small>' : '') + '</span>' +
+        '<span class="pmk-bv num">' + num(s.n) + '<small>' + plural(s.n, 'позиція', 'позиції', 'позицій') + '</small></span>' +
+        '<span class="pmk-bl"><span>Додано на маркет</span><b>' + num(s.on) + ' <small>' + pmkPct(s.on, s.n) + '%</small></b></span>' + bar(s.on, 'a') +
+        '<span class="pmk-bl"><span>З профілем</span><b>' + num(s.prof) + ' <small>' + pmkPct(s.prof, s.n) + '%</small></b></span>' + bar(s.prof, 'b') +
+        '<span class="pmk-bc">' + (s.n - s.on ? '<i class="bad">не додано ' + num(s.n - s.on) + '</i>' : '') + (s.n - s.prof ? '<i class="warn">без профілю ' + num(s.n - s.prof) + '</i>' : '') + (s.n - s.name ? '<i class="warn">без назви ' + num(s.n - s.name) + '</i>' : '') + (s.sold ? '<i class="ok">продавались ' + num(s.sold) + '</i>' : '') + (s.n && s.full === s.n ? '<i class="ok">усе заповнено</i>' : '') + '</span></button>';
+    }).join('') + '</section>';
+    var sc = PMK.scan || {};
+    h += '<div class="method pmk-meth"><div><b>Звідки дані</b>Таблиця Прозоро-маркету: кожен аркуш з колонками «Артикул» і «Посилання» — група. «Додано на маркет» — є посилання на товар; «з профілем» — є посилання на профіль. Службові аркуші (Робочий, Контроль профілів, Списки на додавання, Штрих коди) групами не рахуються.</div>' +
+      '<div><b>Як знайдено ціни</b>У «Запиті ціни (електронний каталог)» переможець указує кожен товар з каталогу з точною назвою і ціною за одиницю. Ціну беремо з переможних пропозицій, де назва товару збігається з «Назвою в е-каталозі» (або з назвою з аркуша «Штрих коди»), чи в назві є артикул. Скасовані закупівлі не враховуються.</div>' +
+      '<div><b>Стан збору цін</b>' + (sc.at ? 'Перевірено ' + num(sc.seen || 0) + ' ' + plural(sc.seen || 0, 'тендер', 'тендери', 'тендерів') + ' «Запит ціни» з бази, востаннє ' + esc(ago(sc.at)) + (sc.wait ? '; у черзі ще ' + num(sc.wait) + ' — докачуються щогодини' : '') + '. Усього рядків продажів: ' + num(PMK.salesN) + '.' + (sc.note ? ' ' + esc(sc.note) : '') : 'Ще не запускався. Адміністратору: в Apps Script один раз запустіть функцію pmSetup (файл pmarket.gs) — далі ціни збиратимуться самі щогодини.') + '</div></div>';
+    return h + pmkGroupModal();
+  }
   function pjTidOf(s) { var m = /(UA-\d{4}-\d{2}-\d{2}-\d{6}-[a-z])/i.exec(String(s || '')); return m ? m[1].slice(0, -1).toUpperCase() + m[1].slice(-1).toLowerCase() : ''; }
   function pjEdr(s) { var d = String(s || '').replace(/\D/g, ''); return d.length >= 5 && d.length < 8 ? ('00000000' + d).slice(-8) : d; }
   var PZI = { a: null, n: -1, m: {}, e: {}, min: 0 };
@@ -4104,6 +4362,17 @@
       else if (md.onote) openNoteTarget(md.onote);
       return;
     }
+    var pkb = e.target.closest('[data-pmkg],[data-pmkf],[data-pmko],[data-pmka],[data-pmkr],[data-pmkscan]');
+    if (pkb) {
+      var kd = pkb.dataset;
+      if (kd.pmkg != null) { PMK.og = +kd.pmkg; PMK.f = ''; PMK.sub = ''; PMK.gq = ''; PMK.open = ''; render(); var gm = mainEl.querySelector('.pjhid[data-pk="pmk"]'); if (gm) openCBig(gm, true); return; }
+      if (kd.pmkf != null) { PMK.f = kd.pmkf; PMK.open = ''; }
+      else if (kd.pmko != null) PMK.open = PMK.open === kd.pmko ? '' : kd.pmko;
+      else if (kd.pmka != null) { PMK.q = kd.pmka; render(); var qi = document.getElementById('pmkq'); if (qi) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      else if (kd.pmkr) { PMK.find = {}; pmkPull(true); return; }
+      else if (kd.pmkscan) { pmkScanNow(); return; }
+      render(); return;
+    }
     var pjb = e.target.closest('[data-pjy],[data-pjk],[data-pjx],[data-pjs],[data-pjm],[data-pjb],[data-pjo],[data-pja],[data-pjr],[data-pje],[data-pjl],[data-pjc],[data-pjp],[data-pjws],[data-pjsort],[data-pjwmode],[data-pjwm],[data-pjwc],[data-pjxl],[data-pjzk],[data-pjmk]');
     if (pjb && !e.target.closest('a[href]')) {
       var jd = pjb.dataset;
@@ -4299,6 +4568,7 @@
   document.addEventListener('change', function (e) {
     if (e.target.id === 'restoref' && e.target.files[0]) restore(e.target.files[0]);
     if (e.target.id === 'slm') { UI.slm = e.target.value; render(); return; }
+    if (e.target.dataset && e.target.dataset.pmksub != null) { PMK.sub = e.target.value; PMK.open = ''; render(); return; }
     if (e.target.dataset && e.target.dataset.pjf) { PJ[e.target.dataset.pjf] = e.target.value; render(); return; }
     if (e.target.id === 'myas') { var sf = meMgr(), v = e.target.value; UI.myAs = v; UI.slm = v === '*' ? '' : sf && sf.email === v ? 'me' : v; render(); return; }
     if (e.target.dataset && e.target.dataset.mgr != null) { teamSet(e.target.dataset.mgr, e.target.dataset.mgrn || '', e.target.value); return; }
@@ -4316,6 +4586,8 @@
       clearTimeout(qT); var tv = e.target.value, tg = e.target;
       qT = setTimeout(function () { if (tg.id === 'myq') UI.myq = tv.trim(); else if (tg.id === 'ptq') UI.ptq = tv.trim(); else UI.gq = { id: tg.dataset.gq, q: tv.trim() }; render(); }, 220); return;
     }
+    if (e.target.id === 'pmkq') { clearTimeout(qT); var kv = e.target.value; qT = setTimeout(function () { PMK.q = kv.trim(); render(); }, 250); return; }
+    if (e.target.id === 'pmkgq') { clearTimeout(qT); var gv2 = e.target.value; qT = setTimeout(function () { PMK.gq = gv2.trim(); PMK.open = ''; render(); }, 220); return; }
     if (e.target.id === 'pjq') { clearTimeout(qT); var jv = e.target.value; qT = setTimeout(function () { PJ.q = jv.trim(); render(); }, 220); return; }
     if (e.target.id === 'plq') { clearTimeout(qT); var lv = e.target.value; qT = setTimeout(function () { PL.q = lv.trim(); PL.page = 0; render(); }, 220); return; }
     if (e.target.id === 'pq') { clearTimeout(qT); var pv = e.target.value; qT = setTimeout(function () { UI.pq = pv.trim(); UI.page = 0; render(); }, 260); return; }
@@ -4337,6 +4609,7 @@
       else if (k === 'Escape') { e.preventDefault(); closePres(); }
       return;
     }
+    if (e.key === 'Enter' && e.target && e.target.id === 'pmkq') { e.preventDefault(); clearTimeout(qT); PMK.q = e.target.value.trim(); render(); return; }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K' || e.code === 'KeyK')) { e.preventDefault(); openPal(); }
     else if (PAL) {
       if (e.key === 'Escape') { e.preventDefault(); closePal(); }

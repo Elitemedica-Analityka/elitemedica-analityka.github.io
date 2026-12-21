@@ -40,6 +40,7 @@
  * кінцевого споживача (контрагента) й суму; номенклатура й решта до сайту не потрапляють.
  *   PLAN_SHEET_ID  ідентифікатор таблиці (частина посилання між /d/ і /edit)
  *   PROJ_SHEET_ID  таблиця тендерних проєктів (вкладка «Проєкти», лише адміністратори)
+ *   PM_SHEET_ID    таблиця Прозоро-маркету (вкладка «Прозоро-маркет»; потрібен також файл pmarket.gs — інструкція в ньому)
  *   PLAN_EMAILS    хто, крім адміністраторів, бачить План (пошти через кому; порожньо — лише адміністратори).
  *                  Зручніше вмикати на сайті: вкладка «Адмін» → стовпець «План».
  */
@@ -56,6 +57,10 @@ function doGet(e) {
   if (p.action === 'plan') return authJson_(planGet_(who));
   if (p.action === 'planAccess') return authJson_(planAccess_(who, p));
   if (p.action === 'projects') return authJson_(projGet_(who));
+  if (p.action === 'pmarket' || p.action === 'pmFind' || p.action === 'pmScan') {   // вкладка «Прозоро-маркет»: файл pmarket.gs
+    if (typeof pmGet_ !== 'function') return authJson_({ ok: false, app: 'medtender', error: 'PM_NO_FILE', message: 'У проєкті Apps Script немає файлу pmarket (pmarket.gs).' });
+    return authJson_(p.action === 'pmFind' ? pmFind_(who, p.q) : p.action === 'pmScan' ? pmScanNow_(who) : pmGet_(who));
+  }
   if (p.action === 'saveTeam') return authJson_(teamSave_(who, p));   // через GET: POST може загубити вміст при кількох акаунтах Google
   return doGetMain_(e);
 }
