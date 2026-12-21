@@ -588,13 +588,24 @@
   function rmCall(q) {
     return F.authReady().then(function () { return F.fetch(F.normUrl(F.S.url) + '?action=rmSave' + q + F.authQ(), { redirect: 'follow', cache: 'no-store' }); })
       .then(function (r) { return r.text().then(function (tx) { try { return JSON.parse(tx); } catch (e) { throw new Error('Скрипт не відповів' + (r.status && r.status !== 200 ? ' (код ' + r.status + ')' : '') + '. Спробуйте ще раз за хвилину.'); } }); },
-        function () { throw new Error('Немає зв’язку зі скриптом. Перевірте інтернет і спробуйте ще раз. (версія ' + F.VERSION + ')'); })
+        function () { return rmWhy().then(function (m) { throw new Error(m); }); })
       .then(function (j) {
         if (!j || j.app !== 'medtender') throw new Error('Скрипт відповів незрозуміло. Спробуйте ще раз.');
         if (j.error) throw new Error(j.message || j.error);
         if (j.action !== 'rmSave') throw new Error('Google-скрипт ще не вміє змінювати категорії: оновіть у ньому файл auth.');
         F.setRm(j.rm); return j;
       });
+  }
+  // Запит змінити категорію не отримав відповіді. Звичайний запит до того ж скрипта підкаже чому:
+  // не відповідає й він — немає зв’язку; відповідає, але без списку змін — на сервері старе розгортання;
+  // відповідає зі списком — скрипт упав саме на записі (деталі — в «Виконаннях» Apps Script)
+  function rmWhy() {
+    var tail = ' (версія ' + F.VERSION + ')';
+    return F.fetch(F.normUrl(F.S.url) + '?action=team' + F.authQ(), { redirect: 'follow', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || j.app !== 'medtender') return 'Скрипт відповів незрозуміло. Спробуйте ще раз.' + tail;
+      if (!('rm' in j)) return 'На сервері працює стара версія Google-скрипта. В Apps Script: «Розгорнути» → «Керувати розгортаннями» → олівець → «Версія: нова версія» → «Розгорнути».' + tail;
+      return 'Скрипт отримав запит, але не зміг його виконати. Подивіться помилку в Apps Script, розділ «Виконання», останній запуск doGet.' + tail;
+    }, function () { return 'Немає зв’язку зі скриптом. Перевірте інтернет і спробуйте ще раз.' + tail; });
   }
   function rmAfter() { render(); if (ui.sheet) { ui.sheetSame = true; renderSheet(); } }
   function rmOpen(tid, xi, plus) {
