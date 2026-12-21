@@ -30,6 +30,10 @@
  * аркуш «Закріплення клінік» — хто за яким замовником закріплений (заповнює сайт, можна правити й вручну).
  * Обидва аркуші створюються самі при першому зверненні сайту.
  *
+ * Прибрані товари: аркуш «Прибрані товари» — позиції, які співробітники прибрали з категорії в додатку на телефоні
+ * (з причиною, коментарем, хто й коли). Позиція з такою самою назвою прибирається з цієї категорії в усіх тендерах
+ * і для всіх. Повернути може той, хто прибрав, або адміністратор (у додатку чи просто видаливши рядок). Створюється сам.
+ *
  * Адміністратор: властивість AUTH_ADMINS — пошти адміністраторів через кому (вони мають бути й в AUTH_EMAILS).
  * Адміністратор бачить на сайті вкладку «Адмін»: хто й коли заходив, з якого пристрою, хто намагався увійти без доступу,
  * і може сам надавати або прибирати доступ (сайт змінює AUTH_EMAILS). Відвідування пишуться в аркуші
@@ -61,6 +65,7 @@ function doGet(e) {
     if (typeof pmGet_ !== 'function') return authJson_({ ok: false, app: 'medtender', error: 'PM_NO_FILE', message: 'У проєкті Apps Script немає файлу pmarket (pmarket.gs).' });
     return authJson_(p.action === 'pmFind' ? pmFind_(who, p.q) : p.action === 'pmScan' ? pmScanNow_(who) : pmGet_(who));
   }
+  if (p.action === 'rmSave') return authJson_(rmSave_(who, p));   // прибрати позицію з категорії / повернути
   if (p.action === 'saveTeam') return authJson_(teamSave_(who, p));   // через GET: POST може загубити вміст при кількох акаунтах Google
   return doGetMain_(e);
 }
@@ -214,7 +219,7 @@ function teamGet_(who) {
     var k = teamKeyIn_(r[0]), m = String(r[2]).trim().toLowerCase();
     if (k && m) assign[k] = { m: m, n: String(r[1]), at: r[4] instanceof Date ? r[4].getTime() : 0, by: String(r[5] || '') };
   });
-  return { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '', admin: authIsAdmin_(who && who.email), plan: planCan_(who) };
+  return { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '', admin: authIsAdmin_(who && who.email), plan: planCan_(who), rm: rmListSafe_() };
 }
 // body: { org: ключ замовника, name: назва, m: пошта менеджера або '' (зняти) }
 function teamSave_(who, body) {
@@ -413,4 +418,41 @@ function projGet_(who) {
     out.push({ kind: kind, name: n, head: v[0], rows: rows });
   });
   return { ok: true, app: 'medtender', action: 'projects', sheets: out, at: Date.now() };
+}
+
+
+// ---------------------------------------------------------------------------
+// Прибрані товари: позиція (за назвою) не належить до категорії. Спільне для всіх співробітників.
+// ---------------------------------------------------------------------------
+var RM_S = 'Прибрані товари', RM_H = ['Ключ позиції', 'Позиція', 'Код ДК', 'Категорія', 'Причина', 'Коментар', 'Тендер', 'Замовник', 'Ким прибрано', 'Коли'];
+function rmList_() {
+  return teamRows_(teamSheet_(RM_S, RM_H), RM_H.length).filter(function (r) { return String(r[0]).trim() && String(r[3]).trim(); }).map(function (r) {
+    return { k: String(r[0]).trim(), d: String(r[1]), cd: String(r[2]), c: String(r[3]).trim(), r: String(r[4]), n: String(r[5]), tid: String(r[6]), org: String(r[7]), by: String(r[8]).trim().toLowerCase(), at: r[9] instanceof Date ? r[9].getTime() : 0 };
+  });
+}
+function rmListSafe_() { try { return rmList_(); } catch (e) { return null; } }   // таблиця не відповіла — сайт лишить свій список
+// p: op ('add' | 'del'), k (ключ позиції — назва в нижньому регістрі), c (категорія), d, cd, r (причина), n (коментар), tid, org
+function rmSave_(who, p) {
+  var me = String(who && who.email || '').toLowerCase(), op = p.op === 'del' ? 'del' : 'add';
+  var k = String(p.k || '').replace(/\s+/g, ' ').trim().slice(0, 300), c = String(p.c || '').trim(), r = String(p.r || '').trim().slice(0, 120), n = String(p.n || '').trim().slice(0, 500);
+  if (!k || !/^[a-z]{2,12}$/.test(c)) return { ok: false, app: 'medtender', error: 'RM_BAD', message: 'Невідома позиція чи категорія.' };
+  if (op === 'add' && !r) return { ok: false, app: 'medtender', error: 'RM_REASON', message: 'Вкажіть причину.' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, app: 'medtender', error: 'BUSY', message: 'Скрипт зайнятий, спробуйте за хвилину.' };
+  try {
+    var sh = teamSheet_(RM_S, RM_H), rows = teamRows_(sh, RM_H.length), at = -1;
+    for (var i = 0; i < rows.length; i++) if (String(rows[i][0]).trim() === k && String(rows[i][3]).trim() === c) { at = i + 2; break; }
+    if (op === 'del') {
+      if (at > 0) {
+        var by = String(rows[at - 2][8]).trim().toLowerCase();
+        if (me !== by && !authIsAdmin_(me)) return { ok: false, app: 'medtender', error: 'RM_DENIED', message: 'Повернути позицію може той, хто її прибрав, або адміністратор.' };
+        sh.deleteRow(at);
+      }
+    } else {
+      var row = [cellText_(k), cellText_(String(p.d || '').slice(0, 1000)), cellText_(String(p.cd || '').slice(0, 40)), c, cellText_(r), cellText_(n), cellText_(String(p.tid || '').slice(0, 40)), cellText_(String(p.org || '').slice(0, 300)), me, new Date()];
+      if (at > 0) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+    }
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  return { ok: true, app: 'medtender', action: 'rmSave', rm: rmList_() };
 }

@@ -343,3 +343,30 @@ button[aria-current="page"] .cnt{background:#fff;color:#006AA3}
 .pm-ext a{display:inline-flex;align-items:center;gap:5px;font-weight:650;font-size:14px;text-decoration:none}
 .pm-q{margin:8px 0 0;font-size:14px;color:var(--muted)}
 .pm-q b{color:var(--ink);font-size:15.5px;font-variant-numeric:tabular-nums}
+
+/* Прибрати позицію з категорії */
+.it-x{display:inline-flex;align-items:center;gap:6px;margin:10px 0 0;padding:7px 12px;border-radius:10px;font-size:13.5px;font-weight:650;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.it-x:active{background:var(--raised)}
+.it-rm{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--hot-soft);color:var(--hot)}
+.it-rm>svg{margin-top:2px}
+.it-rm p{flex:1 1 calc(100% - 30px);margin:0;font-size:13.5px;color:var(--ink);line-height:1.4}
+.it-rm small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.it-rm .btn{flex:none;min-height:34px;padding:0 12px;margin-left:25px}
+.dlg-s{z-index:60}
+.dlg{position:fixed;z-index:61;left:50%;bottom:calc(12px + var(--safe-b));transform:translateX(-50%);width:calc(100% - 20px);max-width:520px;max-height:calc(100% - 24px - var(--safe-t) - var(--safe-b));overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-radius:22px;padding:18px 16px 16px;box-shadow:var(--shadow);animation:fade .2s}
+.dlg h2{font-size:19px;margin:0 0 8px;letter-spacing:-.01em}
+.dlg-d{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-weight:600;font-size:14.5px;line-height:1.35}
+.dlg-cat{margin:0 0 12px;font-size:14px;color:var(--muted)}
+.dlg-f{border:0;margin:0 0 12px;padding:0}
+.dlg-f legend{padding:0;margin:0 0 6px;font-size:13.5px;font-weight:700;color:var(--muted)}
+.dlg-f legend small,.dlg .fl small{font-weight:500}
+.dlg .req{color:var(--hot)}
+.dlg-o{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin:0 0 6px;border-radius:12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-size:14.5px;line-height:1.35;cursor:pointer}
+.dlg-o:has(input:checked){box-shadow:inset 0 0 0 1.5px var(--accent);background:var(--accent-soft)}
+.dlg-o input{margin:2px 0 0;width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.dlg textarea{width:100%;min-height:64px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);outline:none;resize:vertical;font:inherit;color:inherit}
+.dlg textarea:focus{border-color:var(--accent)}
+.dlg .fine{margin:8px 0 0}
+.dlg-b{display:flex;gap:8px;margin-top:14px;position:sticky;bottom:-16px;padding:8px 0 0;background:var(--bg)}
+.dlg-b .btn{flex:1}
+.btn.warnb{background:var(--hot);color:#fff}

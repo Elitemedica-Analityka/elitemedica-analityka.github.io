@@ -2,7 +2,7 @@
    додаток лише завантажує готовий список, зберігає його в телефоні й фільтрує. */
 (function (root) {
   'use strict';
-  var VERSION = 'v40';
+  var VERSION = 'v41';
   var KEY = 'mt_state_v1';
   var PAGE = 1500;
 
@@ -213,13 +213,27 @@
   // Переговорні процедури (звичайна й скорочена) не аналізуємо
   var HIDE_PMT = /^negotiation/;
   // @@srv-end
+  // ---------- Прибрані товари: співробітник прибрав позицію (за назвою) з категорії; спільний список з Google-скрипта ----------
+  var RM = {}, RMV = 0;   // ключ позиції → { категорія: запис }; RMV — версія списку (скидає кеш розбору тендерів)
+  function rmKey(d) { return norm(d).replace(/[«»"“”„]/g, '').trim().slice(0, 300); }
+  function rmIndex() { RM = {}; (S.rm || []).forEach(function (x) { if (x && x.k && x.c) (RM[x.k] || (RM[x.k] = {}))[x.c] = x; }); RMV++; }
+  function setRm(list) { if (!Array.isArray(list)) return; S.rm = list; save(); rmIndex(); }
   function info(t) {
-    if (t._i && t._i.mod === t.mod) return t._i;
+    if (t._i && t._i.mod === t.mod && t._i.rv === RMV) return t._i;
     var cl = classifyItems(t), cats = cl.cats, items = cl.items, allExcl = cl.allExcl;
+    if (S.rm && S.rm.length) {
+      var any = false;
+      items = items.map(function (x) {
+        var R = x.cats.length && RM[rmKey(x.it.d)]; if (!R) return x;
+        var rm = x.cats.filter(function (c) { return R[c]; }); if (!rm.length) return x;
+        any = true; return { it: x.it, cats: x.cats.filter(function (c) { return !R[c]; }), excl: x.excl, rm: rm.map(function (c) { return R[c]; }) };
+      });
+      if (any) { cats = {}; items.forEach(function (x) { x.cats.forEach(function (c) { cats[c] = (cats[c] || 0) + 1; }); }); }
+    }
     // Пошук: назва, замовник, позиції, а також переможці (назва й ЄДРПОУ) та всі учасники
     var hay = norm([t.t, t.org, t.edr, t.tid, t.loc, t.reg].concat((t.items || []).map(function (i) { return i.d; }),
       (t.win || []).map(function (w) { return (w.n || '') + ' ' + (w.e || ''); }), t.ppl || []).join(' | '));
-    var i = { mod: t.mod, cats: cats, catList: Object.keys(cats), items: items, matched: items.filter(function (x) { return x.cats.length; }).length, hay: hay, region: regionName(t.reg), group: statusGroup(t.st), allExcl: allExcl };
+    var i = { mod: t.mod, rv: RMV, cats: cats, catList: Object.keys(cats), items: items, matched: items.filter(function (x) { return x.cats.length; }).length, hay: hay, region: regionName(t.reg), group: statusGroup(t.st), allExcl: allExcl };
     try { Object.defineProperty(t, '_i', { value: i, enumerable: false, configurable: true, writable: true }); } catch (e) { /* ignore */ }
     return i;
   }
@@ -289,7 +303,7 @@
 
   function load() {
     try { var raw = root.localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); S = Object.assign(defaults(), o); S.f = Object.assign(JSON.parse(JSON.stringify(DEF_F)), o.f || {}); } } catch (e) { S = defaults(); }
-    S.prevOpen = S.lastOpen || 0; S.lastOpen = Date.now(); save();
+    S.prevOpen = S.lastOpen || 0; S.lastOpen = Date.now(); save(); rmIndex();
   }
   function save() { try { root.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* немає місця */ } }
 
@@ -694,7 +708,7 @@
 
   function wipe() {
     ALL = []; BY = {};
-    var keep = {}; ['url', 'key', 'starred', 'authCid', 'authUrl', 'authEmail', 'authDenied', 'idt', 'sess', 'sessExp', 'sessMode'].forEach(function (k) { if (S[k] !== undefined) keep[k] = S[k]; });
+    var keep = {}; ['url', 'key', 'starred', 'rm', 'authCid', 'authUrl', 'authEmail', 'authDenied', 'idt', 'sess', 'sessExp', 'sessMode'].forEach(function (k) { if (S[k] !== undefined) keep[k] = S[k]; });
     S = defaults(); Object.keys(keep).forEach(function (k) { S[k] = keep[k]; }); save(); return dbClear();
   }
 
@@ -705,6 +719,7 @@
     init: init, save: save, sync: sync, authButton: authButton, authOut: authOut, authQ: authQ, authTok: authCur, authReady: authEnsure, authState: authState, onAuth: null, onWipe: null, exportNow: exportNow, normUrl: normUrl, errText: errText, validUrl: validUrl, merge: merge, wipe: wipe,
     catsOfItem: catsOfItem, info: info, statusName: statusName, statusGroup: statusGroup, typeName: typeName, regionName: regionName, regionList: regionList, typeList: typeList,
     query: query, byCode: byCode, ofWinner: ofWinner, ofOrg: ofOrg, totals: totals, fmtTotal: fmtTotal, winnerKey: winnerKey, orgKey: orgKey, sorter: sorter, facets: facets, setF: setF, resetF: resetF, activeCount: activeCount, periodRange: periodRange,
+    rmKey: rmKey, setRm: setRm,
     toggleStar: toggleStar, isNew: isNew, deadline: deadline, prozorroUrl: prozorroUrl,
     fmtDate: fmtDate, fmtMoney: fmtMoney, fmtQty: fmtQty, plural: plural, pubMs: pubMs, norm: norm
   };

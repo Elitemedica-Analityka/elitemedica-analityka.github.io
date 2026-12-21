@@ -323,12 +323,15 @@
       (t.end ? '<div><dt>Подання пропозицій до</dt><dd>' + esc(F.fmtDate(t.end, true)) + '</dd></div>' : '') +
       '</dl>';
     var mine = i.items.filter(function (x) { return x.cats.length; }), rest = i.items.filter(function (x) { return !x.cats.length; });
+    var canRm = rmCan();
     function rows(arr) {
       return '<ol class="items">' + arr.map(function (x) {
-        var it = x.it;
+        var it = x.it, xi = i.items.indexOf(x);
         return '<li><p class="it-d">' + esc(it.d) + '</p><p class="it-m">' + (it.q != null ? '<b>' + esc(F.fmtQty(it.q)) + ' ' + esc(it.u) + '</b>' : '') +
           '<span>' + esc(it.c) + (it.cd ? ' ' + esc(it.cd) : '') + '</span></p>' +
-          (x.cats.length ? '<p class="it-c">' + x.cats.map(function (c) { return '<span class="tag">' + esc(F.CAT_BY[c].name) + '</span>'; }).join('') + '</p>' : '') + '</li>';
+          (x.cats.length ? '<p class="it-c">' + x.cats.map(function (c) { return '<span class="tag">' + esc(F.CAT_BY[c].name) + '</span>'; }).join('') + '</p>' : '') +
+          (x.rm ? x.rm.map(function (e) { return rmNote(e, t.id, xi); }).join('') : '') +
+          (canRm && x.cats.length ? '<button class="it-x" data-act="rm-ask" data-id="' + esc(t.id) + '" data-i="' + xi + '">' + ic('x', 'sm') + 'Прибрати з категорії</button>' : '') + '</li>';
       }).join('') + '</ol>';
     }
     if (mine.length) h += '<h3>Ваші товари <span>' + mine.length + '</span></h3>' + rows(mine);
@@ -531,6 +534,71 @@
     return h + '</div>';
   }
 
+  // ---------- Прибрати позицію з категорії (з підтвердженням і причиною). Список спільний: аркуш «Прибрані товари» в Google-скрипті ----------
+  var RM_WHY = ['Товар з іншої категорії', 'Обладнання чи апарат, а не інструмент або витратний матеріал', 'Одноразовий виріб, такі не постачаємо',
+    'Такого товару немає в нашому асортименті', 'Лікарський засіб, реактив чи розчин', 'Інше'];
+  var dlgRoot = document.createElement('div'); dlgRoot.id = 'dlg-root'; document.body.appendChild(dlgRoot);
+  function rmCan() { return Array.isArray(F.S.rm) && !!F.S.url; }   // скрипт уже вміє прибирати (віддав список)
+  function rmMine(e) { var me = String(F.authState().email || '').toLowerCase(); return isAdm() || (!!me && e.by === me); }
+  function rmNote(e, tid, xi) {
+    var cat = F.CAT_BY[e.c] ? F.CAT_BY[e.c].name : e.c;
+    return '<div class="it-rm">' + ic('x', 'sm') + '<p>Прибрано з категорії «' + esc(cat) + '»: <b>' + esc(e.r) + '</b>' + (e.n ? '. ' + esc(e.n) : '') +
+      '<small>' + esc(e.by || '') + (e.at ? ', ' + esc(F.fmtDate(new Date(e.at).toISOString())) : '') + '</small></p>' +
+      (rmMine(e) ? '<button class="btn ghost sm" data-act="rm-undo" data-id="' + esc(tid) + '" data-i="' + xi + '" data-c="' + esc(e.c) + '">Повернути</button>' : '') + '</div>';
+  }
+  function rmItem(tid, xi) { var t = F.byId(tid); if (!t) return null; var x = F.info(t).items[xi]; return x ? { t: t, x: x } : null; }
+  function rmValid() { var d = ui.rm; return !!d && d.sel.length > 0 && !!d.r && (d.r !== 'Інше' || !!d.n.trim()); }
+  function renderDlg() {
+    var d = ui.rm;
+    if (!d) { dlgRoot.innerHTML = ''; return; }
+    var x = rmItem(d.tid, d.i); if (!x) { ui.rm = null; dlgRoot.innerHTML = ''; return; }
+    var cn = function (c) { return F.CAT_BY[c] ? F.CAT_BY[c].name : c; };
+    var h = '<div class="scrim dlg-s" data-act="rm-cancel"></div><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rmh">' +
+      '<h2 id="rmh">Прибрати позицію з категорії?</h2><p class="dlg-d">' + esc(x.x.it.d.length > 220 ? x.x.it.d.slice(0, 219) + '…' : x.x.it.d) + '</p>';
+    if (d.all.length > 1) h += '<fieldset class="dlg-f"><legend>З якої категорії</legend>' + d.all.map(function (c) {
+      return '<label class="dlg-o"><input type="checkbox" data-rmc="' + esc(c) + '"' + (d.sel.indexOf(c) >= 0 ? ' checked' : '') + '><span>' + esc(cn(c)) + '</span></label>'; }).join('') + '</fieldset>';
+    else h += '<p class="dlg-cat">Категорія: <span class="tag">' + esc(cn(d.all[0])) + '</span></p>';
+    h += '<fieldset class="dlg-f"><legend>Причина <small>обов’язково</small></legend>' + RM_WHY.map(function (w, k) {
+      return '<label class="dlg-o"><input type="radio" name="rmr" data-rmr="' + k + '"' + (d.r === w ? ' checked' : '') + '><span>' + esc(w) + '</span></label>'; }).join('') + '</fieldset>' +
+      '<label class="fl" for="rmn">Коментар' + (d.r === 'Інше' ? ' <small class="req">обов’язково для «Інше»</small>' : ' <small>за бажанням</small>') + '</label>' +
+      '<textarea id="rmn" rows="2" maxlength="500" placeholder="Наприклад: це апарат, ми його не постачаємо">' + esc(d.n) + '</textarea>' +
+      '<p class="fine">Позиції з такою самою назвою зникнуть з цієї категорії в усіх тендерах, у всіх колег і на сайті для комп’ютера. Повернути зможете ви або адміністратор.</p>' +
+      (d.err ? '<p class="msg bad">' + ic('alert', 'sm') + esc(d.err) + '</p>' : '') +
+      '<div class="dlg-b"><button class="btn ghost" data-act="rm-cancel">Скасувати</button><button class="btn warnb" data-act="rm-go"' + (rmValid() && !d.busy ? '' : ' disabled') + '>' + (d.busy ? 'Прибираю…' : 'Так, прибрати') + '</button></div></div>';
+    dlgRoot.innerHTML = h;
+  }
+  function rmBtn() { var b = dlgRoot.querySelector('[data-act="rm-go"]'); if (b) b.disabled = !rmValid() || ui.rm.busy; }
+  function rmCall(q) {
+    return F.authReady().then(function () { return F.fetch(F.normUrl(F.S.url) + '?action=rmSave' + q + F.authQ(), { redirect: 'follow', cache: 'no-store' }); })
+      .then(function (r) { return r.json(); }, function () { throw new Error('Немає зв’язку зі скриптом. Перевірте інтернет і спробуйте ще раз.'); })
+      .then(function (j) {
+        if (!j || j.app !== 'medtender') throw new Error('Скрипт відповів незрозуміло. Спробуйте ще раз.');
+        if (j.error) throw new Error(j.message || j.error);
+        if (j.action !== 'rmSave') throw new Error('Google-скрипт ще не вміє прибирати товари: оновіть у ньому файл auth.');
+        F.setRm(j.rm); return j;
+      });
+  }
+  function rmAfter() { render(); if (ui.sheet) { ui.sheetSame = true; renderSheet(); } }
+  function rmGo() {
+    var d = ui.rm; if (!rmValid() || d.busy) return;
+    if (isOffline()) { d.err = 'Немає інтернету. Прибрати позицію можна, коли зв’язок з’явиться.'; renderDlg(); return; }
+    var x = rmItem(d.tid, d.i); if (!x) return;
+    d.busy = true; d.err = ''; renderDlg();
+    var base = '&op=add&k=' + encodeURIComponent(F.rmKey(x.x.it.d)) + '&d=' + encodeURIComponent(x.x.it.d.slice(0, 1000)) + '&cd=' + encodeURIComponent(x.x.it.c || '') +
+      '&r=' + encodeURIComponent(d.r) + '&n=' + encodeURIComponent(d.n.trim()) + '&tid=' + encodeURIComponent(x.t.tid || '') + '&org=' + encodeURIComponent((x.t.org || '').slice(0, 300));
+    var sel = d.sel.slice(), names = sel.map(function (c) { return '«' + (F.CAT_BY[c] ? F.CAT_BY[c].name : c) + '»'; }).join(', ');
+    sel.reduce(function (p, c) { return p.then(function () { return rmCall(base + '&c=' + encodeURIComponent(c)); }); }, Promise.resolve()).then(function () {
+      ui.rm = null; renderDlg(); rmAfter(); toast('Прибрано з ' + (sel.length > 1 ? 'категорій ' : 'категорії ') + names);
+    }, function (e) { d.busy = false; d.err = e.message; renderDlg(); });
+  }
+  function rmUndo(tid, xi, c) {
+    var x = rmItem(tid, xi); if (!x) return;
+    var cat = F.CAT_BY[c] ? F.CAT_BY[c].name : c;
+    if (!window.confirm('Повернути позицію в категорію «' + cat + '»? Вона знову з’явиться в цій категорії в усіх тендерах і в усіх колег.')) return;
+    if (isOffline()) { toast('Немає інтернету.'); return; }
+    rmCall('&op=del&c=' + encodeURIComponent(c) + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d))).then(function () { rmAfter(); toast('Позицію повернуто в «' + cat + '»'); }, function (e) { toast(e.message); });
+  }
+
   // ---------- Адміністратор ----------
   // Технічне (адреса скрипта, стан скрипта, вивантаження й ключ) бачить лише адміністратор (AUTH_ADMINS у скрипті).
   // Якщо скрипт не захищено входом, адміністраторів немає — тоді технічне видно, як раніше.
@@ -539,7 +607,9 @@
     if (!F.S.url || !F.authState().need) return;
     fetch(F.normUrl(F.S.url) + '?action=team' + F.authQ(), { redirect: 'follow', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || j.app !== 'medtender' || !j.ok) return;
-      var a = !!j.admin; if (a !== !!F.S.admin) { F.S.admin = a; F.save(); render(); }
+      var a = !!j.admin, ch = false; if (a !== !!F.S.admin) { F.S.admin = a; F.save(); ch = true; }
+      if (Array.isArray(j.rm) && JSON.stringify(j.rm) !== JSON.stringify(F.S.rm)) { F.setRm(j.rm); ch = true; }   // прибрані з категорій позиції (спільний список)
+      if (ch) { render(); if (ui.sheet) { ui.sheetSame = true; renderSheet(); } }
     }).catch(function () { /* не страшно: перевіримо наступного разу */ });
   }
 
@@ -567,6 +637,10 @@
       case 'tab': ui.tab = el.getAttribute('data-tab'); ui.views = []; ui.shown = STEP; ui.urlMsg = null; ui.urlDraft = null; ui.sheet = null; renderSheet(); render(); window.scrollTo(0, 0); break;
       case 'sync': doSync(false); break;
       case 'pm-sync': pmPull(true); break;
+      case 'rm-ask': { var rx = rmItem(id, +el.getAttribute('data-i')); if (rx) { ui.rm = { tid: id, i: +el.getAttribute('data-i'), all: rx.x.cats.slice(), sel: rx.x.cats.slice(), r: '', n: '', busy: false, err: '' }; renderDlg(); } break; }
+      case 'rm-cancel': if (!ui.rm || !ui.rm.busy) { ui.rm = null; renderDlg(); } break;
+      case 'rm-go': rmGo(); break;
+      case 'rm-undo': rmUndo(id, +el.getAttribute('data-i'), el.getAttribute('data-c')); break;
       case 'pm-pick': pm.q = el.getAttribute('data-v'); render(); window.scrollTo(0, 0); break;
       case 'pm-all': { var pk = el.getAttribute('data-k'); pm.all[pk] = !pm.all[pk]; var py = window.scrollY; render(); window.scrollTo(0, py); break; }
       case 'auth-url': F.S.authCid = ''; F.S.authUrl = ''; F.save(); ui.auth = ''; ui.authErr = ''; render(); break;
@@ -593,7 +667,7 @@
         break;
       }
       case 'vmine': { var cv = ui.views[ui.views.length - 1]; if (cv) { cv.mine = !cv.mine; ui.shown = STEP; render(); } break; }
-      case 'close': ui.sheet = null; renderSheet(); break;
+      case 'close': ui.sheet = null; ui.rm = null; renderDlg(); renderSheet(); break;
       case 'star': {
         var on = F.toggleStar(id); toast(on ? 'Додано в обрані' : 'Прибрано з обраних');
         var y = window.scrollY; render(); window.scrollTo(0, y); if (ui.sheet && ui.sheet !== 'filters') { ui.sheetSame = true; renderSheet(); }
@@ -629,6 +703,12 @@
     }
   });
   document.addEventListener('change', function (ev) {
+    if (ui.rm && dlgRoot.contains(ev.target)) {
+      var rc = ev.target.getAttribute('data-rmc'), rr = ev.target.getAttribute('data-rmr');
+      if (rc) { var si = ui.rm.sel.indexOf(rc); if (ev.target.checked && si < 0) ui.rm.sel.push(rc); if (!ev.target.checked && si >= 0) ui.rm.sel.splice(si, 1); rmBtn(); }
+      if (rr != null) { var was = ui.rm.r === 'Інше'; ui.rm.r = RM_WHY[+rr]; if (was !== (ui.rm.r === 'Інше')) { renderDlg(); if (ui.rm.r === 'Інше') { var ta = document.getElementById('rmn'); if (ta) ta.focus(); } } else rmBtn(); }
+      return;
+    }
     var vs = ev.target.closest('[data-vsort]');
     if (vs) { var cv = ui.views[ui.views.length - 1]; if (cv) { cv.sort = vs.value; ui.shown = STEP; render(); } return; }
     var el = ev.target.closest('[data-change]'); if (!el) return;
@@ -636,6 +716,7 @@
   });
   var qT = null;
   document.addEventListener('input', function (ev) {
+    if (ui.rm && ev.target.id === 'rmn') { ui.rm.n = ev.target.value; rmBtn(); return; }
     var el = ev.target.closest('[data-input="q"],[data-input="pmq"]'); if (!el) return;
     var isPm = el.getAttribute('data-input') === 'pmq';
     clearTimeout(qT);
@@ -670,10 +751,11 @@
     }, function (e) { ui.busy = false; if (isAuthErr(e)) { authFail(e); ui.urlMsg = null; } else ui.urlMsg = { ok: false, text: F.errText(e) }; render(); });
   });
   document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && ui.rm) { if (!ui.rm.busy) { ui.rm = null; renderDlg(); } return; }
     if (ev.key === 'Escape' && ui.sheet) { ui.sheet = null; renderSheet(); }
     if (ev.key === 'Enter' && ev.target && ev.target.id === 'pmq') { ev.preventDefault(); clearTimeout(qT); pm.q = ev.target.value; ev.target.blur(); render(); }   // «Пошук» на клавіатурі: ховаємо клавіатуру й показуємо результат
   });
-  window.addEventListener('popstate', function () { if (ui.sheet) { ui.sheet = null; renderSheet(); } });
+  window.addEventListener('popstate', function () { if (ui.rm && !ui.rm.busy) { ui.rm = null; renderDlg(); } if (ui.sheet) { ui.sheet = null; renderSheet(); } });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - (F.S.lastSync || 0) > 5 * 60e3) doSync(true); });
   window.addEventListener('online', function () { toast('Інтернет з’явився'); doSync(true); });
   window.addEventListener('offline', function () { refreshHead(); toast('Немає інтернету. Додаток працює зі збережених даних.'); });
