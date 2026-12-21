@@ -588,7 +588,7 @@
   function rmCall(q) {
     return F.authReady().then(function () { return F.fetch(F.normUrl(F.S.url) + '?action=rmSave' + q + F.authQ(), { redirect: 'follow', cache: 'no-store' }); })
       .then(function (r) { return r.text().then(function (tx) { try { return JSON.parse(tx); } catch (e) { throw new Error('Скрипт не відповів' + (r.status && r.status !== 200 ? ' (код ' + r.status + ')' : '') + '. Спробуйте ще раз за хвилину.'); } }); },
-        function () { throw new Error('Немає зв’язку зі скриптом. Перевірте інтернет і спробуйте ще раз.'); })
+        function () { throw new Error('Немає зв’язку зі скриптом. Перевірте інтернет і спробуйте ще раз. (версія ' + F.VERSION + ')'); })
       .then(function (j) {
         if (!j || j.app !== 'medtender') throw new Error('Скрипт відповів незрозуміло. Спробуйте ще раз.');
         if (j.error) throw new Error(j.message || j.error);
@@ -814,6 +814,25 @@
     render();
     if (F.S.url) doSync(true);
   });
-  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+  if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    // Встановлений додаток (особливо на iPhone) може днями не перезапускатися й лишатися на старій версії.
+    // Тому при кожному поверненні в додаток питаємо про нову версію, а щойно вона встановилась — перезавантажуємось,
+    // але не посеред роботи: відкритий діалог чи поле введення чекають, доки додаток сховають.
+    var swHad = !!navigator.serviceWorker.controller, swNew = false, swLast = 0;
+    var swIdle = function () { var a = document.activeElement; return !ui.rm && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+    var swReload = function () { swNew = false; try { window.location.reload(); } catch (e) { /* ignore */ } };
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!swHad) { swHad = true; return; }   // перше встановлення — сторінка вже свіжа
+      swNew = true; if (document.visibilityState === 'visible' && swIdle()) swReload();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') { if (swNew) swReload(); return; }
+      if (swNew && swIdle()) { swReload(); return; }
+      if (Date.now() - swLast < 60e3 || !navigator.serviceWorker.getRegistration) return;
+      swLast = Date.now();
+      navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); }).catch(function () {});
+    });
+  }
   window.MTUI = { ui: ui, render: render, renderSheet: renderSheet };
 })();
