@@ -14,7 +14,8 @@
  * Звідки ціни. У «Запиті ціни (електронний каталог)» переможна пропозиція містить кожен товар з каталогу з його точною
  * назвою і ціною за одиницю. pmScan бере з бази тендерів головного скрипта (той самий список, що й сайт) завершені
  * запити ціни з переможцем, один раз завантажує кожен такий тендер з ProZorro і записує позиції переможної пропозиції
- * в аркуш «ПМ продажі» (у таблиці цього скрипта). Сайт зіставляє назви з «Назвою в е-каталозі» (а також шукає артикул
+ * в аркуш «ПМ продажі» окремої таблиці «Прозоро-маркет · ціни (TenderBase)» — скрипт створює її сам на вашому Диску
+ * (ідентифікатор — у властивості PM_DATA_ID; щоб почати збір наново, видаліть цю властивість). Сайт зіставляє назви з «Назвою в е-каталозі» (а також шукає артикул
  * у назві) і показує ціну або діапазон цін для кожного артикула.
  *
  * Як підключити (один раз):
@@ -84,7 +85,8 @@ function pmGet_(who) {
 // Продажі, що стосуються товарів з таблиці: назва товару збігається з будь-якою клітинкою аркушів груп,
 // або в назві є код, схожий на артикул; плюс усі продажі того самого товару (ID товару) — сайт уточнює зіставлення сам
 function pmSalesFor_(cells, codes) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(PM_SALES);
+  if (!PropertiesService.getScriptProperties().getProperty('PM_DATA_ID')) return { rows: [], total: 0 };
+  var sh = pmSheet_(PM_SALES, PM_SALES_HEAD, true);
   if (!sh || sh.getLastRow() < 2) return { rows: [], total: 0 };
   var v = sh.getRange(2, 1, sh.getLastRow() - 1, PM_SALES_HEAD.length).getValues(), hit = {}, prod = {}, rows = [];
   var tok = function (s) { return String(s).toLowerCase().split(/[^0-9a-zа-яіїєґ\-\/]+/i).filter(function (x) { return x.length >= 3; }); };
@@ -249,9 +251,21 @@ function pmLines_(t) {
   return out;
 }
 function pmCell_(v) { v = String(v == null ? '' : v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
-function pmSheet_(name, head) {
-  if (typeof teamSheet_ === 'function') return teamSheet_(name, head);
-  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(name) || ss.insertSheet(name);
+// Окрема невелика таблиця для цін («Прозоро-маркет · ціни»): скрипт створює її сам при першому запуску й запам'ятовує
+// у властивості PM_DATA_ID. Велику таблицю бази тендерів не чіпаємо: Google не встигає її відкрити, поки там пише головний скрипт.
+function pmData_() {
+  var pr = PropertiesService.getScriptProperties(), id = String(pr.getProperty('PM_DATA_ID') || '').trim(), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { if (!/not found|не найден|не знайден|access|доступ/i.test(String(e))) throw e; ss = null; } }
+  if (!ss) {
+    ss = SpreadsheetApp.create('Прозоро-маркет · ціни (TenderBase)');
+    pr.setProperty('PM_DATA_ID', ss.getId()); pr.deleteProperty('PM_FMT');
+    var first = ss.getSheets()[0]; first.setName(PM_SALES);
+  }
+  return ss;
+}
+function pmSheet_(name, head, noCreate) {
+  var ss = pmData_(), sh = ss.getSheetByName(name);
+  if (!sh) { if (noCreate) return null; sh = ss.insertSheet(name); }
   if (sh.getLastRow() === 0) { sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold'); sh.setFrozenRows(1); }
   return sh;
 }
