@@ -2,7 +2,7 @@
    додаток лише завантажує готовий список, зберігає його в телефоні й фільтрує. */
 (function (root) {
   'use strict';
-  var VERSION = 'v43';
+  var VERSION = 'v44';
   var KEY = 'mt_state_v1';
   var PAGE = 1500;
 
@@ -216,7 +216,14 @@
   // ---------- Прибрані товари: співробітник прибрав позицію (за назвою) з категорії; спільний список з Google-скрипта ----------
   // і навпаки — додав позицію в категорію (запис з plus). Ключ позиції → { категорія: запис }; RMV — версія списку (скидає кеш розбору тендерів)
   var RM = {}, PL = {}, RMV = 0;
-  function rmKey(d) { return norm(d).replace(/[«»"“”„]/g, '').trim().slice(0, 300).trim(); }
+  // Ключ позиції — короткий відбиток її повної назви (cyrb53): назва буває на сотні символів, а запит до скрипта має бути коротким
+  function rmKey(d) {
+    var str = norm(d).replace(/[«»"“”„]/g, '').trim(), h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 'h' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
   function rmIndex() { RM = {}; PL = {}; (S.rm || []).forEach(function (x) { if (x && x.k && x.c) { var M = x.plus ? PL : RM; (M[x.k] || (M[x.k] = {}))[x.c] = x; } }); RMV++; }
   function setRm(list) { if (!Array.isArray(list)) return; S.rm = list; save(); rmIndex(); }
   function info(t) {

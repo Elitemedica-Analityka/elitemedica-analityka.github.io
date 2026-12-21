@@ -577,7 +577,7 @@
     h += '<fieldset class="dlg-f"><legend>Причина <small>обов’язково</small></legend>' + WHY.map(function (w, k) {
       return '<label class="dlg-o"><input type="radio" name="rmr" data-rmr="' + k + '"' + (d.r === w ? ' checked' : '') + '><span>' + esc(w) + '</span></label>'; }).join('') + '</fieldset>' +
       '<label class="fl" for="rmn">Коментар' + (d.r === 'Інше' ? ' <small class="req">обов’язково для «Інше»</small>' : ' <small>за бажанням</small>') + '</label>' +
-      '<textarea id="rmn" rows="2" maxlength="500" placeholder="' + (plus ? 'Наприклад: це наш затискач, у назві інше слово' : 'Наприклад: це апарат, ми його не постачаємо') + '">' + esc(d.n) + '</textarea>' +
+      '<textarea id="rmn" rows="2" maxlength="200" placeholder="' + (plus ? 'Наприклад: це наш затискач, у назві інше слово' : 'Наприклад: це апарат, ми його не постачаємо') + '">' + esc(d.n) + '</textarea>' +
       '<p class="fine">' + (plus ? 'Позиції з такою самою назвою з’являться в цій категорії в усіх тендерах, у всіх колег і на сайті для комп’ютера. Прибрати назад зможете ви або адміністратор.'
         : 'Позиції з такою самою назвою зникнуть з цієї категорії в усіх тендерах, у всіх колег і на сайті для комп’ютера. Повернути зможете ви або адміністратор.') + '</p>' +
       '<div class="dlg-b">' + (d.err ? '<p class="msg bad">' + ic('alert', 'sm') + esc(d.err) + '</p>' : '') + '<button class="btn ghost" data-act="rm-cancel">Скасувати</button><button class="btn' + (plus ? '' : ' warnb') + '" data-act="rm-go"' + (rmValid() && !d.busy ? '' : ' disabled') + '>' +
@@ -608,8 +608,11 @@
     if (isOffline()) { d.err = 'Немає інтернету. Змінити категорію можна, коли зв’язок з’явиться.'; renderDlg(); return; }
     var x = rmItem(d.tid, d.i); if (!x) return;
     d.busy = true; d.err = ''; renderDlg();
-    var base = '&op=add' + (d.plus ? '&kind=plus' : '') + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d)) + '&d=' + encodeURIComponent(x.x.it.d.slice(0, 1000)) + '&cd=' + encodeURIComponent(x.x.it.c || '') +
-      '&r=' + encodeURIComponent(d.r) + '&n=' + encodeURIComponent(d.n.trim()) + '&tid=' + encodeURIComponent(x.t.tid || '') + '&org=' + encodeURIComponent((x.t.org || '').slice(0, 300));
+    // Запит — звичайне посилання (GET), а Google не приймає задовгих посилань: назву позиції й замовника передаємо скорочено,
+    // а позицію впізнаємо за коротким відбитком повної назви
+    var short = function (v, n) { v = String(v || '').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n - 1) + '…' : v; };
+    var base = '&op=add' + (d.plus ? '&kind=plus' : '') + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d)) + '&d=' + encodeURIComponent(short(x.x.it.d, 120)) + '&cd=' + encodeURIComponent(x.x.it.c || '') +
+      '&r=' + encodeURIComponent(d.r) + '&n=' + encodeURIComponent(short(d.n, 200)) + '&tid=' + encodeURIComponent(x.t.tid || '') + '&org=' + encodeURIComponent(short(x.t.org, 60));
     var sel = d.sel.slice(), plus = d.plus, names = sel.map(function (c) { return '«' + catName(c) + '»'; }).join(', ');
     sel.reduce(function (p, c) { return p.then(function () { return rmCall(base + '&c=' + encodeURIComponent(c)); }); }, Promise.resolve()).then(function () {
       ui.rm = null; renderDlg(); rmAfter(); toast(plus ? 'Додано в категорію ' + names : 'Прибрано з ' + (sel.length > 1 ? 'категорій ' : 'категорії ') + names);
