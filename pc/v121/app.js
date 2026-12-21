@@ -392,7 +392,7 @@
       teamAdopt(j);
     }).catch(function () { TEAM.busy = false; if (TEAM.st !== 'ok') TEAM.st = 'err'; teamShow(); });
   }
-  function teamAdopt(j) { var wasA = TEAM.admin; TEAM.st = 'ok'; TEAM.t = Date.now(); TEAM.managers = j.managers || []; TEAM.assign = j.assign || {}; TEAM.admin = !!j.admin; TEAM.plan = !!j.plan; try { localStorage.setItem(RKEY, JSON.stringify({ e: rightsMail(), a: TEAM.admin, p: TEAM.plan })); } catch (e) { /* немає місця */ } if (!TEAM.admin && UI.view === 'admin') UI.view = 'over'; if (!TEAM.plan && UI.view === 'plan') UI.view = 'over'; if (!TEAM.admin && UI.view === 'proj') UI.view = 'over'; teamShow(); if (TEAM.admin && !wasA && UI.view === 'admin') render(); }
+  function teamAdopt(j) { var wasA = TEAM.admin; TEAM.st = 'ok'; TEAM.t = Date.now(); TEAM.managers = j.managers || []; TEAM.assign = j.assign || {}; TEAM.admin = !!j.admin; TEAM.plan = !!j.plan; try { localStorage.setItem(RKEY, JSON.stringify({ e: rightsMail(), a: TEAM.admin, p: TEAM.plan })); } catch (e) { /* немає місця */ } if (!TEAM.admin && UI.view === 'admin') UI.view = 'over'; if (!TEAM.plan && UI.view === 'plan') UI.view = 'over'; if (!TEAM.admin && UI.view === 'proj') UI.view = 'over'; if (!TEAM.admin && UI.view === 'pmk') UI.view = 'over'; teamShow(); if (TEAM.admin && !wasA && UI.view === 'admin') render(); }
   // ---------- Адмін: хто користується сайтом (лише для пошт з AUTH_ADMINS у скрипті) ----------
   var ADM = { st: '', users: [], journal: [], domains: [], t: 0, busy: false, err: '' };   // st: '' — ще не питали, ok, no — не адмін, old — старий скрипт, err
   function admPull(force) {
@@ -818,8 +818,8 @@
     var nav = navBtn(['over', 'Головна', ICON.over]) +
       '<button class="nav grp' + (catIn ? ' in' : '') + '" data-act="catalog" aria-expanded="' + catOpen + '" style="--nc:var(--v-list)">' + ICON.cat + 'Каталог<span class="n chev' + (catOpen ? ' open' : '') + '">' + ICON.down + '</span></button>' +
       (catOpen ? '<div class="navsub">' + cat.map(function (n) { return navBtn(n, 1); }).join('') + '</div>' : '') +
-      [['em', 'Контрагенти', ICON.em, P.my.length], ['comp', 'Конкуренти', ICON.comp], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['fc', 'Прогноз', ICON.fc]].concat(TEAM.plan ? [['plan', 'План', ICON.plan]] : []).concat([['price', 'Ціни', ICON.price], ['pmk', 'Прозоро-маркет', ICON.pmk],
-        ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : '']])
+      [['em', 'Контрагенти', ICON.em, P.my.length], ['comp', 'Конкуренти', ICON.comp], ['sleep', 'Сплячі клієнти', ICON.zz, sleepNavN()], ['fc', 'Прогноз', ICON.fc]].concat(TEAM.plan ? [['plan', 'План', ICON.plan]] : []).concat([['price', 'Ціни', ICON.price]].concat(TEAM.admin ? [['pmk', 'Прозоро-маркет', ICON.pmk]] : [], [
+        ['sigs', 'Сигнали', ICON.sig, UI.sigN != null ? num(UI.sigN) : ''], ['my', 'Моє', ICON.star, UI.unseen ? '<b class="nb">' + UI.unseen + '</b>' : '']]))
       .concat(TEAM.admin ? [['proj', 'Проєкти', ICON.proj]] : []).concat(TEAM.admin ? [['admin', 'Адмін', ICON.adm, ADM.st === 'ok' && ADM.users.some(admDenied) ? '<b class="nb">!</b>' : '']] : [])
       .map(function (n) { return navBtn(n); }).join('');
     var sets = P.sets.length ? P.sets.map(function (s, i) {

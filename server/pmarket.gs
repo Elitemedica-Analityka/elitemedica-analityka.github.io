@@ -1,6 +1,8 @@
 /**
  * TenderBase · Прозоро-маркет (вкладка «Прозоро-маркет» на сайті для комп'ютера).
  *
+ * Доступ: лише адміністратори (AUTH_ADMINS у файлі auth) — і вкладка на сайті, і всі запити нижче.
+ *
  * Що робить:
  *  · action=pmarket — віддає сайту аркуші груп товарів з таблиці Прозоро-маркету (артикул, назва в е-каталозі,
  *    посилання, профіль…) і ціни, за якими ці товари продавались на Прозоро-маркеті;
@@ -51,7 +53,10 @@ function pmBook_() {
 }
 
 // ---------- action=pmarket ----------
+// Вкладку бачать лише адміністратори (властивість AUTH_ADMINS у файлі auth)
+function pmAdmin_(who) { return typeof authIsAdmin_ !== 'function' || authIsAdmin_(who && who.email); }
 function pmGet_(who) {
+  if (!pmAdmin_(who)) return pmErr_('PM_DENIED', 'Прозоро-маркет бачать лише адміністратори.');
   var b = pmBook_(); if (b.err) return b.err;
   var out = [], cells = {}, codes = {};
   b.ss.getSheets().forEach(function (sh) {
@@ -96,6 +101,7 @@ function pmSalesFor_(cells, codes) {
 
 // ---------- action=pmFind: пошук у повному списку товарів Prozorro Market ----------
 function pmFind_(who, q) {
+  if (!pmAdmin_(who)) return pmErr_('PM_DENIED', 'Прозоро-маркет бачать лише адміністратори.');
   q = String(q || '').trim(); if (q.length < 3) return pmJ_({ action: 'pmFind', q: q, found: [] });
   var b = pmBook_(); if (b.err) return b.err;
   var found = [], seen = {};
@@ -128,7 +134,7 @@ function pmSetup() {
 
 // Адміністратор на сайті: «Оновити ціни зараз» — коротка порція, щоб сторінка не чекала довго
 function pmScanNow_(who) {
-  if (typeof authIsAdmin_ === 'function' && !authIsAdmin_(who && who.email)) return pmErr_('PM_DENIED', 'Запускати збір цін можуть лише адміністратори.');
+  if (!pmAdmin_(who)) return pmErr_('PM_DENIED', 'Запускати збір цін можуть лише адміністратори.');
   var r = pmScan(40000);
   return pmJ_({ action: 'pmScan', res: r });
 }
