@@ -827,7 +827,9 @@
       return '<div class="set"><button class="nav" data-set="' + i + '"><span class="dot" style="--c:' + c + '"></span><span>' + esc(s.name) + '</span></button><button class="x bell' + (wt ? ' on' : '') + '" data-setwatch="' + i + '" title="' + (wt ? 'Не стежити' : 'Стежити: нові тендери за цим набором з’являтимуться в «Моє»') + '">' + ICON.bell + '</button><button class="x" data-delset="' + i + '" title="Видалити набір">✕</button></div>';
     }).join('') : '<div class="empty-sets">Налаштуйте фільтри й натисніть «+», щоб зберегти набір</div>';
     var S = F.S;
-    var foot = (S.lastSync ? 'Оновлено ' + esc(ago(S.lastSync)) : 'Ще не оновлювалося') + ' · у базі ' + num(D.length) + ' ' + plural(D.length, 'тендер', 'тендери', 'тендерів') +
+    var got = F.all().length, tot = Number(S.total) || 0, part = tot > 0 && got < tot * 0.9;
+    var foot = (S.lastSync ? 'Оновлено ' + esc(ago(S.lastSync)) : 'Ще не оновлювалося') + ' · у базі <span title="Ваших категорій, понад 30 000 ₴: ' + num(D.length) + '. Усього завантажено з сервера: ' + num(got) + (tot ? ' з ' + num(tot) : '') + '.">' + num(D.length) + ' ' + plural(D.length, 'тендер', 'тендери', 'тендерів') + '</span>' +
+      (part ? '<span style="color:var(--crit)">Завантажено лише ' + num(got) + ' з ' + num(tot) + ' — натисніть «Оновити»</span>' : '') +
       (UI.err && !UI.auth ? '<span style="color:var(--crit)">' + esc(UI.err) + '</span>' : '') +
       (F.authState().need && F.authState().email && !UI.auth ? '<span class="who"' + (F.authState().until ? ' title="Вхід дійсний до ' + new Date(F.authState().until).toLocaleDateString('uk-UA') + '"' : '') + '><span class="wl">Ви увійшли як</span><span class="wr"><b title="' + esc(F.authState().email) + '">' + esc(F.authState().email) + '</b><button class="lnk" data-act="authout">Вийти</button></span></span>' : '');
     return '<div class="brand"><div class="mark"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M2.5 8h11" stroke="#C4D600" stroke-width="3.2" stroke-linecap="square"/></svg></div><div>Державні закупівлі<small>Аналітика ProZorro</small></div><span class="tb">TenderBase</span></div>' +

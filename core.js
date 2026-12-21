@@ -2,7 +2,7 @@
    додаток лише завантажує готовий список, зберігає його в телефоні й фільтрує. */
 (function (root) {
   'use strict';
-  var VERSION = 'v39';
+  var VERSION = 'v40';
   var KEY = 'mt_state_v1';
   var PAGE = 1500;
 
@@ -374,6 +374,9 @@
     // Старий скрипт (v1) рахував курсор за часом зміни тендеру й губив тендери, знайдені пізніше.
     // Поки скрипт не v2, щоразу забираємо весь список; після переходу на v2 — один повний раз.
     if (S.apiV !== 2) since = '';
+    // Самовідновлення: якщо в браузері набагато менше тендерів, ніж на сервері (сховище браузера стерлося,
+    // а курсор лишився), забираємо всю базу заново, а не лише зміни
+    if (since && (!ALL.length || (S.total > 0 && ALL.length < S.total * 0.9))) since = '';
     var tot = { added: 0, updated: 0, pages: 0 };
     syncing = authEnsure().then(function () { return (function step(guard) {
       return getPage(url, since).then(function (j) {
