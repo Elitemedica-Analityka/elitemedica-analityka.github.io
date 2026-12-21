@@ -1379,3 +1379,9 @@ button.pmk-chip:hover{border-color:var(--v-pmk)} button.pmk-chip.bad b{color:#B4
 .pmk-st td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top} .pmk-st tbody tr{cursor:default} .pmk-st td.n{text-align:right;white-space:nowrap} .pmk-st td.w{min-width:220px}
 .pmk-st td:last-child a{white-space:nowrap}
 .pmk-si.ext{display:block} .pmk-si.ext>b,.pmk-si.ext>small,.pmk-si.ext>a{display:block} .pmk-si.ext>small{margin:3px 0}
+/* Картки-підсумки Прозоро-маркету — фільтри */
+.pmk-kf{cursor:pointer}
+.pmk-kf:focus-visible{outline:2px solid var(--v-pmk,#0E9384);outline-offset:2px}
+.pmk-kl{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in oklab,currentColor 35%,transparent);text-underline-offset:3px}
+.pmk-kl:hover{color:var(--bad,#C4320A);text-decoration-color:currentColor}
+.pmk-kh{margin:-4px 2px 10px}
