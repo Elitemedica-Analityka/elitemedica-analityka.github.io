@@ -232,7 +232,17 @@ function teamGet_(who) {
     var k = teamKeyIn_(r[0]), m = String(r[2]).trim().toLowerCase();
     if (k && m) assign[k] = { m: m, n: String(r[1]), at: r[4] instanceof Date ? r[4].getTime() : 0, by: String(r[5] || '') };
   });
-  return { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '', admin: authIsAdmin_(who && who.email), role: staffRole_(who && who.email), plan: planCan_(who), rm: rmListSafe_() };
+  var o = { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '', admin: authIsAdmin_(who && who.email), role: staffRole_(who && who.email), plan: planCan_(who), rm: rmListSafe_() };
+  // хто увійшов: ПІБ і посада для кабінету; співробітники — щоб у задачах і нотатках показувати імена
+  var me = staffMe_(who && who.email); if (me.name) { o.name = me.name; o.pos = me.pos; }
+  if (o.role) o.staff = teamStaff_().map(function (m) { return { name: m.name, email: m.email, pos: m.role }; });
+  return o;
+}
+function staffMe_(email) {
+  email = String(email || '').toLowerCase(); if (!email) return {};
+  var st = teamStaff_().filter(function (m) { return m.email === email; })[0]; if (st && st.name) return { name: st.name, pos: st.role };
+  var mg = teamManagers_().filter(function (m) { return m.email === email; })[0]; if (mg && mg.name) return { name: mg.name, pos: 'менеджер' };
+  return {};
 }
 // body: { org: ключ замовника, name: назва, m: пошта менеджера або '' (зняти) }
 function teamSave_(who, body) {
