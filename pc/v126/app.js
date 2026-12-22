@@ -4475,9 +4475,13 @@
     else if (act === 'custom') { FL.period = 'custom'; FL.from = document.getElementById('pfrom').value; FL.to = document.getElementById('pto').value; UI.pop = ''; changed(); }
     else if (act === 'catalog') { var co = el.getAttribute('aria-expanded') !== 'true'; if (['list', 'org', 'sup'].indexOf(UI.view) >= 0) UI.catShut = !co; else { P.catOpen = co; UI.catShut = false; } saveP(); render(); }
     else if (act === 'invite') {
-      // адреса скрипта йде після «#»: браузер не надсилає цю частину нікуди, вона лишається в посиланні
-      var inv = location.origin + location.pathname.replace(/pc\.html$/, el.dataset.mob ? '' : 'pc.html') + '#s=' + encodeURIComponent(F.S.url);
-      (navigator.clipboard ? navigator.clipboard.writeText(inv) : Promise.reject()).then(function () { toast('Посилання скопійовано. Надішліть його співробітнику'); }, function () { window.prompt('Скопіюйте посилання для співробітника:', inv); });
+      // У посиланні лише короткий код (…#em), адресу скрипта сайт бере з clients.json
+      var invBase = location.origin + location.pathname.replace(/pc\.html$/, el.dataset.mob ? '' : 'pc.html');
+      F.codeByUrl(F.S.url).then(function (code) {
+        if (!code) { window.alert('Для цього скрипта ще немає короткого коду, тому посилання не створено.\n\nДодайте у файл clients.json на сайті рядок з кодом і адресою скрипта, наприклад:\n"em": "' + F.normUrl(F.S.url) + '"'); return; }
+        var inv = invBase + '#' + code;
+        (navigator.clipboard ? navigator.clipboard.writeText(inv) : Promise.reject()).then(function () { toast('Посилання скопійовано. Надішліть його співробітнику'); }, function () { window.prompt('Скопіюйте посилання для співробітника:', inv); });
+      });
     }
     else if (act === 'saveset') {
       var parts = [];
@@ -4563,12 +4567,19 @@
   var rT, lastW = 0;
   new ResizeObserver(function () { var w = innerWidth; if (Math.abs(w - lastW) < 8) return; lastW = w; clearTimeout(rT); rT = setTimeout(function () { if (UI.view === 'over' && mainEl) { MAP = null; render(); } else if (CBIG) redrawIn(CBIG.card); }, 160); }).observe(document.body);
 
-  // Посилання від адміністратора: pc.html#s=<адреса скрипта> — адреса підставляється сама, вводити її не треба
-  // Ручне введення адреси скрипта — лише для адміністратора: pc.html#admin
+  // Посилання від адміністратора: pc.html#код (адреса скрипта береться з clients.json) — адреса підставляється сама, вводити її не треба.
+  // Старі посилання pc.html#s=<адреса скрипта> теж працюють. Ручне введення адреси скрипта — лише для адміністратора: pc.html#admin
   var ADMF = /^#admin$/.test(location.hash);
   var INV = ''; try { var hm = /[#&]s=([^&]+)/.exec(location.hash); if (hm) INV = decodeURIComponent(hm[1]); } catch (e) { INV = ''; }
-  if (location.hash && /[#&]s=/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* не страшно */ }
+  var INVC = F.codeFromHash(location.hash);
+  if (location.hash && (/[#&]s=/.test(location.hash) || INVC)) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* не страшно */ }
   F.init().then(function () {
+    if (!INVC) return null;
+    return F.urlByCode(INVC).then(function (u) {
+      if (u) INV = u;
+      else if (!F.S.url) toast('Посилання не спрацювало: код «' + INVC + '» не знайдено. Попросіть адміністратора надіслати нове.');
+    });
+  }).then(function () {
     if (INV && F.validUrl(INV) && F.normUrl(INV) !== F.S.url) { UI.inv = true; rebuild(); render(); sync(INV); window.addEventListener('focus', gsMaybe); return; }
     var a0 = F.authState(); if (a0.need && !a0.ok && !F.S.url && a0.url) UI.auth = 'AUTH';
     rebuild(); visitStart(); if (D.length) visitStore();

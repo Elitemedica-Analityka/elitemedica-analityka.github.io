@@ -829,11 +829,19 @@
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
   setInterval(function () { if (document.visibilityState === 'visible') doSync(true); }, 10 * 60e3);
 
-  // Посилання від адміністратора: …#s=<адреса скрипта> — адреса підставляється сама
+  // Посилання від адміністратора: …#код (адреса скрипта береться з clients.json) — адреса підставляється сама.
+  // Старі посилання …#s=<адреса скрипта> теж працюють.
   var ADMF = /^#admin$/.test(location.hash);   // ручне введення адреси скрипта — лише для адміністратора: …/#admin
   var INV = ''; try { var hm = /[#&]s=([^&]+)/.exec(location.hash); if (hm) INV = decodeURIComponent(hm[1]); } catch (e) { INV = ''; }
-  if (location.hash && /[#&]s=/.test(location.hash)) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* не страшно */ }
+  var INVC = F.codeFromHash(location.hash);
+  if (location.hash && (/[#&]s=/.test(location.hash) || INVC)) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* не страшно */ }
   F.init().then(function () {
+    if (!INVC) return null;
+    return F.urlByCode(INVC).then(function (u) {
+      if (u) INV = u;
+      else if (!F.S.url) toast('Посилання не спрацювало: код «' + INVC + '» не знайдено. Попросіть адміністратора надіслати нове.');
+    });
+  }).then(function () {
     if (INV && F.validUrl(INV) && F.normUrl(INV) !== F.S.url) {
       ui.inv = true; ui.skipInstall = true; ui.busy = true; render();
       F.sync({ url: INV }).then(function (r) { ui.busy = false; admCheck(); render(); toast('Підключено. Отримано тендерів: ' + (r.added + r.updated)); },

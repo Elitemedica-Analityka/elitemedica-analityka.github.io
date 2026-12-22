@@ -2,7 +2,7 @@
    додаток лише завантажує готовий список, зберігає його в телефоні й фільтрує. */
 (function (root) {
   'use strict';
-  var VERSION = 'v48';
+  var VERSION = 'v49';
   var KEY = 'mt_state_v1';
   var PAGE = 1500;
 
@@ -377,6 +377,38 @@
     return u;
   }
   function validUrl(u) { return /^https:\/\/script\.google(usercontent)?\.com\/.+/.test(normUrl(u)); }
+
+  // ---------- Короткі коди скриптів для посилань ----------
+  // Посилання-запрошення має вигляд …/#em, а не …/#s=<адреса скрипта>. Відповідність «код → адреса скрипта»
+  // лежить у файлі clients.json поруч із сайтом: { "em": "https://script.google.com/macros/s/…/exec" }.
+  // Код: латинські літери, цифри й дефіс, 2–31 знак; «admin» зайнятий (ручне введення адреси).
+  var CODE_RE = /^[a-z0-9][a-z0-9-]{1,30}$/;
+  var codesP = null;
+  function codes() {
+    if (!codesP) {
+      codesP = root.fetch('clients.json', { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .then(function (j) {
+          var out = {};
+          Object.keys(j || {}).forEach(function (k) {
+            var c = String(k).toLowerCase();
+            if (CODE_RE.test(c) && c !== 'admin' && typeof j[k] === 'string' && validUrl(j[k])) out[c] = normUrl(j[k]);
+          });
+          return out;
+        })
+        .catch(function () { codesP = null; return {}; });   // немає мережі: наступного разу спробуємо ще
+    }
+    return codesP;
+  }
+  function codeFromHash(h) {
+    var m = /^#([a-z0-9][a-z0-9-]{1,30})$/i.exec(String(h || ''));
+    return m && m[1].toLowerCase() !== 'admin' ? m[1].toLowerCase() : '';
+  }
+  function urlByCode(code) { return codes().then(function (m) { return m[String(code || '').toLowerCase()] || ''; }); }
+  function codeByUrl(url) {
+    url = normUrl(url);
+    return codes().then(function (m) { var k = Object.keys(m).filter(function (c) { return m[c] === url; })[0]; return k || ''; });
+  }
   function err(code, detail) { var e = new Error(code); e.code = code; e.detail = detail; return e; }
   function getPage(url, since) {
     var u = url.trim() + (url.indexOf('?') >= 0 ? '&' : '?') + 'limit=' + PAGE + (since ? '&since=' + encodeURIComponent(since) : '') + authQ();
@@ -727,7 +759,7 @@
     VERSION: VERSION, MIN_OPTS: MIN_OPTS, DEF_MIN: DEF_F.min, CATS: CATS, CAT_BY: CAT_BY, OTHER: OTHER, GROUPS: GROUPS, TYPES: TYPES,
     fetch: function (u, o) { return root.fetch(u, o); },
     get S() { return S; }, all: function () { return ALL; }, byId: function (id) { return BY[id]; },
-    init: init, save: save, sync: sync, authButton: authButton, authOut: authOut, authQ: authQ, authTok: authCur, authReady: authEnsure, authState: authState, onAuth: null, onWipe: null, exportNow: exportNow, normUrl: normUrl, errText: errText, validUrl: validUrl, merge: merge, wipe: wipe,
+    init: init, save: save, sync: sync, authButton: authButton, authOut: authOut, authQ: authQ, authTok: authCur, authReady: authEnsure, authState: authState, onAuth: null, onWipe: null, exportNow: exportNow, normUrl: normUrl, errText: errText, validUrl: validUrl, codeFromHash: codeFromHash, urlByCode: urlByCode, codeByUrl: codeByUrl, merge: merge, wipe: wipe,
     catsOfItem: catsOfItem, info: info, statusName: statusName, statusGroup: statusGroup, typeName: typeName, regionName: regionName, regionList: regionList, typeList: typeList,
     query: query, byCode: byCode, ofWinner: ofWinner, ofOrg: ofOrg, totals: totals, fmtTotal: fmtTotal, winnerKey: winnerKey, orgKey: orgKey, sorter: sorter, facets: facets, setF: setF, resetF: resetF, activeCount: activeCount, periodRange: periodRange,
     rmKey: rmKey, setRm: setRm,
