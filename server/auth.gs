@@ -448,15 +448,19 @@ function rmSave_(who, p) {
   catch (e) { return { ok: false, app: 'medtender', error: 'RM_FAIL', message: 'Таблиця не відповіла (' + String(e && e.message || e).slice(0, 160) + '). Спробуйте ще раз за хвилину.' }; }
 }
 function rmSaveRun_(who, p) {
+  var t0 = Date.now(), step = function (t) { console.log('rmSave: ' + t + ' · ' + (Date.now() - t0) + ' мс'); };
   var me = String(who && who.email || '').toLowerCase(), op = p.op === 'del' ? 'del' : 'add', plus = p.kind === 'plus';
   var k = String(p.k || '').replace(/\s+/g, ' ').trim().slice(0, 300), c = String(p.c || '').trim(), r = String(p.r || '').trim().slice(0, 120), n = String(p.n || '').trim().slice(0, 500);
   if (!k || !/^[a-z]{2,12}$/.test(c)) return { ok: false, app: 'medtender', error: 'RM_BAD', message: 'Невідома позиція чи категорія.' };
   if (op === 'add' && !r) return { ok: false, app: 'medtender', error: 'RM_REASON', message: 'Вкажіть причину.' };
   // Блокування лише для цього користувача: спільне блокування скрипта надовго займає збір тендерів, і запис чекав би його хвилинами
   var lock = LockService.getUserLock();
+  step('чекаю блокування');
   if (!lock.tryLock(15000)) return { ok: false, app: 'medtender', error: 'BUSY', message: 'Попередня зміна ще записується, спробуйте за хвилину.' };
   try {
+    step('блокування є, відкриваю аркуш');
     var sh = plus ? teamSheet_(RA_S, RA_H) : teamSheet_(RM_S, RM_H), at = rmFind_(sh, k, c);
+    step('аркуш відкрито, рядок ' + at);
     if (op === 'del') {
       if (at > 0) {
         var by = String(sh.getRange(at, 9).getValue()).trim().toLowerCase();
@@ -466,11 +470,15 @@ function rmSaveRun_(who, p) {
     } else {
       var row = [cellText_(k), cellText_(String(p.d || '').slice(0, 1000)), cellText_(String(p.cd || '').slice(0, 40)), c, cellText_(r), cellText_(n), cellText_(String(p.tid || '').slice(0, 40)), cellText_(String(p.org || '').slice(0, 300)), me, new Date()];
       if (at > 0) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+      step('рядок додано');
       // протилежний запис про ту саму позицію й категорію більше не діє
       var other = plus ? teamSheet_(RM_S, RM_H) : teamSheet_(RA_S, RA_H), oa = rmFind_(other, k, c);
       if (oa > 0) other.deleteRow(oa);
     }
     SpreadsheetApp.flush();
+    step('збережено');
   } finally { lock.releaseLock(); }
-  return { ok: true, app: 'medtender', action: 'rmSave', rm: rmList_() };
+  var list = rmList_();
+  step('список прочитано, готово');
+  return { ok: true, app: 'medtender', action: 'rmSave', rm: list };
 }
