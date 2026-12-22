@@ -44,10 +44,15 @@
  * і сума в другому стовпці; кожен аркуш — окремий рік (назва аркуша = назва року). Сайт отримує лише регіон, бренд,
  * кінцевого споживача (контрагента) й суму; номенклатура й решта до сайту не потрапляють.
  *   PLAN_SHEET_ID  ідентифікатор таблиці (частина посилання між /d/ і /edit)
- *   PROJ_SHEET_ID  таблиця тендерних проєктів (вкладка «Проєкти», лише адміністратори)
+ *   PROJ_SHEET_ID  таблиця тендерних проєктів (вкладка «Проєкти» — адміністратори; у «Моє» — керівник відділу,
+ *                  тендерний відділ і менеджери: кожен менеджер отримує лише свої рядки)
  *   PM_SHEET_ID    таблиця Прозоро-маркету (вкладка «Прозоро-маркет»; потрібен також файл pmarket.gs — інструкція в ньому)
  *   PLAN_EMAILS    хто, крім адміністраторів, бачить План (пошти через кому; порожньо — лише адміністратори).
  *                  Зручніше вмикати на сайті: вкладка «Адмін» → стовпець «План».
+ *
+ * Кабінети у «Моє»: роль за аркушем «Співробітники» (посада «керівник відділу» / «тендерний відділ») і «Менеджери».
+ * Аркуші «Нотатки клієнтів», «План роботи» і «Виконання плану» створюються самі. «Виконання плану» заповнюєте ви
+ * (Пошта менеджера | Місяць РРРР-ММ | План | Факт); поки він порожній, сайт показує демо-дані.
  */
 
 function doGet(e) {
@@ -63,6 +68,8 @@ function doGet(e) {
   if (p.action === 'plan') return authJson_(planGet_(who));
   if (p.action === 'planAccess') return authJson_(planAccess_(who, p));
   if (p.action === 'projects') return authJson_(projGet_(who));
+  if (p.action === 'cab') return authJson_(cabGet_(who));
+  if (p.action === 'cabSave') return authJson_(cabSave_(who, p));
   if (p.action === 'pmarket' || p.action === 'pmFind' || p.action === 'pmScan') {   // вкладка «Прозоро-маркет»: файл pmarket.gs
     if (typeof pmGet_ !== 'function') return authJson_({ ok: false, app: 'medtender', error: 'PM_NO_FILE', message: 'У проєкті Apps Script немає файлу pmarket (pmarket.gs).' });
     return authJson_(p.action === 'pmFind' ? pmFind_(who, p.q) : p.action === 'pmScan' ? pmScanNow_(who) : pmGet_(who));
@@ -225,7 +232,7 @@ function teamGet_(who) {
     var k = teamKeyIn_(r[0]), m = String(r[2]).trim().toLowerCase();
     if (k && m) assign[k] = { m: m, n: String(r[1]), at: r[4] instanceof Date ? r[4].getTime() : 0, by: String(r[5] || '') };
   });
-  return { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '', admin: authIsAdmin_(who && who.email), plan: planCan_(who), rm: rmListSafe_() };
+  return { ok: true, app: 'medtender', action: 'team', managers: teamManagers_(), assign: assign, me: who && who.email || '', admin: authIsAdmin_(who && who.email), role: staffRole_(who && who.email), plan: planCan_(who), rm: rmListSafe_() };
 }
 // body: { org: ключ замовника, name: назва, m: пошта менеджера або '' (зняти) }
 function teamSave_(who, body) {
@@ -410,7 +417,10 @@ function planGet_(who) {
 // Беремо аркуші «Проекти прямі» і «Проекти партнерські» (без копій і архівів) — як текст, як його видно в таблиці.
 // ---------------------------------------------------------------------------
 function projGet_(who) {
-  if (!authIsAdmin_(who && who.email)) return { ok: false, app: 'medtender', error: 'PROJ_DENIED', message: 'Проєкти бачать лише адміністратори.' };
+  var role = staffRole_(who && who.email);
+  if (!role) return { ok: false, app: 'medtender', error: 'PROJ_DENIED', message: 'Проєкти бачать адміністратори, керівник відділу, тендерний відділ і менеджери (свої).' };
+  var sur = role === 'manager' ? staffSurname_(who.email) : '';    // менеджер отримує лише рядки, де він у стовпці «Менеджер»
+  if (role === 'manager' && !sur) return { ok: true, app: 'medtender', action: 'projects', sheets: [], mine: true, at: Date.now() };
   var id = String(PropertiesService.getScriptProperties().getProperty('PROJ_SHEET_ID') || '').trim();
   if (!id) return { ok: false, app: 'medtender', error: 'PROJ_NO_SHEET', message: 'У скрипті не вказано таблицю проєктів (властивість PROJ_SHEET_ID).' };
   var ss; try { ss = SpreadsheetApp.openById(id); } catch (err) { return { ok: false, app: 'medtender', error: 'PROJ_OPEN', message: 'Скрипт не відкрив таблицю проєктів: перевірте PROJ_SHEET_ID і що таблиця доступна власнику скрипта.' }; }
@@ -421,9 +431,111 @@ function projGet_(who) {
     var last = sh.getLastRow(), lc = sh.getLastColumn(); if (last < 2 || lc < 2) return;
     var v = sh.getRange(1, 1, last, lc).getDisplayValues();
     var rows = v.slice(1).filter(function (r) { return String(r[0] || '').trim() && r.some(function (c, i) { return i > 0 && String(c).trim(); }); });
+    if (sur) {
+      var mc = -1; v[0].forEach(function (h, i) { if (mc < 0 && /менеджер$/i.test(String(h || '').replace(/\s+/g, ' ').trim())) mc = i; });
+      rows = mc < 0 ? [] : rows.filter(function (r) { return String(r[mc] || '').toLowerCase().indexOf(sur) >= 0; });
+    }
     out.push({ kind: kind, name: n, head: v[0], rows: rows });
   });
-  return { ok: true, app: 'medtender', action: 'projects', sheets: out, at: Date.now() };
+  return { ok: true, app: 'medtender', action: 'projects', sheets: out, mine: !!sur, at: Date.now() };
+}
+
+
+// ---------------------------------------------------------------------------
+// Кабінети у вкладці «Моє»: ролі, нотатки під клієнта, план роботи, виконання плану.
+// Роль: адміністратор (AUTH_ADMINS) → 'admin'; аркуш «Співробітники», посада з «керівник» → 'head',
+// посада з «тендер» → 'tender'; пошта в аркуші «Менеджери» → 'manager'; інакше роль порожня.
+// Нотатки й задачі бачать автор (і той, для кого задача), керівник відділу й адміністратор.
+// ---------------------------------------------------------------------------
+var CAB_N = 'Нотатки клієнтів', CAB_N_H = ['ID', 'Ключ клієнта', 'Клієнт', 'Нотатка', 'Автор', 'Створено', 'Змінено'];
+var CAB_T = 'План роботи', CAB_T_H = ['ID', 'Дата', 'Період', 'Задача', 'Ключ клієнта', 'Клієнт', 'Виконано', 'Для (пошта)', 'Автор', 'Створено'];
+var CAB_P = 'Виконання плану', CAB_P_H = ['Пошта менеджера', 'Місяць (РРРР-ММ)', 'План, грн', 'Факт, грн'];
+var CAB_MAX = 1000;   // символів у нотатці чи задачі
+
+function staffRole_(email) {
+  email = String(email || '').toLowerCase(); if (!email) return '';
+  if (authIsAdmin_(email)) return 'admin';
+  var st = teamStaff_().filter(function (m) { return m.email === email; })[0];
+  if (st && /керівник/i.test(st.role)) return 'head';
+  if (st && /тендер/i.test(st.role)) return 'tender';
+  if (teamManagers_().some(function (m) { return m.email === email; })) return 'manager';
+  return '';
+}
+// Прізвище менеджера (перше слово ПІБ) — так він записаний у таблиці проєктів
+function staffSurname_(email) {
+  var m = teamManagers_().filter(function (x) { return x.email === String(email || '').toLowerCase(); })[0];
+  var s = m ? String(m.name).trim().split(/\s+/)[0].toLowerCase() : '';
+  return s.length > 2 ? s : '';
+}
+function cabIsDate_(v) { return Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime()); }
+function cabMs_(v) { return cabIsDate_(v) ? v.getTime() : (v ? Date.parse(v) || 0 : 0); }
+function cabDay_(v) {
+  if (cabIsDate_(v)) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? m[0] : '';
+}
+function cabMonth_(v) {
+  if (cabIsDate_(v)) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM');
+  v = String(v || '').trim(); var m = /^(\d{4})[-.\/](\d{1,2})/.exec(v) || /^(\d{1,2})[-.\/](\d{4})$/.exec(v);
+  if (!m) return '';
+  return m[1].length === 4 ? m[1] + '-' + ('0' + m[2]).slice(-2) : m[2] + '-' + ('0' + m[1]).slice(-2);
+}
+function cabGet_(who) {
+  var e = String(who && who.email || '').toLowerCase(), role = staffRole_(e);
+  if (!role) return { ok: false, app: 'medtender', error: 'CAB_DENIED', message: 'Кабінет доступний менеджерам, керівнику відділу, тендерному відділу й адміністраторам.' };
+  var all = role === 'admin' || role === 'head';
+  var notes = teamRows_(teamSheet_(CAB_N, CAB_N_H), 7).map(function (r) {
+    return { id: String(r[0]), k: String(r[1]), cl: String(r[2]), t: String(r[3]), by: String(r[4]).toLowerCase(), at: cabMs_(r[5]), up: cabMs_(r[6]) };
+  }).filter(function (n) { return n.id && (all || n.by === e); });
+  var tasks = teamRows_(teamSheet_(CAB_T, CAB_T_H), 10).map(function (r) {
+    return { id: String(r[0]), d: cabDay_(r[1]), per: String(r[2] || 'd'), t: String(r[3]), k: String(r[4]), cl: String(r[5]), done: r[6] === true || /^(так|1|true|✓)$/i.test(String(r[6])), fr: String(r[7] || '').toLowerCase(), by: String(r[8]).toLowerCase(), at: cabMs_(r[9]) };
+  }).filter(function (t) { return t.id && (all || t.by === e || t.fr === e); });
+  var plan = role === 'tender' ? [] : teamRows_(teamSheet_(CAB_P, CAB_P_H), 4).map(function (r) {
+    return { e: String(r[0]).trim().toLowerCase(), m: cabMonth_(r[1]), p: Number(String(r[2]).replace(/[\s\u00a0]/g, '').replace(',', '.')) || 0, f: Number(String(r[3]).replace(/[\s\u00a0]/g, '').replace(',', '.')) || 0 };
+  }).filter(function (x) { return x.e && x.m && (all || x.e === e); });
+  return { ok: true, app: 'medtender', action: 'cab', role: role, me: e, notes: notes, tasks: tasks, plan: plan, at: Date.now() };
+}
+// p.kind: note | task; p.op: add | edit | del | done
+function cabSave_(who, p) {
+  var e = String(who && who.email || '').toLowerCase(), role = staffRole_(e);
+  if (!role) return { ok: false, app: 'medtender', error: 'CAB_DENIED', message: 'Кабінет доступний менеджерам, керівнику відділу, тендерному відділу й адміністраторам.' };
+  var boss = role === 'admin' || role === 'head', kind = p.kind === 'task' ? 'task' : p.kind === 'note' ? 'note' : '', op = String(p.op || '');
+  if (!kind || ['add', 'edit', 'del', 'done'].indexOf(op) < 0) return { ok: false, app: 'medtender', error: 'BAD_REQ', message: 'Невідома дія.' };
+  var text = String(p.t || '').trim().slice(0, CAB_MAX);
+  if ((op === 'add' || op === 'edit') && !text) return { ok: false, app: 'medtender', error: 'EMPTY', message: 'Порожній текст.' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, app: 'medtender', error: 'BUSY', message: 'Скрипт зайнятий, спробуйте за хвилину.' };
+  try {
+    var sh = kind === 'note' ? teamSheet_(CAB_N, CAB_N_H) : teamSheet_(CAB_T, CAB_T_H), n = kind === 'note' ? 7 : 10, now = new Date();
+    var k = String(p.k || '').slice(0, 220), cl = String(p.cn || '').slice(0, 300);   // cn: назва клієнта (cl зайнятий типом пристрою)
+    if (op === 'add') {
+      var id = Utilities.getUuid().slice(0, 8);
+      if (kind === 'note') sh.appendRow([id, cellText_(teamKeyOut_(k)), cellText_(cl), cellText_(text), e, now, now]);
+      else {
+        var d = cabDay_(p.d) || cabDay_(now), per = /^[dwm]$/.test(p.per) ? p.per : 'd', fr = String(p.fr || '').trim().toLowerCase();
+        if (fr && !boss && fr !== e) fr = e;                      // задачу іншому ставлять лише керівник відділу й адміністратор
+        sh.appendRow([id, d, per, cellText_(text), cellText_(teamKeyOut_(k)), cellText_(cl), false, fr || e, e, now]);
+        sh.getRange(sh.getLastRow(), 2).setNumberFormat('@');      // дата як текст РРРР-ММ-ДД
+        sh.getRange(sh.getLastRow(), 2).setValue(d);
+      }
+    } else {
+      var rows = teamRows_(sh, n), at = -1;
+      for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === String(p.id || '')) { at = i; break; }
+      if (at < 0) return { ok: false, app: 'medtender', error: 'NOT_FOUND', message: 'Запис не знайдено — можливо, його вже видалили.' };
+      var r = rows[at], by = String(r[kind === 'note' ? 4 : 8]).toLowerCase(), fr2 = kind === 'task' ? String(r[7] || '').toLowerCase() : '';
+      var can = boss || by === e || (op === 'done' && fr2 === e);
+      if (!can) return { ok: false, app: 'medtender', error: 'NOT_YOURS', message: 'Змінювати можна лише свої записи.' };
+      var row = at + 2;
+      if (op === 'del') sh.deleteRow(row);
+      else if (op === 'done') sh.getRange(row, 7).setValue(String(p.done) === '1');
+      else if (kind === 'note') { sh.getRange(row, 4).setValue(cellText_(text)); sh.getRange(row, 7).setValue(now); }
+      else {
+        sh.getRange(row, 4).setValue(cellText_(text));
+        if (cabDay_(p.d)) { sh.getRange(row, 2).setNumberFormat('@'); sh.getRange(row, 2).setValue(cabDay_(p.d)); }
+        if (/^[dwm]$/.test(p.per)) sh.getRange(row, 3).setValue(p.per);
+      }
+    }
+  } finally { lock.releaseLock(); }
+  return cabGet_(who);
 }
 
 
