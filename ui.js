@@ -587,6 +587,7 @@
   function rmBtn() { var b = dlgRoot.querySelector('[data-act="rm-go"]'); if (b) b.disabled = !rmValid() || ui.rm.busy; }
   // Запит — звичайне посилання (GET). Якщо повний запит не дійшов (немає відповіді взагалі), один раз повторюємо коротким:
   // без назви позиції, замовника й коментаря (qMin); якщо й він не пройшов — rmWhy з’ясовує причину
+  // Категорія йде параметром cat: імена c і sid Google резервує для себе й такий запит до скрипта не пропускає
   function rmGet(q) {
     var u = F.normUrl(F.S.url) + '?action=rmSave' + q + F.authQ();
     return F.fetch(u, { redirect: 'follow', cache: 'no-store' }).then(function (r) {
@@ -619,7 +620,7 @@
         return 'Скрипт працює, але на запит змінити категорію відповідь до телефона не дійшла, і нічого не записано. Надішліть цей знімок розробнику.' + tail;
       }, function () { return 'Немає зв’язку зі скриптом. Перевірте інтернет і спробуйте ще раз.' + tail; });
     };
-    return rmGet('&op=add&k=probe&c=zz9').then(function (j) {
+    return rmGet('&op=add&k=probe&cat=zz9').then(function (j) {
       if (j && j.app === 'medtender' && j.error === 'RM_BAD') return 'Скрипт приймає зміни категорій, але саме цей запит Google не пропустив. Надішліть цей знімок розробнику.' + tail;
       return team();
     }, team);
@@ -643,7 +644,7 @@
       '&r=' + encodeURIComponent(d.r) + '&n=' + encodeURIComponent(short(d.n, 200)) + '&tid=' + encodeURIComponent(x.t.tid || '') + '&org=' + encodeURIComponent(short(x.t.org, 60));
     var sel = d.sel.slice(), plus = d.plus, names = sel.map(function (c) { return '«' + catName(c) + '»'; }).join(', ');
     var bMin = '&op=add' + (d.plus ? '&kind=plus' : '') + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d)) + '&cd=' + encodeURIComponent(x.x.it.c || '') + '&r=' + encodeURIComponent(d.r) + '&tid=' + encodeURIComponent(x.t.tid || '');
-    sel.reduce(function (p, c) { return p.then(function () { return rmCall(base + '&c=' + encodeURIComponent(c), bMin + '&c=' + encodeURIComponent(c)); }); }, Promise.resolve()).then(function () {
+    sel.reduce(function (p, c) { return p.then(function () { return rmCall(base + '&cat=' + encodeURIComponent(c), bMin + '&cat=' + encodeURIComponent(c)); }); }, Promise.resolve()).then(function () {
       ui.rm = null; renderDlg(); rmAfter(); toast(plus ? 'Додано в категорію ' + names : 'Прибрано з ' + (sel.length > 1 ? 'категорій ' : 'категорії ') + names);
     }, function (e) { d.busy = false; d.err = e.message; renderDlg(); toast(e.message); });
   }
@@ -653,7 +654,7 @@
     if (!window.confirm(plus ? 'Прибрати позицію з категорії «' + cat + '», куди її додали вручну? Вона зникне з цієї категорії в усіх тендерах і в усіх колег.'
       : 'Повернути позицію в категорію «' + cat + '»? Вона знову з’явиться в цій категорії в усіх тендерах і в усіх колег.')) return;
     if (isOffline()) { toast('Немає інтернету.'); return; }
-    rmCall('&op=del' + (plus ? '&kind=plus' : '') + '&c=' + encodeURIComponent(c) + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d)))
+    rmCall('&op=del' + (plus ? '&kind=plus' : '') + '&cat=' + encodeURIComponent(c) + '&k=' + encodeURIComponent(F.rmKey(x.x.it.d)))
       .then(function () { rmAfter(); toast(plus ? 'Позицію прибрано з «' + cat + '»' : 'Позицію повернуто в «' + cat + '»'); }, function (e) { toast(e.message); });
   }
 

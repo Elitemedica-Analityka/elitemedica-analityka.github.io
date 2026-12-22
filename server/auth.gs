@@ -69,7 +69,7 @@ function doGet(e) {
   }
   if (p.action === 'rmSave') {   // прибрати позицію з категорії / повернути
     var rs = rmSave_(who, p);
-    console.log('rmSave ' + (p.op || '') + (p.kind ? ' ' + p.kind : '') + ' ' + (p.c || '') + ': ' + (rs.error ? rs.error + ' ' + (rs.message || '') : 'записано') + ' · ' + (Date.now() - t0) + ' мс');
+    console.log('rmSave ' + (p.op || '') + (p.kind ? ' ' + p.kind : '') + ' ' + (p.cat || '') + ': ' + (rs.error ? rs.error + ' ' + (rs.message || '') : 'записано') + ' · ' + (Date.now() - t0) + ' мс');
     return authJson_(rs);
   }
   if (p.action === 'saveTeam') return authJson_(teamSave_(who, p));   // через GET: POST може загубити вміст при кількох акаунтах Google
@@ -442,7 +442,7 @@ function rmRead_(name, head, plus) {
 function rmList_() { return rmRead_(RM_S, RM_H, false).concat(rmRead_(RA_S, RA_H, true)); }
 function rmListSafe_() { try { return rmList_(); } catch (e) { return null; } }   // таблиця не відповіла — сайт лишить свій список
 function rmFind_(sh, k, c) { var rows = teamRows_(sh, 4); for (var i = 0; i < rows.length; i++) if (String(rows[i][0]).trim() === k && String(rows[i][3]).trim() === c) return i + 2; return -1; }
-// p: op ('add' | 'del'), kind ('plus' — додати в категорію; інакше прибрати), k (ключ позиції — назва в нижньому регістрі), c (категорія), d, cd, r (причина), n (коментар), tid, org
+// p: op ('add' | 'del'), kind ('plus' — додати в категорію; інакше прибрати), k (ключ позиції — відбиток назви), cat (категорія; не «c»: c і sid Google резервує й такого запиту до скрипта не пропускає), d, cd, r (причина), n (коментар), tid, org
 function rmSave_(who, p) {
   try { return rmSaveRun_(who, p); }
   catch (e) { return { ok: false, app: 'medtender', error: 'RM_FAIL', message: 'Таблиця не відповіла (' + String(e && e.message || e).slice(0, 160) + '). Спробуйте ще раз за хвилину.' }; }
@@ -450,7 +450,7 @@ function rmSave_(who, p) {
 function rmSaveRun_(who, p) {
   var t0 = Date.now(), step = function (t) { console.log('rmSave: ' + t + ' · ' + (Date.now() - t0) + ' мс'); };
   var me = String(who && who.email || '').toLowerCase(), op = p.op === 'del' ? 'del' : 'add', plus = p.kind === 'plus';
-  var k = String(p.k || '').replace(/\s+/g, ' ').trim().slice(0, 300), c = String(p.c || '').trim(), r = String(p.r || '').trim().slice(0, 120), n = String(p.n || '').trim().slice(0, 500);
+  var k = String(p.k || '').replace(/\s+/g, ' ').trim().slice(0, 300), c = String(p.cat || '').trim(), r = String(p.r || '').trim().slice(0, 120), n = String(p.n || '').trim().slice(0, 500);
   if (!k || !/^[a-z]{2,12}$/.test(c)) return { ok: false, app: 'medtender', error: 'RM_BAD', message: 'Невідома позиція чи категорія.' };
   if (op === 'add' && !r) return { ok: false, app: 'medtender', error: 'RM_REASON', message: 'Вкажіть причину.' };
   // Блокування лише для цього користувача: спільне блокування скрипта надовго займає збір тендерів, і запис чекав би його хвилинами
