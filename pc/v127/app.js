@@ -3109,7 +3109,7 @@
   }
 
   // ---------- Проєкти (таблиця тендерних проєктів; лише адміністратори; дані лише в пам'яті сторінки) ----------
-  var PJ = { st: '', sh: [], R: [], err: '', busy: false, t: 0, y: '', kind: '', mgr: '', reg: '', brand: '', stage: '', q: '', type: '', pt: '', blk: '', cl: '', wst: '', wsort: { k: '', d: 1 }, wmode: '', wm: '', wc: '', pzk: '', msk: '', open: '', all: false, ex: {}, np: [] };
+  var PJ = { st: '', sh: [], R: [], err: '', busy: false, t: 0, y: '', kind: '', mgr: '', reg: '', brand: '', stage: '', q: '', type: '', pt: '', blk: '', cl: '', wst: [], wsort: { k: '', d: 1 }, wmode: '', wm: '', wc: '', pzk: '', msk: '', open: '', all: false, ex: {}, np: [] };
   var PJ_ST = [['work', 'Пропрацювання', '#E08A1E'], ['bid', 'Підготовка й торги', '#7A5AF8'], ['ship', 'Виграно — вантажити', '#2E90FA'], ['done', 'Реалізовано', '#2E9E6B'], ['move', 'Перенесено', '#98A2B3'], ['lost', 'Втрачено / скасовано', '#D92D20']];
   var PJ_SN = {}; PJ_ST.forEach(function (s) { PJ_SN[s[0]] = s; });
   function pjStage(s) {
@@ -3713,10 +3713,11 @@
     var wMC = function (r) { return (!PJ.wm || r.mgrs.indexOf(PJ.wm) >= 0) && (!PJ.wc || r.cl === PJ.wc); };
     var W1 = W0.filter(wMC);
     var SG = {}, SGn = {}; W1.forEach(function (r) { var k = stN(r) || r.st; SG[k] = (SG[k] || 0) + 1; if (SGn[k] == null) SGn[k] = (r.kind === 'direct' ? 0 : 100) + (stNo(r) == null ? 99 : stNo(r)); });
-    if (PJ.wst && PJ.wst !== '__old' && !SG[PJ.wst]) PJ.wst = '';
     var oldW1 = DM ? 0 : W1.filter(function (r) { return r.y && r.y < CY; }).length;
-    if (PJ.wst === '__old' && !oldW1) PJ.wst = '';
-    var wF = function (r) { return wMC(r) && (!PJ.wst || (PJ.wst === '__old' ? r.y && r.y < CY : (stN(r) || r.st) === PJ.wst)); };
+    // кілька статусів одночасно: рядок підходить, якщо має будь-який з вибраних; «з минулих років» — додаткова умова (і)
+    PJ.wst = PJ.wst.filter(function (k) { return k === '__old' ? oldW1 : SG[k]; });
+    var wSt = PJ.wst.filter(function (k) { return k !== '__old'; }), wOld = PJ.wst.indexOf('__old') >= 0;
+    var wF = function (r) { return wMC(r) && (!wSt.length || wSt.indexOf(stN(r) || r.st) >= 0) && (!wOld || (r.y && r.y < CY)); };
     var WlF = Wl.filter(wF);
     if (PJ.wsort.k) {   // сортування клікам по заголовку: №, клієнт, менеджер, товар, статус, сума, дата
       var SK = { id: function (r) { return (+r.y || 0) * 1e5 + (parseInt(r.id, 10) || 0); }, kp: function (r) { return r.kp || 0; }, dl: function (r) { return r.dl || 9e15; },
@@ -3724,11 +3725,11 @@
         cl: function (r) { return orgShort(r.cl).toLowerCase(); }, mgr: function (r) { return r.mgr.toLowerCase(); }, br: function (r) { return r.br.toLowerCase(); }, st: function (r) { return stN(r).toLowerCase(); } }[PJ.wsort.k];
       if (SK) WlF = WlF.slice().sort(function (a, b) { var x = SK(a), y = SK(b); return (x < y ? -1 : x > y ? 1 : 0) * PJ.wsort.d; });
     }
-    var chip = function (k, t, n, cls) { return '<button class="pjchip' + (cls ? ' ' + cls : '') + (PJ.wst === k ? ' on' : '') + '" data-pjws="' + esc(k) + '" title="Показати в цьому блоці лише ці проєкти">' + esc(cut(t, 40)) + ' <b>' + n + '</b></button>'; };
+    var chip = function (k, t, n, cls) { return '<button class="pjchip' + (cls ? ' ' + cls : '') + ((k ? PJ.wst.indexOf(k) >= 0 : !PJ.wst.length) ? ' on' : '') + '" data-pjws="' + esc(k) + '" title="' + (!k ? 'Показати всі проєкти' : PJ.wst.indexOf(k) >= 0 ? 'Прибрати з вибору' : 'Додати до вибору — можна вибрати кілька') + '">' + esc(cut(t, 40)) + ' <b>' + n + '</b></button>'; };
     var fch = (PJ.wm ? '<button class="pjchip sel" data-pjwm="' + esc(PJ.wm) + '" title="Прибрати фільтр за менеджером">Менеджер: ' + esc(PJ.wm) + ' ✕</button>' : '') +
       (PJ.wc ? '<button class="pjchip sel" data-pjwc="' + esc(PJ.wc) + '" title="Прибрати фільтр за клієнтом">Клієнт: ' + esc(cut(orgShort(PJ.wc), 40)) + ' ✕</button>' : '');
     var sgc = fch + chip('', 'Усі', W1.length, 'all') + Object.keys(SG).sort(DM ? function (a, b) { return SGn[a] - SGn[b]; } : function (a, b) { return SG[b] - SG[a]; }).map(function (k) { return chip(k, k, SG[k]); }).join('') + (oldW1 ? chip('__old', 'з минулих років', oldW1, 'old') : '');
-    var hintW = '<div class="pjhint">Клік по клієнту чи менеджеру в рядку — лише його проєкти в цьому блоці</div>';
+    var hintW = '<div class="pjhint">Статусів можна вибрати кілька · клік по клієнту чи менеджеру в рядку — лише його проєкти в цьому блоці</div>';
     var noneW = pjNone(PJ.wm || PJ.wc ? 'За цим фільтром проєктів немає' : DM ? 'Реалізованих проєктів немає' : 'Проєктів на пропрацюванні немає');
     var wTitle = '<span class="pjwmd"><button class="' + (DM ? '' : 'on') + '" data-pjwmode="">Пропрацювання</button><button class="' + (DM ? 'on' : '') + '" data-pjwmode="done">Реалізовано</button></span>';
     var sumW = '<div class="pjsumln">' + (WlF.length !== W0.length ? num(WlF.length) + ' з ' : '') + num(W0.length) + ' ' + P(W0.length, 'проєкт', 'проєкти', 'проєктів') + ' · ' + short(DM ? pjSum(WlF, function (r) { return r.acc; }) : pjSum(WlF)) + (DM ? ' ₴ акцептовано' : ' ₴ за КП') + (stale ? ' · <span class="late">' + stale + ' зі строком, що минув</span>' : '') + '</div>';
@@ -4319,12 +4320,12 @@
       else if (jd.pjx) PJ[jd.pjx] = '';
       else if (jd.pjl) PJ.blk = PJ.blk === jd.pjl ? '' : jd.pjl;
       else if (jd.pjsort) { var sk0 = jd.pjsort; var d0 = /^(kp|acc|cd)$/.test(sk0) ? -1 : 1; PJ.wsort = PJ.wsort.k === sk0 ? (PJ.wsort.d === d0 ? { k: sk0, d: -PJ.wsort.d } : { k: '', d: 1 }) : { k: sk0, d: d0 }; }
-      else if (jd.pjwmode != null) { if (PJ.wmode !== jd.pjwmode) { PJ.wmode = jd.pjwmode; PJ.wst = ''; PJ.wsort = { k: '', d: 1 }; } }
+      else if (jd.pjwmode != null) { if (PJ.wmode !== jd.pjwmode) { PJ.wmode = jd.pjwmode; PJ.wst = []; PJ.wsort = { k: '', d: 1 }; } }
       else if (jd.pjwm != null) PJ.wm = PJ.wm === jd.pjwm ? '' : jd.pjwm;
       else if (jd.pjwc != null) PJ.wc = PJ.wc === jd.pjwc ? '' : jd.pjwc;
       else if (jd.pjzk != null) PJ.pzk = jd.pjzk;
       else if (jd.pjmk != null) PJ.msk = jd.pjmk;
-      else if (jd.pjws != null) PJ.wst = PJ.wst === jd.pjws ? '' : jd.pjws;
+      else if (jd.pjws != null) { var wi = PJ.wst.indexOf(jd.pjws); if (!jd.pjws) PJ.wst = []; else if (wi >= 0) PJ.wst.splice(wi, 1); else PJ.wst.push(jd.pjws); }
       else if (jd.pjp != null) { PJ.pt = PJ.pt === jd.pjp ? '' : jd.pjp; if (CBIG) closeCBig(); }
       else if (jd.pjc != null) { if (jd.pjcb) { var tog = PJ.cl === jd.pjc && PJ.brand === jd.pjcb; PJ.cl = tog ? '' : jd.pjc; PJ.brand = tog ? '' : jd.pjcb; } else PJ.cl = PJ.cl === jd.pjc ? '' : jd.pjc; if (CBIG) closeCBig(); }
       else if (jd.pjs) PJ.stage = PJ.stage === jd.pjs ? '' : jd.pjs;
